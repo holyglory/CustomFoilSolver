@@ -1,0 +1,134 @@
+# Roadmap: CustomFoilSolver
+
+## Overview
+
+CustomFoilSolver will be built as an airfoil-first .NET library in seven phases. The sequence follows the technical dependency chain surfaced by research: first make geometry and conventions trustworthy, then generate aerodynamic meshes, then stand up the steady low-Mach solver core, then add production turbulence models and outputs, then lock in validation and result trust, then expose the host-facing API, and only then turn the engine into a robust polar-sweep workflow.
+
+## Phases
+
+- [ ] **Phase 1: Geometry Foundations** - Import and normalize single- and multi-element SELIG geometries with stable reference conventions.
+- [ ] **Phase 2: Airfoil-Aware Meshing** - Generate repeatable 2D external-flow meshes with boundary-layer and wake treatment.
+- [ ] **Phase 3: Core Flow Setup and Low-Mach Numerics** - Build the case model, operating-condition handling, and steady low-Mach solver foundation.
+- [ ] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
+- [ ] **Phase 5: Validation and Result Trust** - Add convergence credibility, provenance, and benchmark-backed result confidence.
+- [ ] **Phase 6: .NET Library API and Async Integration** - Expose the solver cleanly inside a .NET 10 host with cancellation and typed results.
+- [ ] **Phase 7: Polar Sweeps and Robust Batch Execution** - Turn single-case execution into a reliable angle-sweep and polar workflow.
+
+## Phase Details
+
+### Phase 1: Geometry Foundations
+**Goal**: Deliver canonical single- and multi-element geometry ingestion with explicit aerodynamic conventions.
+**Depends on**: Nothing (first phase)
+**Requirements**: GEOM-01, GEOM-02, GEOM-03, GEOM-04
+**Success Criteria** (what must be TRUE):
+1. User can import both single-airfoil and multi-element SELIG geometries without losing element identity.
+2. Invalid or unsafe geometries are rejected with actionable validation errors instead of silently producing bad topology.
+3. Imported cases expose stable chord and reference-area conventions that later phases can reuse without reinterpretation.
+**Plans**: 3 plans
+
+Plans:
+- [ ] 01-01: Build SELIG parsing, normalization, and canonical geometry models
+- [ ] 01-02: Implement multi-body topology tagging and geometry validation rules
+- [ ] 01-03: Define aerodynamic reference conventions and geometry regression fixtures
+
+### Phase 2: Airfoil-Aware Meshing
+**Goal**: Generate solver-ready 2D meshes for single- and multi-element sections without external tools.
+**Depends on**: Phase 1
+**Requirements**: MESH-01, MESH-02, MESH-03, MESH-04
+**Success Criteria** (what must be TRUE):
+1. User can generate an automatic 2D external-flow mesh from an imported geometry inside the library.
+2. Meshes include boundary-layer treatment, wake refinement, and gap handling suitable for k-omega and SST runs.
+3. Mesh-quality diagnostics identify whether a case is suitable for solving before the solver is trusted.
+**Plans**: 3 plans
+
+Plans:
+- [ ] 02-01: Build surface discretization and boundary-layer collar generation
+- [ ] 02-02: Add outer-field fill, wake refinement, and multi-element gap handling
+- [ ] 02-03: Add mesh-quality reporting, acceptance checks, and nested mesh fixtures
+
+### Phase 3: Core Flow Setup and Low-Mach Numerics
+**Goal**: Stand up the case model, operating-condition inputs, and steady low-Mach-capable finite-volume solver foundation.
+**Depends on**: Phase 2
+**Requirements**: FLOW-01, FLOW-02, FLOW-03, FLOW-04
+**Success Criteria** (what must be TRUE):
+1. User can define medium properties, speed, and angle of attack as first-class case inputs.
+2. The solver can execute a steady low-Mach baseline case on the generated mesh using the documented v1 flow model.
+3. Core numerical loops, conservation checks, and restartable case state are stable enough to support turbulence-model work next.
+**Plans**: 3 plans
+
+Plans:
+- [ ] 03-01: Build immutable case definitions and freestream-condition handling
+- [ ] 03-02: Implement mesh topology storage, field storage, and baseline finite-volume operators
+- [ ] 03-03: Add steady solve control, low-Mach numerics, and baseline convergence plumbing
+
+### Phase 4: Turbulence Solvers and Single-Case Outputs
+**Goal**: Deliver production single-case analysis with standard k-omega, SST k-omega, and aerodynamic outputs.
+**Depends on**: Phase 3
+**Requirements**: SOLV-01, SOLV-02, RESU-01, RESU-02, RESU-03, RESU-04
+**Success Criteria** (what must be TRUE):
+1. User can solve a case with either standard k-omega or SST k-omega.
+2. User can retrieve lift, drag, Cx, Cy, reference area, and Cp for a completed single run.
+3. Single-case results are repeatable on benchmark fixtures and suitable for deeper validation work.
+**Plans**: 3 plans
+
+Plans:
+- [ ] 04-01: Implement standard k-omega transport and wall treatment
+- [ ] 04-02: Implement SST k-omega and model-selection plumbing
+- [ ] 04-03: Add force integration, Cp extraction, and single-run result objects
+
+### Phase 5: Validation and Result Trust
+**Goal**: Make solver outcomes trustworthy by classifying convergence, exposing provenance, and wiring in benchmark-backed checks.
+**Depends on**: Phase 4
+**Requirements**: SOLV-03, SOLV-04, RESU-05
+**Success Criteria** (what must be TRUE):
+1. Every run ends with an explicit terminal state such as converged, stalled, diverged, or iteration-limit reached.
+2. Result objects include residual history, force-stabilization evidence, conventions, and operating-condition provenance.
+3. Benchmark and regression checks can detect numerical drift before users consume misleading coefficients.
+**Plans**: 2 plans
+
+Plans:
+- [ ] 05-01: Implement convergence classification, diagnostic capture, and result provenance
+- [ ] 05-02: Build benchmark-backed regression and validation checks for trusted outputs
+
+### Phase 6: .NET Library API and Async Integration
+**Goal**: Expose the solver as a clean host-ready .NET library with async execution and cancellation.
+**Depends on**: Phase 5
+**Requirements**: API-01, API-02, API-03, API-04
+**Success Criteria** (what must be TRUE):
+1. User can run single-case solves and sweeps asynchronously from a .NET 10 application.
+2. User can cancel long-running work without corrupting solver state.
+3. User receives typed in-memory results without external case-directory management or command-line tooling.
+**Plans**: 2 plans
+
+Plans:
+- [ ] 06-01: Build async single-case execution, cancellation, and progress surfaces
+- [ ] 06-02: Finalize typed result contracts and host integration boundaries
+
+### Phase 7: Polar Sweeps and Robust Batch Execution
+**Goal**: Deliver reliable angle-of-attack sweeps and polar construction on top of the trusted single-case engine.
+**Depends on**: Phase 6
+**Requirements**: SWEP-01, SWEP-02, SWEP-03
+**Success Criteria** (what must be TRUE):
+1. User can run a fixed-speed angle-of-attack sweep and receive a polar with per-angle outputs and statuses.
+2. Completed sweep points are preserved even when one or more angles fail.
+3. Warm-start and reuse strategies improve throughput without hiding path dependence or weak convergence.
+**Plans**: 2 plans
+
+Plans:
+- [ ] 07-01: Build sweep orchestration, warm-start policy, and per-angle persistence
+- [ ] 07-02: Add partial-failure handling, path-dependence checks, and polar result assembly
+
+## Progress
+
+**Execution Order:**
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
+
+| Phase | Plans Complete | Status | Completed |
+|-------|----------------|--------|-----------|
+| 1. Geometry Foundations | 0/3 | Not started | - |
+| 2. Airfoil-Aware Meshing | 0/3 | Not started | - |
+| 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
+| 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
+| 5. Validation and Result Trust | 0/2 | Not started | - |
+| 6. .NET Library API and Async Integration | 0/2 | Not started | - |
+| 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |

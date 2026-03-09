@@ -90,11 +90,39 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| GEOM-01 | Phase 1 | Pending |
+| GEOM-02 | Phase 1 | Pending |
+| GEOM-03 | Phase 1 | Pending |
+| GEOM-04 | Phase 1 | Pending |
+| MESH-01 | Phase 2 | Pending |
+| MESH-02 | Phase 2 | Pending |
+| MESH-03 | Phase 2 | Pending |
+| MESH-04 | Phase 2 | Pending |
+| FLOW-01 | Phase 3 | Pending |
+| FLOW-02 | Phase 3 | Pending |
+| FLOW-03 | Phase 3 | Pending |
+| FLOW-04 | Phase 3 | Pending |
+| SOLV-01 | Phase 4 | Pending |
+| SOLV-02 | Phase 4 | Pending |
+| RESU-01 | Phase 4 | Pending |
+| RESU-02 | Phase 4 | Pending |
+| RESU-03 | Phase 4 | Pending |
+| RESU-04 | Phase 4 | Pending |
+| SOLV-03 | Phase 5 | Pending |
+| SOLV-04 | Phase 5 | Pending |
+| RESU-05 | Phase 5 | Pending |
+| API-01 | Phase 6 | Pending |
+| API-02 | Phase 6 | Pending |
+| API-03 | Phase 6 | Pending |
+| API-04 | Phase 6 | Pending |
+| SWEP-01 | Phase 7 | Pending |
+| SWEP-02 | Phase 7 | Pending |
+| SWEP-03 | Phase 7 | Pending |
 
 **Coverage:**
 - v1 requirements: 28 total
-- Mapped to phases: 0
-- Unmapped: 28
+- Mapped to phases: 28
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-10*
