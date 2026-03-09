@@ -24,12 +24,14 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 1. User can import both single-airfoil and multi-element SELIG geometries without losing element identity.
 2. Invalid or unsafe geometries are rejected with actionable validation errors instead of silently producing bad topology.
 3. Imported cases expose stable chord and reference-area conventions that later phases can reuse without reinterpretation.
-**Plans**: 3 plans
+**Plans**: 5 plans
 
 Plans:
-- [ ] 01-01: Build SELIG parsing, normalization, and canonical geometry models
-- [ ] 01-02: Implement multi-body topology tagging and geometry validation rules
-- [ ] 01-03: Define aerodynamic reference conventions and geometry regression fixtures
+- [ ] 01-01-PLAN.md - Stand up the geometry solution, project skeleton, and interface-first import contracts.
+- [ ] 01-02-PLAN.md - Implement the hand-rolled SELIG parser and canonical accepted-import flow.
+- [ ] 01-03-PLAN.md - Define the structured diagnostics contract and mixed tolerance policy.
+- [ ] 01-04-PLAN.md - Add topology-safe validation, importer integration, and invalid-geometry rejection coverage.
+- [ ] 01-05-PLAN.md - Freeze reference chord and area conventions and build the Phase 1 geometry regression corpus.
 
 ### Phase 2: Airfoil-Aware Meshing
 **Goal**: Generate solver-ready 2D meshes for single- and multi-element sections without external tools.
@@ -125,7 +127,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Geometry Foundations | 0/3 | Not started | - |
+| 1. Geometry Foundations | 0/5 | Not started | - |
 | 2. Airfoil-Aware Meshing | 0/3 | Not started | - |
 | 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
