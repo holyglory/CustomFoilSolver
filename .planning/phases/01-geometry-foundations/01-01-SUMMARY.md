@@ -71,8 +71,16 @@ Buildable .NET 10 geometry workspace with typed import contracts, canonical sect
 - **Verification:** `dotnet build CustomFoilSolver.sln`
 - **Commit:** `e04cce3`
 
-**Total deviations:** 1 auto-fixed.
-**Impact:** Kept the workspace aligned with the plan and GSD state tooling without changing scope.
+**2. [Rule 3 - Blocking] Normalized planning metadata files manually after GSD state-tool parse failures**
+- **Found during:** Summary/state update
+- **Issue:** `state advance-plan`, `state update-progress`, and `state record-session` could not parse the repo's initial `STATE.md` layout even though the plan had completed successfully.
+- **Fix:** Used the working GSD commands for requirements/roadmap updates, then patched `STATE.md` and `ROADMAP.md` manually so the recorded position matched the executed plan.
+- **Files modified:** `.planning/STATE.md`, `.planning/ROADMAP.md`
+- **Verification:** Checked the updated files on disk and confirmed `01-01-SUMMARY.md` plus requirements and roadmap progress were present.
+- **Commit:** `85bf7d1`
+
+**Total deviations:** 2 auto-fixed.
+**Impact:** Kept execution metadata accurate despite a mismatch between the generated planning files and the current GSD state tooling.
 
 ## Issues Encountered
 
