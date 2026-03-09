@@ -27,7 +27,7 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 **Plans**: 5 plans
 
 Plans:
-- [ ] 01-01-PLAN.md - Stand up the geometry solution, project skeleton, and interface-first import contracts.
+- [x] 01-01-PLAN.md - Stand up the geometry solution, project skeleton, and interface-first import contracts.
 - [ ] 01-02-PLAN.md - Implement the hand-rolled SELIG parser and canonical accepted-import flow.
 - [ ] 01-03-PLAN.md - Define the structured diagnostics contract and mixed tolerance policy.
 - [ ] 01-04-PLAN.md - Add topology-safe validation, importer integration, and invalid-geometry rejection coverage.
@@ -127,7 +127,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Geometry Foundations | 0/5 | Not started | - |
+| 1. Geometry Foundations | 1/5 | In Progress | 2026-03-09 |
 | 2. Airfoil-Aware Meshing | 0/3 | Not started | - |
 | 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
