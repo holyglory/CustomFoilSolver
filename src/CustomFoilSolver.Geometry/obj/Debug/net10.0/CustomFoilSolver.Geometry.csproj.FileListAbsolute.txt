@@ -1,0 +1,11 @@
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\bin\Debug\net10.0\CustomFoilSolver.Geometry.deps.json
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\bin\Debug\net10.0\CustomFoilSolver.Geometry.dll
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\bin\Debug\net10.0\CustomFoilSolver.Geometry.pdb
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\CustomFoilSolver.Geometry.GeneratedMSBuildEditorConfig.editorconfig
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\CustomFoilSolver.Geometry.AssemblyInfoInputs.cache
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\CustomFoilSolver.Geometry.AssemblyInfo.cs
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\CustomFoilSolver.Geometry.csproj.CoreCompileInputs.cache
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\CustomFoilSolver.Geometry.dll
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\refint\CustomFoilSolver.Geometry.dll
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\CustomFoilSolver.Geometry.pdb
+D:\Agents\CustomFoilSolver\src\CustomFoilSolver.Geometry\obj\Debug\net10.0\ref\CustomFoilSolver.Geometry.dll
