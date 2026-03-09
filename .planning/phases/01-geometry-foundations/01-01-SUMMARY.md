@@ -16,6 +16,7 @@ key-files:
   created:
     - CustomFoilSolver.sln
     - Directory.Build.props
+    - .gitignore
     - src/CustomFoilSolver.Geometry/Diagnostics/GeometryDiagnostics.cs
     - src/CustomFoilSolver.Geometry/Import/GeometryImportContracts.cs
     - src/CustomFoilSolver.Geometry/Sections/SectionGeometry.cs
@@ -39,6 +40,7 @@ Buildable .NET 10 geometry workspace with typed import contracts, canonical sect
 ## Outcome
 
 - Created the Phase 1 solution, geometry library, and xUnit test project with shared build settings in `Directory.Build.props`.
+- Added a root `.gitignore` and removed generated `bin/` / `obj/` outputs from source control so future builds do not dirty the repo.
 - Added the first TDD cycle for the geometry contract surface: failing tests first, then import contracts, canonical section models, and placeholder diagnostics types.
 - Locked explicit physical chord input, declared-element requirements, element identity/order, caller frame hints, and reserved reference-metadata/diagnostics slots into the public API.
 
@@ -52,6 +54,7 @@ Buildable .NET 10 geometry workspace with typed import contracts, canonical sect
 - `e04cce3` `chore(01-01): create geometry solution skeleton`
 - `a2e6f2f` `test(01-01): add failing tests for geometry contracts`
 - `edc91ca` `feat(01-01): define geometry import contracts and section model`
+- `bd83ed0` `chore(01-01): ignore generated build artifacts`
 
 ## Decisions Made
 
@@ -79,8 +82,16 @@ Buildable .NET 10 geometry workspace with typed import contracts, canonical sect
 - **Verification:** Checked the updated files on disk and confirmed `01-01-SUMMARY.md` plus requirements and roadmap progress were present.
 - **Commit:** `85bf7d1`
 
-**Total deviations:** 2 auto-fixed.
-**Impact:** Kept execution metadata accurate despite a mismatch between the generated planning files and the current GSD state tooling.
+**3. [Rule 2 - Missing Critical] Stopped generated `bin/` and `obj/` outputs from being tracked**
+- **Found during:** Final verification
+- **Issue:** The scaffolded repository was tracking build artifacts, which left the working tree dirty after every `dotnet build` or `dotnet test`.
+- **Fix:** Added a root `.gitignore` for `bin/` and `obj/`, then removed the generated outputs from source control tracking.
+- **Files modified:** `.gitignore`
+- **Verification:** `dotnet test CustomFoilSolver.sln` and `git status --short`
+- **Commit:** `bd83ed0`
+
+**Total deviations:** 3 auto-fixed.
+**Impact:** Kept both repository metadata and source-control hygiene aligned with the plan’s geometry foundation deliverable.
 
 ## Issues Encountered
 
