@@ -126,4 +126,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-10*
-*Last updated: 2026-03-10 after 02-05 wake-aware and gap-aware multi-element meshing execution*
+*Last updated: 2026-03-10 after 02-06 typed mesh diagnostics and acceptance gating execution*
