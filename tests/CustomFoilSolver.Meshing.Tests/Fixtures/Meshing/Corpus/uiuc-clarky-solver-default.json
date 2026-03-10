@@ -1,0 +1,96 @@
+{
+  "geometryCase": "uiuc-clarky",
+  "scenarios": [
+    {
+      "name": "solver-default",
+      "preset": {
+        "value": "SolverDefault"
+      },
+      "expected": {
+        "accepted": true,
+        "warningsIssued": true,
+        "preset": "SolverDefault",
+        "referenceChord": 1.0,
+        "overrideSummary": "Preset only",
+        "wallSpacingAssumptionId": "BL_DEFAULT_CONSERVATIVE",
+        "wallSpacingFirstLayerHeight": 0.000005,
+        "bodyIds": [ "main" ],
+        "wakeRegionCount": 1,
+        "gapRegionCount": 0,
+        "requiredGapPairs": [],
+        "requiredEventCodes": [
+          "MESH_METRIC_MIN_SIGNED_CELL_AREA",
+          "MESH_METRIC_MAX_ASPECT_RATIO",
+          "MESH_METRIC_MIN_CORNER_ANGLE_DEG",
+          "MESH_METRIC_MIN_FACE_ORTHOGONALITY",
+          "MESH_METRIC_WAKE_CELL_COUNT",
+          "MESH_METRIC_COMPRESSED_LAYER_COUNT",
+          "MESH_METRIC_NARROW_GAP_PAIR_COUNT",
+          "MESH_CORNER_ANGLE_WARNING"
+        ],
+        "forbiddenEventCodes": [
+          "MESH_GAP_LAYER_RELAXED",
+          "MESH_LAYER_COMPRESSION_WARNING"
+        ],
+        "requiredErrorCodes": [],
+        "forbiddenErrorCodes": [
+          "MESH_UNSAFE_OVERRIDE_REJECTED"
+        ],
+        "cellCountBand": {
+          "min": 255000,
+          "max": 257500
+        },
+        "cutCellCountBand": {
+          "min": 20,
+          "max": 40
+        },
+        "wallBoundaryCount": 1,
+        "farfieldBoundaryCount": 4,
+        "requiredGapWarnings": []
+      }
+    },
+    {
+      "name": "unsafe-farfield-override",
+      "preset": {
+        "value": "SolverDefault"
+      },
+      "overrides": {
+        "farfieldRadiusInReferenceChords": 5.0
+      },
+      "expected": {
+        "accepted": false,
+        "warningsIssued": false,
+        "preset": "SolverDefault",
+        "referenceChord": 1.0,
+        "overrideSummary": "FarfieldRadiusInReferenceChords=5",
+        "wallSpacingAssumptionId": "BL_DEFAULT_CONSERVATIVE",
+        "wallSpacingFirstLayerHeight": 0.000005,
+        "bodyIds": [],
+        "wakeRegionCount": 0,
+        "gapRegionCount": 0,
+        "requiredGapPairs": [],
+        "requiredEventCodes": [],
+        "forbiddenEventCodes": [
+          "MESH_GAP_LAYER_RELAXED",
+          "MESH_LAYER_COMPRESSION_WARNING",
+          "MESH_CORNER_ANGLE_WARNING"
+        ],
+        "requiredErrorCodes": [
+          "MESH_UNSAFE_OVERRIDE_REJECTED"
+        ],
+        "forbiddenErrorCodes": [],
+        "cellCountBand": {
+          "min": 0,
+          "max": 0
+        },
+        "cutCellCountBand": {
+          "min": 0,
+          "max": 0
+        },
+        "wallBoundaryCount": 0,
+        "farfieldBoundaryCount": 0,
+        "requiredGapWarnings": []
+      }
+    }
+  ]
+}

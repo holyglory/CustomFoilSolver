@@ -1,0 +1,61 @@
+{
+  "geometryCase": "nasa-tmr-three-element",
+  "scenarios": [
+    {
+      "name": "gap-tight",
+      "preset": {
+        "value": "HighLiftGapAware"
+      },
+      "overrides": {
+        "firstLayerHeight": 0.0005,
+        "wallLayerCount": 18
+      },
+      "expected": {
+        "accepted": true,
+        "warningsIssued": true,
+        "preset": "HighLiftGapAware",
+        "referenceChord": 1.0,
+        "overrideSummary": "FirstLayerHeight=0.0005; WallLayerCount=18",
+        "wallSpacingAssumptionId": "BL_DEFAULT_CONSERVATIVE",
+        "wallSpacingFirstLayerHeight": 0.0005,
+        "bodyIds": [ "slat", "main", "flap" ],
+        "wakeRegionCount": 3,
+        "gapRegionCount": 3,
+        "requiredGapPairs": [ "main->flap", "slat->flap", "slat->main" ],
+        "requiredEventCodes": [
+          "MESH_GAP_LAYER_RELAXED",
+          "MESH_METRIC_MIN_SIGNED_CELL_AREA",
+          "MESH_METRIC_MAX_ASPECT_RATIO",
+          "MESH_METRIC_MIN_CORNER_ANGLE_DEG",
+          "MESH_METRIC_MIN_FACE_ORTHOGONALITY",
+          "MESH_METRIC_WAKE_CELL_COUNT",
+          "MESH_METRIC_COMPRESSED_LAYER_COUNT",
+          "MESH_METRIC_NARROW_GAP_PAIR_COUNT",
+          "MESH_LAYER_COMPRESSION_WARNING",
+          "MESH_CORNER_ANGLE_WARNING"
+        ],
+        "forbiddenEventCodes": [],
+        "requiredErrorCodes": [],
+        "forbiddenErrorCodes": [
+          "MESH_UNSAFE_OVERRIDE_REJECTED"
+        ],
+        "cellCountBand": {
+          "min": 150000,
+          "max": 152500
+        },
+        "cutCellCountBand": {
+          "min": 60,
+          "max": 80
+        },
+        "wallBoundaryCount": 3,
+        "farfieldBoundaryCount": 4,
+        "requiredGapWarnings": [
+          {
+            "elementId": "main",
+            "relatedElementId": "flap"
+          }
+        ]
+      }
+    }
+  ]
+}

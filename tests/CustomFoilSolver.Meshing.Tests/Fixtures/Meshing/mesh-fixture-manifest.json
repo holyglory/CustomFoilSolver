@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {
+      "name": "uiuc-clarky-solver-default",
+      "fixturePath": "Corpus/uiuc-clarky-solver-default.json",
+      "scenario": "solver-default"
+    },
+    {
+      "name": "uiuc-clarky-unsafe-override",
+      "fixturePath": "Corpus/uiuc-clarky-solver-default.json",
+      "scenario": "unsafe-farfield-override"
+    },
+    {
+      "name": "nasa-three-element-gap-tight",
+      "fixturePath": "Corpus/nasa-three-element-gap-tight.json",
+      "scenario": "gap-tight"
+    }
+  ]
+}
