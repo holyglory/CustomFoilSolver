@@ -32,7 +32,7 @@ Plans:
 - [x] 01-03-PLAN.md - Define the structured diagnostics contract and mixed tolerance policy.
 - [x] 01-04-PLAN.md - Add topology-safe validation, importer integration, and invalid-geometry rejection coverage.
 - [x] 01-05-PLAN.md - Freeze reference chord and area conventions and build the Phase 1 geometry regression corpus.
-- [ ] 01-06-PLAN.md - Correct multi-element canonicalization so one section transform preserves physical spacing and local body chords.
+- [x] 01-06-PLAN.md - Correct multi-element canonicalization so one section transform preserves physical spacing and local body chords.
 - [ ] 01-07-PLAN.md - Enforce mixed-tolerance duplicate-point cleanup and normalization diagnostics in the import path.
 
 ### Phase 2: Airfoil-Aware Meshing
@@ -129,7 +129,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Geometry Foundations | 5/7 | Gap closure planned | - |
+| 1. Geometry Foundations | 6/7 | In Progress | - |
 | 2. Airfoil-Aware Meshing | 0/3 | Not started | - |
 | 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |

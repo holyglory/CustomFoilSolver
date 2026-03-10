@@ -8,7 +8,7 @@
 ### Geometry
 
 - [x] **GEOM-01**: User can load a single airfoil from SELIG coordinate format
-- [ ] **GEOM-02**: User can load a multi-element 2D section composed of several isolated SELIG-defined loops
+- [x] **GEOM-02**: User can load a multi-element 2D section composed of several isolated SELIG-defined loops
 - [x] **GEOM-03**: User receives validation errors when input geometry is degenerate, self-intersecting, or cannot be normalized safely
 - [x] **GEOM-04**: User receives consistent reference geometry metadata for each imported section, including chord and reference area conventions
 
@@ -91,7 +91,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | Requirement | Phase | Status |
 |-------------|-------|--------|
 | GEOM-01 | Phase 1 | Complete |
-| GEOM-02 | Phase 1 | Pending |
+| GEOM-02 | Phase 1 | Complete |
 | GEOM-03 | Phase 1 | Complete |
 | GEOM-04 | Phase 1 | Complete |
 | MESH-01 | Phase 2 | Pending |
