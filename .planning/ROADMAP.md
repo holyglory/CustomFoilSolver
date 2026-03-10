@@ -65,9 +65,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 03-01: Build immutable case definitions and freestream-condition handling
-- [ ] 03-02: Implement mesh topology storage, field storage, and baseline finite-volume operators
-- [ ] 03-03: Add steady solve control, low-Mach numerics, and baseline convergence plumbing
+- [ ] 03-01-PLAN.md - Build immutable case definitions and freestream-condition handling
+- [ ] 03-02-PLAN.md - Implement mesh topology storage, field storage, and baseline finite-volume operators
+- [ ] 03-03-PLAN.md - Add steady solve control, low-Mach numerics, and baseline convergence plumbing
 
 ### Phase 4: Turbulence Solvers and Single-Case Outputs
 **Goal**: Deliver production single-case analysis with standard k-omega, SST k-omega, and aerodynamic outputs.
