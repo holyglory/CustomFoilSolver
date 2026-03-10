@@ -1,0 +1,127 @@
+using System.Text.Json;
+using CustomFoilSolver.Geometry.Import;
+using CustomFoilSolver.Geometry.Sections;
+using CustomFoilSolver.Geometry.Selig;
+using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Domain;
+using CustomFoilSolver.Meshing.Generation;
+
+namespace CustomFoilSolver.Meshing.Tests.Generation;
+
+public sealed class SectionMesherTests
+{
+    [Fact]
+    public void Generate_returns_deterministic_single_element_solver_mesh_with_body_and_farfield_boundaries()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var request = new MeshGenerationRequest(geometry, MeshGenerationPreset.SolverDefault);
+        var mesher = new SectionMesher();
+
+        var first = mesher.Generate(request);
+        var second = mesher.Generate(request);
+
+        Assert.True(first.Accepted);
+        Assert.NotNull(first.Mesh);
+        Assert.Equal(first.Mesh, second.Mesh);
+        Assert.Equal(first.Recipe, second.Recipe);
+        Assert.False(first.Diagnostics.HasErrors);
+
+        var mesh = first.Mesh!;
+        Assert.True(mesh.Cells.Count > 0);
+        Assert.Contains(mesh.Cells, cell => cell.CellType == SolverCellType.CutCell);
+        Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Wall && boundary.BodyId == "main");
+        Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Farfield);
+
+        Assert.Single(mesh.BodyIdentities);
+        Assert.Equal("main", mesh.BodyIdentities[0].BodyId);
+        Assert.Equal(mesh.Recipe, first.Recipe);
+    }
+
+    [Fact]
+    public void Generate_rejects_multi_element_sections_until_multi_body_meshing_is_implemented()
+    {
+        var geometry = ImportAcceptedCase("synthetic-two-element");
+        var request = new MeshGenerationRequest(geometry, MeshGenerationPreset.HighLiftGapAware);
+
+        var error = Assert.Throws<NotSupportedException>(() => new SectionMesher().Generate(request));
+
+        Assert.Contains("single-element", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static SectionGeometry ImportAcceptedCase(string caseName)
+    {
+        var entry = LoadManifest().Cases.Single(candidate => candidate.Name == caseName);
+        var importer = new GeometryImporter(new SeligParser());
+        var request = entry.Kind switch
+        {
+            "single-dat" => new GeometryImportRequest(
+                entry.PhysicalReferenceChord,
+                [new GeometryElementInput(entry.SingleElementId ?? "main", ReadFixture(entry.Path), entry.SingleElementSourceName)],
+                sectionName: entry.SectionName),
+            "section-json" => CreateMultiElementRequest(entry),
+            _ => throw new InvalidOperationException($"Unsupported fixture kind '{entry.Kind}'."),
+        };
+
+        var result = importer.Import(request);
+        Assert.True(result.Accepted);
+        return result.Geometry!;
+    }
+
+    private static GeometryImportRequest CreateMultiElementRequest(RegressionCase entry)
+    {
+        var fixture = JsonSerializer.Deserialize<MultiElementFixture>(ReadFixture(entry.Path), JsonOptions())
+            ?? throw new InvalidOperationException($"Failed to deserialize regression fixture '{entry.Path}'.");
+
+        return new GeometryImportRequest(
+            fixture.PhysicalReferenceChord,
+            fixture.Elements.Select(element => new GeometryElementInput(element.ElementId, element.RawText, element.SourceName)).ToArray(),
+            sectionName: fixture.SectionName);
+    }
+
+    private static RegressionManifest LoadManifest()
+    {
+        return JsonSerializer.Deserialize<RegressionManifest>(
+            ReadFixture(Path.Combine("Geometry", "fixture-manifest.json")),
+            JsonOptions()) ?? throw new InvalidOperationException("Failed to load geometry regression manifest.");
+    }
+
+    private static JsonSerializerOptions JsonOptions()
+    {
+        return new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+        };
+    }
+
+    private static string ReadFixture(string relativePath)
+    {
+        return File.ReadAllText(Path.Combine(FixtureRoot(), relativePath));
+    }
+
+    private static string FixtureRoot()
+    {
+        return Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..",
+            "..",
+            "..",
+            "..",
+            "CustomFoilSolver.Geometry.Tests",
+            "Fixtures"));
+    }
+
+    private sealed record RegressionManifest(RegressionCase[] Cases);
+
+    private sealed record RegressionCase(
+        string Name,
+        string Kind,
+        string Path,
+        string SectionName,
+        double PhysicalReferenceChord,
+        string? SingleElementId,
+        string? SingleElementSourceName);
+
+    private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, FixtureElement[] Elements);
+
+    private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
+}
