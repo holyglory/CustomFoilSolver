@@ -49,7 +49,7 @@ Plans:
 - [x] 02-01-PLAN.md - Stand up the meshing workspace and freeze the host-facing meshing contracts.
 - [x] 02-02-PLAN.md - Build deterministic surface discretization and all-body boundary-layer collar planning.
 - [x] 02-03-PLAN.md - Define the deterministic sizing field, far-field domain, and explicit wake plus gap rules.
-- [ ] 02-04-PLAN.md - Implement the core cartesian background grid, cut-cell clipping, and single-element mesher.
+- [x] 02-04-PLAN.md - Implement the core cartesian background grid, cut-cell clipping, and single-element mesher.
 - [ ] 02-05-PLAN.md - Extend the mesher for wake-aware and gap-aware multi-element generation.
 - [ ] 02-06-PLAN.md - Add typed mesh diagnostics, quality evaluation, and acceptance gating.
 - [ ] 02-07-PLAN.md - Freeze Phase 2 behavior with a meshing regression corpus and conventions note.
@@ -134,7 +134,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Geometry Foundations | 7/7 | Complete | 2026-03-10 |
-| 2. Airfoil-Aware Meshing | 3/7 | In Progress | - |
+| 2. Airfoil-Aware Meshing | 4/7 | In Progress | - |
 | 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
 | 5. Validation and Result Trust | 0/2 | Not started | - |
