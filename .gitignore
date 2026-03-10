@@ -1,14 +1,20 @@
 # .NET build outputs
 **/bin/
 **/obj/
+artifacts/
+publish/
 **/TestResults/
 TestResults/
+BenchmarkDotNet.Artifacts/
 
 # Coverage and test artifacts
 *.coverage
 *.coveragexml
 *.trx
 coverage/
+coverage*.json
+coverage*.info
+lcov.info
 
 # Visual Studio / Rider / VS Code
 .vs/
@@ -19,6 +25,11 @@ coverage/
 *.userosscache
 *.sln.docstates
 *.rsuser
+
+# NuGet packages
+*.nupkg
+*.snupkg
+packages/
 
 # OS noise
 .DS_Store
