@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-10T23:06:00Z"
+last_updated: "2026-03-10T23:35:09Z"
 progress:
-  total_phases: 3
+  total_phases: 4
   completed_phases: 3
-  total_plans: 17
+  total_plans: 20
   completed_plans: 17
 ---
 
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 4 context is locked; planning the turbulence and single-case output phase is next
+**Current focus:** Phase 4 is planned; executing turbulence models and single-case outputs is next
 
 ## Current Position
 
 Phase: 4 of 7 (Turbulence Solvers and Single-Case Outputs)
-Plan: 0 planned in current phase
-Status: Ready for planning
-Last activity: 2026-03-11 - Captured Phase 4 context for turbulence-model policy and single-run result shape
+Plan: 3 planned in current phase
+Status: Ready for execution
+Last activity: 2026-03-11 - Planned Phase 4 into three execution waves covering turbulence infrastructure, SST model selection, and single-run outputs
 
-Progress: [##########] 100%
+Progress: [#######---] 75%
 
 ## Performance Metrics
 
@@ -137,10 +137,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- None currently. Phase 4 can start from a verified Phase 3 baseline flow core.
+- None currently. Phase 4 is planned and can execute against a verified Phase 3 baseline flow core.
 
 ## Session Continuity
 
-Last session: 2026-03-11 01:06 +02:00
-Stopped at: Captured Phase 4 context
-Resume file: .planning/phases/04-turbulence-solvers-and-single-case-outputs/04-CONTEXT.md
+Last session: 2026-03-11 01:35 +02:00
+Stopped at: Planned Phase 4
+Resume file: .planning/phases/04-turbulence-solvers-and-single-case-outputs/04-01-PLAN.md
