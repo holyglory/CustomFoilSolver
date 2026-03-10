@@ -43,9 +43,13 @@ public sealed class BoundaryLayerCollarBuilderTests
         var geometry = ImportAcceptedCase("synthetic-two-element");
         var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.HighLiftGapAware);
         var builder = new BoundaryLayerCollarBuilder();
+        var overrides = new MeshGenerationOverrides(
+            FirstLayerHeight: 0.05,
+            LayerGrowthFactor: 1.35,
+            WallLayerCount: 6);
 
-        var first = builder.Build(surfaces, MeshGenerationPreset.HighLiftGapAware);
-        var second = builder.Build(surfaces, MeshGenerationPreset.HighLiftGapAware);
+        var first = builder.Build(surfaces, MeshGenerationPreset.HighLiftGapAware, overrides);
+        var second = builder.Build(surfaces, MeshGenerationPreset.HighLiftGapAware, overrides);
 
         var probe = Assert.Single(first.GapProbes);
         Assert.Equal("main", probe.BodyId);
