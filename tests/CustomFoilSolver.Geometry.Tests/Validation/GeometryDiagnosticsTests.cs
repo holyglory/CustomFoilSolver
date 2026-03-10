@@ -83,7 +83,7 @@ public sealed class GeometryDiagnosticsTests
     }
 
     [Theory]
-    [InlineData(0.5, 6.0e-6)]
+    [InlineData(0.5, 5.0e-6)]
     [InlineData(2.0, 2.0e-5)]
     public void GeometryValidationOptions_scales_cleanup_tolerance_with_section_chord(double referenceChord, double expectedTolerance)
     {
