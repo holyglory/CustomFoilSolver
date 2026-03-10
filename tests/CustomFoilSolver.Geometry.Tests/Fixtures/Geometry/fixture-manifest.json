@@ -1,0 +1,155 @@
+{
+  "cases": [
+    {
+      "name": "synthetic-noisy-single",
+      "kind": "single-dat",
+      "path": "Geometry/Valid/naca0012-comments.dat",
+      "sectionName": "NACA0012",
+      "physicalReferenceChord": 2.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "naca0012-comments.dat",
+      "expected": {
+        "accepted": true,
+        "elementIds": [ "main" ],
+        "normalizationEventCodes": [ "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE" ],
+        "referenceChord": 2.0,
+        "referenceArea": 2.0,
+        "chordSource": "ExplicitPhysicalChord",
+        "features": [
+          {
+            "elementId": "main",
+            "leadingEdge": { "x": 0.0, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 2.0, "y": 0.0 }
+          }
+        ]
+      }
+    },
+    {
+      "name": "synthetic-two-element",
+      "kind": "section-json",
+      "path": "Geometry/Valid/two-element-section.json",
+      "sectionName": "Two Element Demo",
+      "physicalReferenceChord": 2.5,
+      "expected": {
+        "accepted": true,
+        "elementIds": [ "main", "flap" ],
+        "normalizationEventCodes": [],
+        "referenceChord": 2.5,
+        "referenceArea": 2.5,
+        "chordSource": "ExplicitSectionReferenceChord",
+        "features": [
+          {
+            "elementId": "main",
+            "leadingEdge": { "x": 0.0, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 2.5, "y": 0.0 }
+          },
+          {
+            "elementId": "flap",
+            "leadingEdge": { "x": 5.0, "y": 0.0625 },
+            "trailingEdgeMidpoint": { "x": 7.5, "y": -0.125 }
+          }
+        ]
+      }
+    },
+    {
+      "name": "uiuc-clarky",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-clarky.dat",
+      "sectionName": "Clark Y",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "uiuc-clarky.dat",
+      "expected": {
+        "accepted": true,
+        "elementIds": [ "main" ],
+        "normalizationEventCodes": [],
+        "referenceChord": 1.0,
+        "referenceArea": 1.0,
+        "chordSource": "ExplicitPhysicalChord",
+        "features": [
+          {
+            "elementId": "main",
+            "leadingEdge": { "x": 0.0, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 1.0, "y": 0.0 }
+          }
+        ]
+      }
+    },
+    {
+      "name": "nasa-tmr-three-element",
+      "kind": "section-json",
+      "path": "Geometry/Corpus/nasa-tmr-three-element.json",
+      "sectionName": "NASA TMR 2DMEA",
+      "physicalReferenceChord": 1.0,
+      "expected": {
+        "accepted": true,
+        "elementIds": [ "slat", "main", "flap" ],
+        "normalizationEventCodes": [],
+        "referenceChord": 1.0,
+        "referenceArea": 1.0,
+        "chordSource": "ExplicitSectionReferenceChord",
+        "features": [
+          {
+            "elementId": "slat",
+            "leadingEdge": { "x": 0.0, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 1.0, "y": 0.0 }
+          },
+          {
+            "elementId": "main",
+            "leadingEdge": { "x": 1.5, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 2.5, "y": 0.0 }
+          },
+          {
+            "elementId": "flap",
+            "leadingEdge": { "x": 7.0, "y": -0.125 },
+            "trailingEdgeMidpoint": { "x": 8.0, "y": -0.125 }
+          }
+        ]
+      }
+    },
+    {
+      "name": "synthetic-bow-tie",
+      "kind": "single-dat",
+      "path": "Geometry/Invalid/bow-tie.dat",
+      "sectionName": "bow-tie",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "bow-tie.dat",
+      "expected": {
+        "accepted": false,
+        "diagnosticCodes": [ "GEOM_TOPOLOGY_SELF_INTERSECTION" ],
+        "referenceChord": 0.0,
+        "referenceArea": 0.0,
+        "chordSource": ""
+      }
+    },
+    {
+      "name": "synthetic-overlap",
+      "kind": "section-json",
+      "path": "Geometry/Invalid/overlap-two-element.json",
+      "sectionName": "Overlap demo",
+      "physicalReferenceChord": 1.0,
+      "expected": {
+        "accepted": false,
+        "diagnosticCodes": [ "GEOM_MULTI_ELEMENT_OVERLAP" ],
+        "referenceChord": 0.0,
+        "referenceArea": 0.0,
+        "chordSource": ""
+      }
+    },
+    {
+      "name": "synthetic-gap-below-tolerance",
+      "kind": "section-json",
+      "path": "Geometry/Invalid/gap-below-tolerance.json",
+      "sectionName": "Gap ambiguity demo",
+      "physicalReferenceChord": 1.0,
+      "expected": {
+        "accepted": false,
+        "diagnosticCodes": [ "GEOM_MULTI_GAP_BELOW_TOLERANCE" ],
+        "referenceChord": 0.0,
+        "referenceArea": 0.0,
+        "chordSource": ""
+      }
+    }
+  ]
+}

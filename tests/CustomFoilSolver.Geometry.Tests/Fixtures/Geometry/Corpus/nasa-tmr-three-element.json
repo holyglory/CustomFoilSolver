@@ -1,0 +1,26 @@
+{
+  "sectionName": "NASA TMR 2DMEA",
+  "physicalReferenceChord": 1.0,
+  "sourceReference": {
+    "program": "NASA Turbulence Modeling Resource",
+    "case": "2D multielement airfoil verification",
+    "notes": "Compact three-element regression anchor derived for semantic import coverage."
+  },
+  "elements": [
+    {
+      "elementId": "slat",
+      "sourceName": "Slat",
+      "rawText": "Slat\n0.30 0.00\n0.18 0.04\n0.00 0.00\n0.16 -0.02\n0.30 0.00"
+    },
+    {
+      "elementId": "main",
+      "sourceName": "Main",
+      "rawText": "Main\n2.50 0.00\n2.00 0.08\n1.50 0.00\n2.00 -0.05\n2.50 0.00"
+    },
+    {
+      "elementId": "flap",
+      "sourceName": "Flap",
+      "rawText": "Flap\n3.20 -0.05\n3.00 0.00\n2.80 -0.05\n3.00 -0.10\n3.20 -0.05"
+    }
+  ]
+}
