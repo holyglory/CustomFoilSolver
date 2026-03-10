@@ -1,0 +1,152 @@
+using System.Text.Json;
+using CustomFoilSolver.Geometry.Import;
+using CustomFoilSolver.Geometry.Sections;
+using CustomFoilSolver.Geometry.Selig;
+using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Sizing;
+using CustomFoilSolver.Meshing.Surface;
+
+namespace CustomFoilSolver.Meshing.Tests.Sizing;
+
+public sealed class MeshSizingFieldTests
+{
+    [Fact]
+    public void Compose_resolves_deterministic_section_wide_sizing_rules_and_recipe_metadata()
+    {
+        var geometry = ImportAcceptedCase("synthetic-two-element");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.HighLiftGapAware);
+        var overrides = new MeshGenerationOverrides(
+            TargetSurfacePointsPerBody: 240,
+            FirstLayerHeight: 4.0e-6,
+            WakeLengthInReferenceChords: 18.0,
+            FarfieldRadiusInReferenceChords: 28.0);
+
+        var first = MeshSizingField.Compose(surfaces, MeshGenerationPreset.HighLiftGapAware, overrides);
+        var second = MeshSizingField.Compose(surfaces, MeshGenerationPreset.HighLiftGapAware, overrides);
+
+        Assert.Equal(geometry.ReferenceMetadata!.ReferenceChord, first.SectionReferenceChord, 6);
+        Assert.Equal(4.0e-6, first.WallSpacing.FirstLayerHeight, 12);
+        Assert.Equal(18.0 * geometry.ReferenceMetadata.ReferenceChord, first.Wake.Length, 6);
+        Assert.Equal(28.0 * geometry.ReferenceMetadata.ReferenceChord, first.Farfield.Radius, 6);
+        Assert.True(first.BaseCellSize > 0.0);
+        Assert.True(first.WallTransition.TargetThickness > first.WallSpacing.FirstLayerHeight);
+        Assert.Contains("WakeLengthInReferenceChords=18", first.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Equal(first, second);
+        Assert.Equal(first.DeterministicSignature, second.DeterministicSignature);
+    }
+
+    [Fact]
+    public void Compose_rejects_unsafe_override_combinations_early()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.SolverDefault);
+        var overrides = new MeshGenerationOverrides(
+            FirstLayerHeight: 0.05,
+            LayerGrowthFactor: 1.6,
+            WallLayerCount: 24,
+            FarfieldRadiusInReferenceChords: 2.0);
+
+        var error = Assert.Throws<ArgumentException>(() =>
+            MeshSizingField.Compose(surfaces, MeshGenerationPreset.SolverDefault, overrides));
+
+        Assert.Contains("farfield", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Build_places_validation_farfield_domain_further_than_solver_default()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.ValidationFarfield);
+        var validationField = MeshSizingField.Compose(surfaces, MeshGenerationPreset.ValidationFarfield);
+        var solverField = MeshSizingField.Compose(
+            surfaces,
+            MeshGenerationPreset.SolverDefault,
+            new MeshGenerationOverrides(FarfieldRadiusInReferenceChords: 18.0));
+
+        var validationDomain = new FarfieldDomainBuilder().Build(surfaces, validationField);
+        var solverDomain = new FarfieldDomainBuilder().Build(surfaces, solverField);
+
+        Assert.True(validationDomain.UpstreamExtent > solverDomain.UpstreamExtent);
+        Assert.True(validationDomain.DownstreamExtent > solverDomain.DownstreamExtent);
+        Assert.True(validationDomain.LateralExtent > solverDomain.LateralExtent);
+        Assert.True(validationDomain.Width > geometry.ReferenceMetadata!.ReferenceChord);
+        Assert.True(validationDomain.Height > geometry.ReferenceMetadata.ReferenceChord);
+    }
+
+    private static SectionGeometry ImportAcceptedCase(string caseName)
+    {
+        var entry = LoadManifest().Cases.Single(candidate => candidate.Name == caseName);
+        var importer = new GeometryImporter(new SeligParser());
+        var request = entry.Kind switch
+        {
+            "single-dat" => new GeometryImportRequest(
+                entry.PhysicalReferenceChord,
+                [new GeometryElementInput(entry.SingleElementId ?? "main", ReadFixture(entry.Path), entry.SingleElementSourceName)],
+                sectionName: entry.SectionName),
+            "section-json" => CreateMultiElementRequest(entry),
+            _ => throw new InvalidOperationException($"Unsupported fixture kind '{entry.Kind}'."),
+        };
+
+        var result = importer.Import(request);
+        Assert.True(result.Accepted);
+        return result.Geometry!;
+    }
+
+    private static GeometryImportRequest CreateMultiElementRequest(RegressionCase entry)
+    {
+        var fixture = JsonSerializer.Deserialize<MultiElementFixture>(ReadFixture(entry.Path), JsonOptions())
+            ?? throw new InvalidOperationException($"Failed to deserialize regression fixture '{entry.Path}'.");
+
+        return new GeometryImportRequest(
+            fixture.PhysicalReferenceChord,
+            fixture.Elements.Select(element => new GeometryElementInput(element.ElementId, element.RawText, element.SourceName)).ToArray(),
+            sectionName: fixture.SectionName);
+    }
+
+    private static RegressionManifest LoadManifest()
+    {
+        return JsonSerializer.Deserialize<RegressionManifest>(
+            ReadFixture(Path.Combine("Geometry", "fixture-manifest.json")),
+            JsonOptions()) ?? throw new InvalidOperationException("Failed to load geometry regression manifest.");
+    }
+
+    private static JsonSerializerOptions JsonOptions()
+    {
+        return new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+        };
+    }
+
+    private static string ReadFixture(string relativePath)
+    {
+        return File.ReadAllText(Path.Combine(FixtureRoot(), relativePath));
+    }
+
+    private static string FixtureRoot()
+    {
+        return Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..",
+            "..",
+            "..",
+            "..",
+            "CustomFoilSolver.Geometry.Tests",
+            "Fixtures"));
+    }
+
+    private sealed record RegressionManifest(RegressionCase[] Cases);
+
+    private sealed record RegressionCase(
+        string Name,
+        string Kind,
+        string Path,
+        string SectionName,
+        double PhysicalReferenceChord,
+        string? SingleElementId,
+        string? SingleElementSourceName);
+
+    private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, FixtureElement[] Elements);
+
+    private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
+}
