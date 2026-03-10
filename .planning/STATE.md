@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-10T14:59:31.826Z"
+last_updated: "2026-03-10T21:24:20.3411138Z"
 progress:
   total_phases: 2
   completed_phases: 2
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 3 flow setup planning is next after Phase 2 meshing regression coverage and conventions landed in 02-07
+**Current focus:** Phase 3 planning is next now that medium, freestream, baseline solve, and envelope decisions are locked in 03-CONTEXT
 
 ## Current Position
 
 Phase: 3 of 7 (Core Flow Setup and Low-Mach Numerics)
 Plan: 1 of 3 in current phase
 Status: Ready for planning
-Last activity: 2026-03-10 - Completed 02-07 meshing regression corpus and conventions note
+Last activity: 2026-03-10 - Gathered 03 context for medium model, freestream conventions, baseline solve state, and low-Mach envelope behavior
 
 Progress: [##########] 100%
 
@@ -113,6 +113,14 @@ Recent decisions affecting current work:
 - [Phase 02-airfoil-aware-meshing]: Phase 2 meshing regressions stay semantic: acceptance, stable codes, recipe metadata, body identity, wake and gap regions, and bounded cell-count bands are the oracle instead of raw mesh snapshots.
 - [Phase 02-airfoil-aware-meshing]: The regression corpus reuses Phase 1 geometry anchors and stores meshing expectations separately so later phases inherit one trusted geometry source of truth.
 - [Phase 02-airfoil-aware-meshing]: The conventions note is the downstream source of truth for preset intent, wall-spacing assumptions, and warning-versus-rejection behavior.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Phase 3 should support built-in medium presets plus a custom density-and-viscosity path, with early rejection for incomplete or unsupported custom inputs.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Preset media use fixed documented default properties in Phase 3; temperature-driven preset tuning is deferred.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Freestream speed is a scalar in meters per second, and angle of attack is stored as a scalar that derives freestream orientation internally so the same mesh can be reused.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Positive angle of attack remains equivalent to the existing positive nose-up aerodynamic convention.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Invalid freestream inputs reject early instead of being clamped.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: A successful Phase 3 baseline solve should return typed in-memory state, field data, and raw iteration history, not provisional aerodynamic coefficients.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Restartable case state should be exposed as an in-memory typed handle; serialized restart payloads are deferred.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: The low-Mach operating envelope is Mach-first with positive-property sanity checks, and out-of-envelope cases may run with warnings rather than hard rejection.
 
 ### Pending Todos
 
@@ -124,6 +132,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-10 16:58 +02:00
-Stopped at: Completed 02-07-PLAN.md
-Resume file: .planning/ROADMAP.md
+Last session: 2026-03-10 23:24 +02:00
+Stopped at: Gathered 03-CONTEXT.md
+Resume file: .planning/phases/03-core-flow-setup-and-low-mach-numerics/03-CONTEXT.md
