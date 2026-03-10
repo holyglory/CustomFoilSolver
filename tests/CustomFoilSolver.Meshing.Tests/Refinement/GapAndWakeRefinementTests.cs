@@ -52,6 +52,26 @@ public sealed class GapAndWakeRefinementTests
         Assert.True(wakeFaceLengths[0] < result.Recipe.ReferenceChord / 20.0);
     }
 
+    [Fact]
+    public void Generate_preserves_gap_aware_refinement_regions_without_merging_body_boundaries()
+    {
+        var geometry = ImportAcceptedCase("synthetic-two-element");
+        var result = new SectionMesher().Generate(new MeshGenerationRequest(
+            geometry,
+            MeshGenerationPreset.HighLiftGapAware));
+
+        Assert.True(result.Accepted);
+        Assert.NotNull(result.Mesh);
+        Assert.Equal(2, result.Mesh!.Boundaries.Count(boundary => boundary.BoundaryType == Domain.SolverBoundaryType.Wall));
+
+        var gap = result.Recipe.Refinement.GapRegions
+            .OrderBy(rule => rule.RelaxationFactor)
+            .First();
+        Assert.True(gap.MinimumClearance > 0.0);
+        Assert.True(gap.TargetCellSize > 0.0);
+        Assert.True(gap.TargetCellSize < gap.TransitionCellSize);
+    }
+
     private static bool IsInsideWake(Domain.SolverFace face, MeshWakeRecipeEntry wake)
     {
         var midpointX = 0.5 * (face.Start.X + face.End.X);

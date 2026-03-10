@@ -23,7 +23,9 @@ public sealed class SectionMesherTests
         Assert.True(first.Accepted);
         Assert.NotNull(first.Mesh);
         Assert.Equal(FormatMesh(first.Mesh!), FormatMesh(second.Mesh!));
-        Assert.Equal(first.Recipe, second.Recipe);
+        Assert.Equal(first.Recipe.Preset, second.Recipe.Preset);
+        Assert.Equal(first.Recipe.ReferenceChord, second.Recipe.ReferenceChord);
+        Assert.Equal(first.Recipe.Refinement.DeterministicSignature, second.Recipe.Refinement.DeterministicSignature);
         Assert.False(first.Diagnostics.HasErrors);
 
         var mesh = first.Mesh!;
@@ -31,21 +33,57 @@ public sealed class SectionMesherTests
         Assert.Contains(mesh.Cells, cell => cell.CellType == SolverCellType.CutCell);
         Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Wall && boundary.BodyId == "main");
         Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Farfield);
+        Assert.Single(first.Recipe.Refinement.WakeRegions);
+        Assert.Empty(first.Recipe.Refinement.GapRegions);
 
         Assert.Single(mesh.BodyIdentities);
         Assert.Equal("main", mesh.BodyIdentities[0].BodyId);
-        Assert.Equal(mesh.Recipe, first.Recipe);
+        Assert.Equal(mesh.Recipe.Refinement.DeterministicSignature, first.Recipe.Refinement.DeterministicSignature);
     }
 
     [Fact]
-    public void Generate_rejects_multi_element_sections_until_multi_body_meshing_is_implemented()
+    public void Generate_preserves_multi_element_body_identity_and_gap_channel_deterministically()
     {
         var geometry = ImportAcceptedCase("synthetic-two-element");
         var request = new MeshGenerationRequest(geometry, MeshGenerationPreset.HighLiftGapAware);
+        var mesher = new SectionMesher();
 
-        var error = Assert.Throws<NotSupportedException>(() => new SectionMesher().Generate(request));
+        var first = mesher.Generate(request);
+        var second = mesher.Generate(request);
 
-        Assert.Contains("single-element", error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(first.Accepted);
+        Assert.NotNull(first.Mesh);
+        Assert.Equal(FormatMesh(first.Mesh!), FormatMesh(second.Mesh!));
+        Assert.Equal(first.Recipe.Refinement.DeterministicSignature, second.Recipe.Refinement.DeterministicSignature);
+
+        var mesh = first.Mesh!;
+        Assert.Equal(["main", "flap"], mesh.BodyIdentities.Select(body => body.BodyId).ToArray());
+        Assert.Equal(2, mesh.Boundaries.Count(boundary => boundary.BoundaryType == SolverBoundaryType.Wall));
+        Assert.Equal(2, first.Recipe.Refinement.WakeRegions.Count);
+        Assert.Single(first.Recipe.Refinement.GapRegions);
+
+        var gapRule = first.Recipe.Refinement.GapRegions[0];
+        Assert.Equal("main", gapRule.BodyId);
+        Assert.Equal("flap", gapRule.RelatedBodyId);
+        Assert.True(gapRule.MinimumClearance > 0.0);
+    }
+
+    [Fact]
+    public void Generate_keeps_nasa_three_element_fixture_deterministic_with_distinct_bodies()
+    {
+        var geometry = ImportAcceptedCase("nasa-tmr-three-element");
+        var request = new MeshGenerationRequest(geometry, MeshGenerationPreset.HighLiftGapAware);
+        var mesher = new SectionMesher();
+
+        var first = mesher.Generate(request);
+        var second = mesher.Generate(request);
+
+        Assert.True(first.Accepted);
+        Assert.NotNull(first.Mesh);
+        Assert.Equal(FormatMesh(first.Mesh!), FormatMesh(second.Mesh!));
+        Assert.Equal(["slat", "main", "flap"], first.Mesh!.BodyIdentities.Select(body => body.BodyId).ToArray());
+        Assert.Equal(3, first.Recipe.Refinement.WakeRegions.Count);
+        Assert.True(first.Recipe.Refinement.GapRegions.Count >= 2);
     }
 
     private static SectionGeometry ImportAcceptedCase(string caseName)

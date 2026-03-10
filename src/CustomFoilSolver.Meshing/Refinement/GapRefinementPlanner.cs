@@ -63,6 +63,19 @@ public sealed record GapRefinementPlan(
 
 public sealed class GapRefinementPlanner
 {
+    public static MeshGapRecipeEntry ToRecipeEntry(GapRefinementRule rule)
+    {
+        ArgumentNullException.ThrowIfNull(rule);
+
+        return new MeshGapRecipeEntry(
+            rule.BodyId,
+            rule.RelatedBodyId,
+            rule.MinimumClearance,
+            rule.RelaxationFactor,
+            rule.TargetCellSize,
+            rule.TransitionCellSize);
+    }
+
     public GapRefinementPlan Plan(BoundaryLayerCollarPlan collarPlan, MeshSizingField sizingField)
     {
         ArgumentNullException.ThrowIfNull(collarPlan);
@@ -73,6 +86,9 @@ public sealed class GapRefinementPlanner
             .ThenBy(probe => probe.RelatedBodyId, StringComparer.Ordinal)
             .Select(probe =>
             {
+                var triggerRelaxation = probe.MinimumClearance < sizingField.Gap.RelaxationTriggerClearance
+                    ? probe.MinimumClearance / sizingField.Gap.RelaxationTriggerClearance
+                    : 1.0;
                 var targetCellSize = Math.Min(
                     sizingField.Gap.TargetCellSize,
                     probe.MinimumClearance * GetClearanceFraction(sizingField.Preset));
@@ -82,7 +98,7 @@ public sealed class GapRefinementPlanner
                     probe.RelatedBodyId,
                     probe.MinimumClearance,
                     probe.RequestedCombinedThickness,
-                    probe.RelaxationFactor,
+                    Math.Min(probe.RelaxationFactor, triggerRelaxation),
                     targetCellSize,
                     Math.Min(sizingField.BaseCellSize, targetCellSize * 1.75));
             })
