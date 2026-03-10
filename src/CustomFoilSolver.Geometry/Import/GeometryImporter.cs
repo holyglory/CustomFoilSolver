@@ -15,17 +15,20 @@ public sealed class GeometryImporter
     private readonly SeligParser _seligParser;
     private readonly GeometryValidator _geometryValidator;
     private readonly ReferenceGeometryFactory _referenceGeometryFactory;
+    private readonly SectionCanonicalizer _sectionCanonicalizer;
 
     public GeometryImporter(
         SeligParser seligParser,
         GeometryValidator? geometryValidator = null,
-        ReferenceGeometryFactory? referenceGeometryFactory = null)
+        ReferenceGeometryFactory? referenceGeometryFactory = null,
+        SectionCanonicalizer? sectionCanonicalizer = null)
     {
         _seligParser = seligParser ?? throw new ArgumentNullException(nameof(seligParser));
         _geometryValidator = geometryValidator ?? new GeometryValidator(
             new SectionTopologyAnalyzer(GeometryValidationOptions.Default),
             GeometryValidationOptions.Default);
         _referenceGeometryFactory = referenceGeometryFactory ?? new ReferenceGeometryFactory();
+        _sectionCanonicalizer = sectionCanonicalizer ?? new SectionCanonicalizer();
     }
 
     public GeometryImportResult Import(GeometryImportRequest request)
@@ -47,24 +50,30 @@ public sealed class GeometryImporter
                 .Select((element, index) => new ParsedElement(index, element, _seligParser.Parse(element.ElementId, element.RawText, element.SourceName)))
                 .ToArray();
 
-            var sectionMinX = parsedElements
-                .SelectMany(element => element.Result.Points)
-                .Min(point => point.X);
-
-            var canonicalElements = parsedElements
-                .Select(element => BuildSectionElement(element, request, sectionMinX))
-                .ToArray();
+            var canonicalization = _sectionCanonicalizer.Canonicalize(
+                request,
+                parsedElements
+                    .Select(element => new SectionCanonicalizerElement(
+                        element.Input.ElementId,
+                        element.InputOrder,
+                        element.Input.SourceName ?? element.Result.Header,
+                        element.Result.Points))
+                    .ToArray());
+            if (!canonicalization.Succeeded)
+            {
+                return Reject(canonicalization.Error!);
+            }
 
             var events = parsedElements
                 .SelectMany(element => element.Result.Diagnostics.Events)
                 .ToArray();
 
-            var referenceMetadata = _referenceGeometryFactory.Build(request.PhysicalReferenceChord, canonicalElements);
+            var referenceMetadata = _referenceGeometryFactory.Build(request.PhysicalReferenceChord, canonicalization.Elements!);
 
             var geometry = new SectionGeometry(
                 request.SectionName,
                 DefaultFrame,
-                canonicalElements,
+                canonicalization.Elements!,
                 referenceMetadata,
                 GeometryDiagnostics.Empty);
 
@@ -93,32 +102,6 @@ public sealed class GeometryImporter
                 GeometryDiagnosticSeverity.Error,
                 exception.Message));
         }
-    }
-
-    private static SectionElement BuildSectionElement(ParsedElement parsedElement, GeometryImportRequest request, double sectionMinX)
-    {
-        var points = parsedElement.Result.Points;
-        var sourceMinX = points.Min(point => point.X);
-        var sourceMaxX = points.Max(point => point.X);
-        var normalizedChord = sourceMaxX - sourceMinX;
-        if (normalizedChord <= 0.0)
-        {
-            throw new FormatException($"Unsupported SELIG payload: element '{parsedElement.Input.ElementId}' does not define a positive chord.");
-        }
-
-        var scale = request.PhysicalReferenceChord / normalizedChord;
-        var canonicalLoop = points
-            .Select(point => new SectionPoint(
-                (point.X - sectionMinX) * scale,
-                point.Y * scale))
-            .ToArray();
-
-        return new SectionElement(
-            parsedElement.Input.ElementId,
-            parsedElement.InputOrder,
-            parsedElement.Input.SourceName ?? parsedElement.Result.Header,
-            canonicalLoop,
-            request.FrameHint);
     }
 
     private static GeometryImportResult Reject(GeometryDiagnostic error)

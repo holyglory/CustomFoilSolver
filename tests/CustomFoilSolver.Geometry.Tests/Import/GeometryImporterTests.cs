@@ -38,11 +38,19 @@ public sealed class GeometryImporterTests
     public void Import_preserves_declared_element_ids_order_and_section_positions()
     {
         var importer = new GeometryImporter(new SeligParser());
-        var fixture = LoadFixture();
         var request = new GeometryImportRequest(
-            fixture.PhysicalReferenceChord,
-            fixture.Elements.Select(element => new GeometryElementInput(element.ElementId, element.RawText, element.SourceName)).ToArray(),
-            sectionName: fixture.SectionName);
+            2.5,
+            [
+                new GeometryElementInput(
+                    "main",
+                    "Main element\n1.000000 0.000000\n0.500000 0.080000\n0.000000 0.000000\n0.500000 -0.050000\n1.000000 0.000000",
+                    "Main element"),
+                new GeometryElementInput(
+                    "flap",
+                    "Flap element\n2.000000 -0.020000\n1.800000 0.030000\n1.600000 0.010000\n1.800000 -0.050000\n2.000000 -0.020000",
+                    "Flap element"),
+            ],
+            sectionName: "Two Element Demo");
 
         var result = importer.Import(request);
 
@@ -56,14 +64,14 @@ public sealed class GeometryImporterTests
                 Assert.Equal(0, element.InputOrder);
                 Assert.Equal("Main element", element.SourceName);
                 Assert.Equal(0.0, element.CanonicalLoop[2].X, 6);
-                Assert.Equal(2.083333, element.CanonicalLoop[0].X, 6);
+                Assert.Equal(1.25, element.CanonicalLoop[0].X, 6);
             },
             element =>
             {
                 Assert.Equal("flap", element.ElementId);
                 Assert.Equal(1, element.InputOrder);
                 Assert.Equal("Flap element", element.SourceName);
-                Assert.Equal(1.666667, element.CanonicalLoop[2].X, 6);
+                Assert.Equal(2.0, element.CanonicalLoop[2].X, 6);
                 Assert.Equal(2.5, element.CanonicalLoop[0].X, 6);
             });
         Assert.Equal(2.5, result.ReferenceMetadata!.ReferenceChord, 6);
@@ -71,23 +79,43 @@ public sealed class GeometryImporterTests
     }
 
     [Fact]
-    public void Import_rejects_multi_element_section_without_positive_section_chord()
+    public void SectionCanonicalizer_rejects_section_without_positive_chord()
     {
-        var importer = new GeometryImporter(new SeligParser());
+        var canonicalizer = new SectionCanonicalizer();
         var request = new GeometryImportRequest(
             1.0,
-            [
-                new GeometryElementInput("main", "Main\n0.0 0.0\n0.0 0.5\n0.0 1.0"),
-                new GeometryElementInput("flap", "Flap\n0.0 1.5\n0.0 2.0\n0.0 2.5"),
-            ],
+            [new GeometryElementInput("main", "placeholder", "placeholder")],
             sectionName: "degenerate");
 
-        var result = importer.Import(request);
+        var result = canonicalizer.Canonicalize(
+            request,
+            [
+                new SectionCanonicalizerElement(
+                    "main",
+                    0,
+                    "Main",
+                    [
+                        new SeligSourcePoint(0.0, 0.0, 1, 0),
+                        new SeligSourcePoint(0.0, 0.5, 2, 1),
+                        new SeligSourcePoint(0.0, 1.0, 3, 2),
+                        new SeligSourcePoint(0.0, 1.5, 4, 3),
+                    ]),
+                new SectionCanonicalizerElement(
+                    "flap",
+                    1,
+                    "Flap",
+                    [
+                        new SeligSourcePoint(0.0, 2.0, 1, 0),
+                        new SeligSourcePoint(0.0, 2.5, 2, 1),
+                        new SeligSourcePoint(0.0, 3.0, 3, 2),
+                        new SeligSourcePoint(0.0, 3.5, 4, 3),
+                    ]),
+            ]);
 
-        Assert.False(result.Accepted);
-        Assert.Null(result.Geometry);
-        Assert.Null(result.ReferenceMetadata);
-        var error = Assert.Single(result.Diagnostics.Errors);
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Elements);
+        Assert.NotNull(result.Error);
+        var error = result.Error!;
         Assert.Equal(GeometryDiagnosticCodes.ReferenceChordMissing, error.Code);
     }
 
