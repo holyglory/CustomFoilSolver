@@ -23,7 +23,10 @@ public sealed class CartesianBackgroundGridBuilderTests
         var second = new CartesianBackgroundGridBuilder().Build(surfaces, sizing, domain);
 
         Assert.Equal(first.DeterministicSignature, second.DeterministicSignature);
-        Assert.Equal(first.Cells, second.Cells);
+        Assert.Equal(first.Cells.Count, second.Cells.Count);
+        Assert.Equal(
+            first.Cells.Select(FormatCell),
+            second.Cells.Select(FormatCell));
         Assert.True(first.Cells.Count > 0);
         Assert.Equal(first.Cells.Select(cell => cell.Id), first.Cells.Select(cell => cell.Id).Order());
 
@@ -98,4 +101,9 @@ public sealed class CartesianBackgroundGridBuilderTests
         double PhysicalReferenceChord,
         string? SingleElementId,
         string? SingleElementSourceName);
+
+    private static string FormatCell(CartesianBackgroundCell cell)
+    {
+        return $"{cell.Id}:{cell.MinX:G17}:{cell.MaxX:G17}:{cell.MinY:G17}:{cell.MaxY:G17}:{string.Join(',', cell.BoundaryLabels)}";
+    }
 }
