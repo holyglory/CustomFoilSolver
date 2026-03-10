@@ -21,7 +21,8 @@ public sealed record GeometryReferenceMetadata(
     double ReferenceArea,
     double UnitSpan,
     string ChordSource,
-    string AreaConvention)
+    string AreaConvention,
+    string AxisConvention)
 {
     public double ReferenceChord { get; } = ReferenceChord > 0.0
         ? ReferenceChord
@@ -42,6 +43,10 @@ public sealed record GeometryReferenceMetadata(
     public string AreaConvention { get; } = string.IsNullOrWhiteSpace(AreaConvention)
         ? throw new ArgumentException("Area convention is required.", nameof(AreaConvention))
         : AreaConvention;
+
+    public string AxisConvention { get; } = string.IsNullOrWhiteSpace(AxisConvention)
+        ? throw new ArgumentException("Axis convention is required.", nameof(AxisConvention))
+        : AxisConvention;
 }
 
 public sealed record SectionElement(

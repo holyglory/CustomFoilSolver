@@ -39,7 +39,8 @@ public sealed class GeometryContractTests
             1.25,
             1.0,
             "ExplicitPhysicalChord",
-            "ReferenceChordTimesUnitSpan");
+            "ReferenceChordTimesUnitSpan",
+            "CanonicalFreestreamPositiveX");
 
         var geometry = new SectionGeometry(
             "Section A",
@@ -66,7 +67,7 @@ public sealed class GeometryContractTests
             "HighLift",
             new CanonicalSectionFrame("Default", "Leading edge at X=0, chord aligned to +X."),
             [first, second],
-            new GeometryReferenceMetadata(1.0, 1.0, 1.0, "ExplicitPhysicalChord", "ReferenceChordTimesUnitSpan"),
+            new GeometryReferenceMetadata(1.0, 1.0, 1.0, "ExplicitPhysicalChord", "ReferenceChordTimesUnitSpan", "CanonicalFreestreamPositiveX"),
             GeometryDiagnostics.Empty);
 
         Assert.Collection(

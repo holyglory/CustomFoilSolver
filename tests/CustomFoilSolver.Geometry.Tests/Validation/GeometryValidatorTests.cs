@@ -104,7 +104,8 @@ public sealed class GeometryValidatorTests
                 referenceChord,
                 1.0,
                 "ExplicitPhysicalChord",
-                "ReferenceChordTimesUnitSpan"),
+                "ReferenceChordTimesUnitSpan",
+                "CanonicalFreestreamPositiveX"),
             GeometryDiagnostics.Empty);
     }
 

@@ -1,4 +1,5 @@
 using CustomFoilSolver.Geometry.Diagnostics;
+using CustomFoilSolver.Geometry.Reference;
 using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
 using CustomFoilSolver.Geometry.Validation;
@@ -13,13 +14,18 @@ public sealed class GeometryImporter
 
     private readonly SeligParser _seligParser;
     private readonly GeometryValidator _geometryValidator;
+    private readonly ReferenceGeometryFactory _referenceGeometryFactory;
 
-    public GeometryImporter(SeligParser seligParser, GeometryValidator? geometryValidator = null)
+    public GeometryImporter(
+        SeligParser seligParser,
+        GeometryValidator? geometryValidator = null,
+        ReferenceGeometryFactory? referenceGeometryFactory = null)
     {
         _seligParser = seligParser ?? throw new ArgumentNullException(nameof(seligParser));
         _geometryValidator = geometryValidator ?? new GeometryValidator(
             new SectionTopologyAnalyzer(GeometryValidationOptions.Default),
             GeometryValidationOptions.Default);
+        _referenceGeometryFactory = referenceGeometryFactory ?? new ReferenceGeometryFactory();
     }
 
     public GeometryImportResult Import(GeometryImportRequest request)
@@ -53,12 +59,7 @@ public sealed class GeometryImporter
                 .SelectMany(element => element.Result.Diagnostics.Events)
                 .ToArray();
 
-            var referenceMetadata = new GeometryReferenceMetadata(
-                request.PhysicalReferenceChord,
-                request.PhysicalReferenceChord,
-                1.0,
-                "ExplicitPhysicalChord",
-                "ReferenceChordTimesUnitSpan");
+            var referenceMetadata = _referenceGeometryFactory.Build(request.PhysicalReferenceChord, canonicalElements);
 
             var geometry = new SectionGeometry(
                 request.SectionName,
