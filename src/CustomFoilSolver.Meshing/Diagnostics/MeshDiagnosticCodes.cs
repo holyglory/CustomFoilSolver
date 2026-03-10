@@ -10,6 +10,7 @@ public static class MeshDiagnosticCodes
     public const string MetricMinimumFaceOrthogonality = "MESH_METRIC_MIN_FACE_ORTHOGONALITY";
     public const string MetricWakeCoverage = "MESH_METRIC_WAKE_CELL_COUNT";
     public const string MetricCompressedLayers = "MESH_METRIC_COMPRESSED_LAYER_COUNT";
+    public const string MetricNarrowGapPairs = "MESH_METRIC_NARROW_GAP_PAIR_COUNT";
 
     public const string InvalidCellArea = "MESH_INVALID_CELL_AREA";
     public const string AspectRatioWarning = "MESH_ASPECT_RATIO_WARNING";
@@ -19,4 +20,5 @@ public static class MeshDiagnosticCodes
     public const string OrthogonalityWarning = "MESH_FACE_ORTHOGONALITY_WARNING";
     public const string OrthogonalityRejected = "MESH_FACE_ORTHOGONALITY_REJECTED";
     public const string WakeCoverageWarning = "MESH_WAKE_COVERAGE_WARNING";
+    public const string LayerCompressionWarning = "MESH_LAYER_COMPRESSION_WARNING";
 }

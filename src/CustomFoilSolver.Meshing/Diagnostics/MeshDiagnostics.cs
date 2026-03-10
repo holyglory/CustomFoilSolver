@@ -11,6 +11,7 @@ public sealed record MeshQualityReport(
     double MinimumFaceOrthogonality,
     int WakeCellCount,
     int CompressedLayerCount,
+    int NarrowGapPairCount,
     MeshGenerationDiagnostics Diagnostics)
 {
     public MeshGenerationDiagnostics Diagnostics { get; } = Diagnostics ?? throw new ArgumentNullException(nameof(Diagnostics));

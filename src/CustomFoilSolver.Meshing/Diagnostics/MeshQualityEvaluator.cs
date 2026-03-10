@@ -34,7 +34,14 @@ public sealed class MeshQualityEvaluator
         var minimumCornerAngleDegrees = cellAnalyses.Min(cell => cell.MinimumCornerAngleDegrees);
         var minimumFaceOrthogonality = MeasureMinimumOrthogonality(mesh, cellAnalysesById);
         var wakeCellCount = CountWakeCells(cellAnalyses, recipe);
-        var compressedLayerCount = preflightDiagnostics.Events.Count(diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed);
+        var compressionDiagnostics = preflightDiagnostics.Events
+            .Where(diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed)
+            .ToArray();
+        var compressedLayerCount = compressionDiagnostics.Length;
+        var narrowGapPairCount = compressionDiagnostics
+            .Select(CreateGapPairKey)
+            .Distinct(StringComparer.Ordinal)
+            .Count();
 
         var events = new List<MeshDiagnostic>(preflightDiagnostics.Events.Count + 8);
         var errors = new List<MeshDiagnostic>(preflightDiagnostics.Errors.Count + 4);
@@ -72,6 +79,23 @@ public sealed class MeshQualityEvaluator
             "Compressed boundary-layer count",
             compressedLayerCount,
             0.0));
+        events.Add(CreateMetric(
+            MeshDiagnosticCodes.MetricNarrowGapPairs,
+            "Narrow-gap pair count",
+            narrowGapPairCount,
+            0.0));
+
+        foreach (var diagnostic in compressionDiagnostics)
+        {
+            events.Add(new MeshDiagnostic(
+                MeshDiagnosticCodes.LayerCompressionWarning,
+                MeshDiagnosticSeverity.Warning,
+                "Boundary-layer targets were compressed in a narrow gap.",
+                diagnostic.ElementId,
+                diagnostic.RelatedElementId,
+                diagnostic.MeasuredValue,
+                diagnostic.Threshold));
+        }
 
         foreach (var cell in cellAnalyses.Where(cell => cell.SignedArea <= AreaTolerance))
         {
@@ -152,7 +176,22 @@ public sealed class MeshQualityEvaluator
             MinimumFaceOrthogonality: minimumFaceOrthogonality,
             WakeCellCount: wakeCellCount,
             CompressedLayerCount: compressedLayerCount,
+            NarrowGapPairCount: narrowGapPairCount,
             Diagnostics: diagnostics);
+    }
+
+    private static string CreateGapPairKey(MeshDiagnostic diagnostic)
+    {
+        if (string.IsNullOrWhiteSpace(diagnostic.RelatedElementId))
+        {
+            return diagnostic.ElementId ?? string.Empty;
+        }
+
+        var left = diagnostic.ElementId ?? string.Empty;
+        var right = diagnostic.RelatedElementId;
+        return string.CompareOrdinal(left, right) <= 0
+            ? $"{left}|{right}"
+            : $"{right}|{left}";
     }
 
     private static CellAnalysis AnalyzeCell(SolverCell cell, IReadOnlyDictionary<int, SolverFace> facesById)
