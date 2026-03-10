@@ -98,16 +98,9 @@ public sealed class FlowFieldState
             throw new ArgumentOutOfRangeException(nameof(pressure), "Pressure must be finite and positive.");
         }
 
-        var kineticEnergy = 0.5 * density * ((velocityX * velocityX) + (velocityY * velocityY));
-        var internalEnergy = pressure / (DefaultGamma - 1.0);
-        var totalEnergy = internalEnergy + kineticEnergy;
-
         for (var cellIndex = 0; cellIndex < CellCount; cellIndex++)
         {
-            Density[cellIndex] = density;
-            MomentumX[cellIndex] = density * velocityX;
-            MomentumY[cellIndex] = density * velocityY;
-            TotalEnergy[cellIndex] = totalEnergy;
+            SetPrimitiveState(cellIndex, density, velocityX, velocityY, pressure);
         }
 
         Array.Clear(MassResidual);
@@ -127,7 +120,43 @@ public sealed class FlowFieldState
         return MomentumY[cellIndex] / Density[cellIndex];
     }
 
-    public FlowFieldState CreateCopy()
+    public void SetPrimitiveState(
+        int cellIndex,
+        double density,
+        double velocityX,
+        double velocityY,
+        double pressure)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(cellIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(cellIndex, CellCount);
+
+        if (!double.IsFinite(density) || density <= 0.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(density), "Density must be finite and positive.");
+        }
+
+        if (!double.IsFinite(velocityX))
+        {
+            throw new ArgumentOutOfRangeException(nameof(velocityX), "Velocity X must be finite.");
+        }
+
+        if (!double.IsFinite(velocityY))
+        {
+            throw new ArgumentOutOfRangeException(nameof(velocityY), "Velocity Y must be finite.");
+        }
+
+        if (!double.IsFinite(pressure) || pressure <= 0.0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pressure), "Pressure must be finite and positive.");
+        }
+
+        Density[cellIndex] = density;
+        MomentumX[cellIndex] = density * velocityX;
+        MomentumY[cellIndex] = density * velocityY;
+        TotalEnergy[cellIndex] = ComputeTotalEnergy(density, velocityX, velocityY, pressure);
+    }
+
+    public FlowFieldState Clone()
     {
         return new FlowFieldState(
             CellCount,
@@ -141,5 +170,16 @@ public sealed class FlowFieldState
             (double[])MomentumYResidual.Clone(),
             (double[])EnergyResidual.Clone(),
             (double[])FaceMassFlux.Clone());
+    }
+
+    private static double ComputeTotalEnergy(
+        double density,
+        double velocityX,
+        double velocityY,
+        double pressure)
+    {
+        var kineticEnergy = 0.5 * density * ((velocityX * velocityX) + (velocityY * velocityY));
+        var internalEnergy = pressure / (DefaultGamma - 1.0);
+        return internalEnergy + kineticEnergy;
     }
 }

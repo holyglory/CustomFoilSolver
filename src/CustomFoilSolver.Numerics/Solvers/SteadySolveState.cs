@@ -1,77 +1,94 @@
+using CustomFoilSolver.Cases.Contracts;
+using CustomFoilSolver.Cases.Diagnostics;
+using CustomFoilSolver.Numerics.BoundaryConditions;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Physics;
 
 namespace CustomFoilSolver.Numerics.Solvers;
 
-public sealed record SteadySolveControl(int maxIterations)
-{
-    public int MaxIterations { get; } = maxIterations > 0
-        ? maxIterations
-        : throw new ArgumentOutOfRangeException(nameof(maxIterations), "Max iterations must be positive.");
-}
-
-public sealed record SteadyIterationSample(
+public sealed record IterationSample(
     int Iteration,
-    double MaxMassResidual,
-    double L2MassResidual)
+    double MaximumMassResidual,
+    double L2MassResidual,
+    double BoundaryMassImbalance,
+    double MinimumDensity,
+    double MaximumDensity)
 {
     public int Iteration { get; } = Iteration > 0
         ? Iteration
         : throw new ArgumentOutOfRangeException(nameof(Iteration), "Iteration must be positive.");
 
-    public double MaxMassResidual { get; } = double.IsFinite(MaxMassResidual)
-        ? MaxMassResidual
-        : throw new ArgumentOutOfRangeException(nameof(MaxMassResidual), "Max mass residual must be finite.");
+    public double MaximumMassResidual { get; } = MaximumMassResidual >= 0.0 && double.IsFinite(MaximumMassResidual)
+        ? MaximumMassResidual
+        : throw new ArgumentOutOfRangeException(nameof(MaximumMassResidual), "Maximum mass residual must be finite and zero or greater.");
 
-    public double L2MassResidual { get; } = double.IsFinite(L2MassResidual)
+    public double L2MassResidual { get; } = L2MassResidual >= 0.0 && double.IsFinite(L2MassResidual)
         ? L2MassResidual
-        : throw new ArgumentOutOfRangeException(nameof(L2MassResidual), "L2 mass residual must be finite.");
+        : throw new ArgumentOutOfRangeException(nameof(L2MassResidual), "L2 mass residual must be finite and zero or greater.");
+
+    public double BoundaryMassImbalance { get; } = double.IsFinite(BoundaryMassImbalance)
+        ? BoundaryMassImbalance
+        : throw new ArgumentOutOfRangeException(nameof(BoundaryMassImbalance), "Boundary mass imbalance must be finite.");
+
+    public double MinimumDensity { get; } = MinimumDensity > 0.0 && double.IsFinite(MinimumDensity)
+        ? MinimumDensity
+        : throw new ArgumentOutOfRangeException(nameof(MinimumDensity), "Minimum density must be finite and positive.");
+
+    public double MaximumDensity { get; } = MaximumDensity >= MinimumDensity && double.IsFinite(MaximumDensity)
+        ? MaximumDensity
+        : throw new ArgumentOutOfRangeException(nameof(MaximumDensity), "Maximum density must be finite and greater than or equal to minimum density.");
 }
 
-public sealed class SteadyRestartHandle
+public sealed record SteadyRestartHandle(
+    SimulationCase Case,
+    ControlVolumeMesh Mesh,
+    LowMachFlowModel FlowModel,
+    FreestreamBoundaryCondition FreestreamBoundary,
+    FlowFieldState Fields,
+    IReadOnlyList<IterationSample> IterationHistory,
+    IReadOnlyList<CaseValidationDiagnostic> Warnings)
 {
-    public SteadyRestartHandle(
-        ControlVolumeMesh topology,
-        FlowFieldState fieldState,
-        IReadOnlyList<SteadyIterationSample> iterationHistory)
-    {
-        Topology = topology ?? throw new ArgumentNullException(nameof(topology));
-        FieldState = fieldState ?? throw new ArgumentNullException(nameof(fieldState));
-        IterationHistory = iterationHistory ?? throw new ArgumentNullException(nameof(iterationHistory));
-    }
+    public SimulationCase Case { get; } = Case ?? throw new ArgumentNullException(nameof(Case));
 
-    public ControlVolumeMesh Topology { get; }
+    public ControlVolumeMesh Mesh { get; } = Mesh ?? throw new ArgumentNullException(nameof(Mesh));
 
-    public FlowFieldState FieldState { get; }
+    public LowMachFlowModel FlowModel { get; } = FlowModel ?? throw new ArgumentNullException(nameof(FlowModel));
 
-    public IReadOnlyList<SteadyIterationSample> IterationHistory { get; }
-}
+    public FreestreamBoundaryCondition FreestreamBoundary { get; } = FreestreamBoundary ?? throw new ArgumentNullException(nameof(FreestreamBoundary));
 
-public sealed class SteadySolveState
-{
-    public SteadySolveState(
-        ControlVolumeMesh topology,
-        FlowFieldState fieldState,
-        IReadOnlyList<SteadyIterationSample> iterationHistory,
-        SteadyRestartHandle restartHandle,
-        IReadOnlyList<string> warningCodes)
-    {
-        Topology = topology ?? throw new ArgumentNullException(nameof(topology));
-        FieldState = fieldState ?? throw new ArgumentNullException(nameof(fieldState));
-        IterationHistory = iterationHistory ?? throw new ArgumentNullException(nameof(iterationHistory));
-        RestartHandle = restartHandle ?? throw new ArgumentNullException(nameof(restartHandle));
-        WarningCodes = warningCodes ?? throw new ArgumentNullException(nameof(warningCodes));
-    }
+    public FlowFieldState Fields { get; } = Fields ?? throw new ArgumentNullException(nameof(Fields));
 
-    public ControlVolumeMesh Topology { get; }
+    public IReadOnlyList<IterationSample> IterationHistory { get; } = IterationHistory ?? throw new ArgumentNullException(nameof(IterationHistory));
 
-    public FlowFieldState FieldState { get; }
-
-    public IReadOnlyList<SteadyIterationSample> IterationHistory { get; }
-
-    public SteadyRestartHandle RestartHandle { get; }
-
-    public IReadOnlyList<string> WarningCodes { get; }
+    public IReadOnlyList<CaseValidationDiagnostic> Warnings { get; } = Warnings ?? throw new ArgumentNullException(nameof(Warnings));
 
     public int CompletedIterations => IterationHistory.Count;
+}
+
+public sealed record SteadySolveState(
+    SimulationCase Case,
+    ControlVolumeMesh Mesh,
+    FlowFieldState Fields,
+    LowMachFlowModel FlowModel,
+    FreestreamBoundaryCondition FreestreamBoundary,
+    IReadOnlyList<IterationSample> IterationHistory,
+    SteadyRestartHandle RestartHandle,
+    IReadOnlyList<CaseValidationDiagnostic> Warnings)
+{
+    public SimulationCase Case { get; } = Case ?? throw new ArgumentNullException(nameof(Case));
+
+    public ControlVolumeMesh Mesh { get; } = Mesh ?? throw new ArgumentNullException(nameof(Mesh));
+
+    public FlowFieldState Fields { get; } = Fields ?? throw new ArgumentNullException(nameof(Fields));
+
+    public LowMachFlowModel FlowModel { get; } = FlowModel ?? throw new ArgumentNullException(nameof(FlowModel));
+
+    public FreestreamBoundaryCondition FreestreamBoundary { get; } = FreestreamBoundary ?? throw new ArgumentNullException(nameof(FreestreamBoundary));
+
+    public IReadOnlyList<IterationSample> IterationHistory { get; } = IterationHistory ?? throw new ArgumentNullException(nameof(IterationHistory));
+
+    public SteadyRestartHandle RestartHandle { get; } = RestartHandle ?? throw new ArgumentNullException(nameof(RestartHandle));
+
+    public IReadOnlyList<CaseValidationDiagnostic> Warnings { get; } = Warnings ?? throw new ArgumentNullException(nameof(Warnings));
 }

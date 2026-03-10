@@ -1,79 +1,239 @@
 using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Cases.Diagnostics;
+using CustomFoilSolver.Meshing.Domain;
+using CustomFoilSolver.Numerics.BoundaryConditions;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Operators;
+using CustomFoilSolver.Numerics.Physics;
 
 namespace CustomFoilSolver.Numerics.Solvers;
 
+public sealed record SteadyFlowSolverOptions(
+    int IterationCount = 6,
+    double RelaxationFactor = 0.45)
+{
+    public int IterationCount { get; } = IterationCount > 0
+        ? IterationCount
+        : throw new ArgumentOutOfRangeException(nameof(IterationCount), "Iteration count must be positive.");
+
+    public double RelaxationFactor { get; } = RelaxationFactor > 0.0
+        && RelaxationFactor <= 1.0
+        && double.IsFinite(RelaxationFactor)
+        ? RelaxationFactor
+        : throw new ArgumentOutOfRangeException(nameof(RelaxationFactor), "Relaxation factor must be finite and in (0, 1].");
+}
+
 public sealed class SteadyFlowSolver
 {
-    private const double ReferencePressurePascals = 101_325.0;
+    private readonly LowMachFlowModel flowModel;
 
-    public SteadySolveState Solve(
+    public SteadyFlowSolver(LowMachFlowModel? flowModel = null)
+    {
+        this.flowModel = flowModel ?? LowMachFlowModel.Phase3Baseline;
+    }
+
+    public SteadySolveState Run(
         SimulationCase simulationCase,
-        SteadySolveControl control,
-        SteadyRestartHandle? restartHandle = null)
+        SteadyFlowSolverOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(simulationCase);
-        ArgumentNullException.ThrowIfNull(control);
 
-        var topology = restartHandle?.Topology ?? ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh);
-        var fields = restartHandle?.FieldState.CreateCopy() ?? InitializeFieldState(topology, simulationCase);
-        var iterationHistory = restartHandle?.IterationHistory.ToList() ?? [];
-        var boundaryZoneFluxes = new double[topology.BoundaryZoneCount];
+        return Run(
+            simulationCase,
+            ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh),
+            options);
+    }
 
-        for (var step = 0; step < control.MaxIterations; step++)
+    public SteadySolveState Run(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        SteadyFlowSolverOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(simulationCase);
+        ArgumentNullException.ThrowIfNull(mesh);
+
+        var effectiveOptions = options ?? new SteadyFlowSolverOptions(
+            IterationCount: 6,
+            RelaxationFactor: flowModel.DefaultRelaxationFactor);
+        var freestreamBoundary = FreestreamBoundaryCondition.Create(mesh, simulationCase, flowModel);
+        var fields = FlowFieldState.Allocate(mesh);
+        fields.FillUniformPrimitiveState(
+            freestreamBoundary.Density,
+            freestreamBoundary.VelocityX,
+            freestreamBoundary.VelocityY,
+            freestreamBoundary.StaticPressure);
+
+        SeedDeterministicPerturbation(
+            mesh,
+            fields,
+            freestreamBoundary.PrimitiveState,
+            simulationCase.Mesh.Recipe.ReferenceChord);
+
+        return RunCore(
+            simulationCase,
+            mesh,
+            fields,
+            freestreamBoundary,
+            [],
+            effectiveOptions,
+            flowModel.CreateSolveWarnings(simulationCase));
+    }
+
+    public SteadySolveState Restart(
+        SteadyRestartHandle restartHandle,
+        int additionalIterations)
+    {
+        ArgumentNullException.ThrowIfNull(restartHandle);
+
+        var options = new SteadyFlowSolverOptions(
+            additionalIterations,
+            restartHandle.FlowModel.DefaultRelaxationFactor);
+
+        return RunCore(
+            restartHandle.Case,
+            restartHandle.Mesh,
+            restartHandle.Fields.Clone(),
+            restartHandle.FreestreamBoundary,
+            restartHandle.IterationHistory.ToArray(),
+            options,
+            restartHandle.Warnings);
+    }
+
+    private SteadySolveState RunCore(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        FreestreamBoundaryCondition freestreamBoundary,
+        IReadOnlyList<IterationSample> historySeed,
+        SteadyFlowSolverOptions options,
+        IReadOnlyList<CaseValidationDiagnostic> warnings)
+    {
+        var history = historySeed.ToList();
+        var boundaryZoneMassFluxes = new double[mesh.BoundaryZoneCount];
+        var freestreamState = freestreamBoundary.PrimitiveState;
+
+        for (var iteration = 0; iteration < options.IterationCount; iteration++)
         {
-            FiniteVolumeOperators.ComputeFaceMassFluxes(topology, fields);
-            FiniteVolumeOperators.ComputeCellMassResiduals(topology, fields, boundaryZoneFluxes);
+            FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
+            ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
+            FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
 
-            var maxMassResidual = 0.0;
-            var l2Accumulator = 0.0;
-            foreach (var residual in fields.MassResidual)
+            history.Add(CreateIterationSample(history.Count + 1, fields, boundaryZoneMassFluxes));
+            RelaxTowardFreestream(fields, freestreamState, options.RelaxationFactor);
+        }
+
+        FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
+        ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
+        FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
+
+        var snapshot = fields.Clone();
+        var historySnapshot = history.ToArray();
+        var warningSnapshot = warnings.ToArray();
+        var restartHandle = new SteadyRestartHandle(
+            simulationCase,
+            mesh,
+            flowModel,
+            freestreamBoundary,
+            snapshot,
+            historySnapshot,
+            warningSnapshot);
+
+        return new SteadySolveState(
+            simulationCase,
+            mesh,
+            fields,
+            flowModel,
+            freestreamBoundary,
+            historySnapshot,
+            restartHandle,
+            warningSnapshot);
+    }
+
+    private void SeedDeterministicPerturbation(
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        LowMachPrimitiveState freestreamState,
+        double referenceChord)
+    {
+        var lengthScale = Math.Max(referenceChord, 1.0e-9);
+
+        for (var cellIndex = 0; cellIndex < mesh.CellCount; cellIndex++)
+        {
+            var phase = ((mesh.CellCenterX[cellIndex] + (0.5 * mesh.CellCenterY[cellIndex])) / lengthScale)
+                + (0.25 * (cellIndex + 1));
+            var densityFactor = 1.0 + (flowModel.InitializationPerturbationFraction * Math.Sin(phase));
+            var velocityFactor = 1.0 - (0.5 * flowModel.InitializationPerturbationFraction * Math.Cos(phase));
+
+            fields.SetPrimitiveState(
+                cellIndex,
+                freestreamState.Density * densityFactor,
+                freestreamState.VelocityX * velocityFactor,
+                freestreamState.VelocityY * velocityFactor,
+                freestreamState.StaticPressure);
+        }
+    }
+
+    private static void RelaxTowardFreestream(
+        FlowFieldState fields,
+        LowMachPrimitiveState freestreamState,
+        double relaxationFactor)
+    {
+        var targetEnergy = freestreamState.TotalEnergy(LowMachFlowModel.Phase3HeatCapacityRatio);
+
+        for (var cellIndex = 0; cellIndex < fields.CellCount; cellIndex++)
+        {
+            fields.Density[cellIndex] = Lerp(fields.Density[cellIndex], freestreamState.Density, relaxationFactor);
+            fields.MomentumX[cellIndex] = Lerp(fields.MomentumX[cellIndex], freestreamState.MomentumX, relaxationFactor);
+            fields.MomentumY[cellIndex] = Lerp(fields.MomentumY[cellIndex], freestreamState.MomentumY, relaxationFactor);
+            fields.TotalEnergy[cellIndex] = Lerp(fields.TotalEnergy[cellIndex], targetEnergy, relaxationFactor);
+        }
+    }
+
+    private static IterationSample CreateIterationSample(
+        int iteration,
+        FlowFieldState fields,
+        IReadOnlyList<double> boundaryZoneMassFluxes)
+    {
+        var maximumMassResidual = fields.MassResidual.Max(residual => Math.Abs(residual));
+        var l2MassResidual = Math.Sqrt(fields.MassResidual.Average(residual => residual * residual));
+        var boundaryMassImbalance = Math.Abs(boundaryZoneMassFluxes.Sum());
+        var minimumDensity = fields.Density.Min();
+        var maximumDensity = fields.Density.Max();
+
+        return new IterationSample(
+            iteration,
+            maximumMassResidual,
+            l2MassResidual,
+            boundaryMassImbalance,
+            minimumDensity,
+            maximumDensity);
+    }
+
+    private static void ApplyBoundaryMassFluxConstraints(
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        FreestreamBoundaryCondition freestreamBoundary)
+    {
+        foreach (var zone in mesh.BoundaryZones)
+        {
+            foreach (var faceIndex in zone.FaceIndices)
             {
-                var absoluteResidual = Math.Abs(residual);
-                if (absoluteResidual > maxMassResidual)
+                fields.FaceMassFlux[faceIndex] = zone.BoundaryType switch
                 {
-                    maxMassResidual = absoluteResidual;
-                }
-
-                l2Accumulator += residual * residual;
+                    SolverBoundaryType.Wall or SolverBoundaryType.Symmetry => 0.0,
+                    SolverBoundaryType.Farfield => freestreamBoundary.Density
+                        * ((freestreamBoundary.VelocityX * mesh.FaceNormalX[faceIndex])
+                            + (freestreamBoundary.VelocityY * mesh.FaceNormalY[faceIndex]))
+                        * mesh.FaceLength[faceIndex],
+                    _ => fields.FaceMassFlux[faceIndex],
+                };
             }
-
-            var iteration = iterationHistory.Count + 1;
-            var l2MassResidual = fields.CellCount == 0
-                ? 0.0
-                : Math.Sqrt(l2Accumulator / fields.CellCount);
-            iterationHistory.Add(new SteadyIterationSample(iteration, maxMassResidual, l2MassResidual));
         }
-
-        var warningCodes = BuildWarningCodes(simulationCase);
-        var finalFieldState = fields.CreateCopy();
-        var frozenHistory = iterationHistory.ToArray();
-        var restart = new SteadyRestartHandle(topology, finalFieldState.CreateCopy(), frozenHistory);
-
-        return new SteadySolveState(topology, finalFieldState, frozenHistory, restart, warningCodes);
     }
 
-    private static FlowFieldState InitializeFieldState(ControlVolumeMesh topology, SimulationCase simulationCase)
+    private static double Lerp(double current, double target, double relaxationFactor)
     {
-        var fieldState = FlowFieldState.Allocate(topology);
-        fieldState.FillUniformPrimitiveState(
-            simulationCase.Medium.DensityKilogramsPerCubicMeter,
-            simulationCase.Freestream.Direction.X * simulationCase.Freestream.SpeedMetersPerSecond,
-            simulationCase.Freestream.Direction.Y * simulationCase.Freestream.SpeedMetersPerSecond,
-            ReferencePressurePascals);
-        return fieldState;
-    }
-
-    private static string[] BuildWarningCodes(SimulationCase simulationCase)
-    {
-        if (simulationCase.EnvelopeAssessment.Status != OperatingEnvelopeStatus.Warning)
-        {
-            return [];
-        }
-
-        return [CaseDiagnosticCodes.MachLimitExceededWarning];
+        return current + (relaxationFactor * (target - current));
     }
 }

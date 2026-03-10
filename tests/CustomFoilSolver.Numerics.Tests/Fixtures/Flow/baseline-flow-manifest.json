@@ -1,28 +1,34 @@
 {
   "cases": [
     {
-      "name": "accepted-air-baseline",
-      "meshCase": "synthetic-noisy-single",
+      "name": "accepted-baseline-single",
+      "geometryCase": "synthetic-noisy-single",
       "meshPreset": "SolverDefault",
       "mediumPreset": "Air",
-      "speedMetersPerSecond": 68.0,
+      "speedMetersPerSecond": 42.0,
       "angleOfAttackDegrees": 5.0,
-      "expectedEnvelopeStatus": "Accepted",
-      "expectedWarningCodes": [],
-      "expectedIterations": 3
+      "iterations": 6,
+      "expected": {
+        "envelopeStatus": "Accepted",
+        "warningCodes": [],
+        "restartHandlePresent": true
+      }
     },
     {
-      "name": "warning-air-baseline",
-      "meshCase": "synthetic-noisy-single",
-      "meshPreset": "SolverDefault",
+      "name": "warning-baseline-multi",
+      "geometryCase": "synthetic-two-element",
+      "meshPreset": "HighLiftGapAware",
       "mediumPreset": "Air",
       "speedMetersPerSecond": 120.0,
-      "angleOfAttackDegrees": 5.0,
-      "expectedEnvelopeStatus": "Warning",
-      "expectedWarningCodes": [
-        "FLOW_MACH_LIMIT_EXCEEDED_WARNING"
-      ],
-      "expectedIterations": 3
+      "angleOfAttackDegrees": 12.0,
+      "iterations": 6,
+      "expected": {
+        "envelopeStatus": "Warning",
+        "warningCodes": [
+          "FLOW_MACH_LIMIT_EXCEEDED_WARNING"
+        ],
+        "restartHandlePresent": true
+      }
     }
   ]
 }

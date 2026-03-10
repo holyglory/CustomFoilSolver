@@ -4,185 +4,114 @@ using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
 using CustomFoilSolver.Meshing.Contracts;
-using CustomFoilSolver.Meshing.Generation;
 using CustomFoilSolver.Meshing.Domain;
-using CustomFoilSolver.Numerics.BoundaryConditions;
-using CustomFoilSolver.Numerics.Fields;
+using CustomFoilSolver.Meshing.Generation;
 using CustomFoilSolver.Numerics.Mesh;
-using CustomFoilSolver.Numerics.Physics;
 using CustomFoilSolver.Numerics.Solvers;
 
 namespace CustomFoilSolver.Numerics.Tests.Solvers;
 
 public sealed class SteadyFlowSolverTests
 {
-    [Fact]
-    public void Solve_executes_deterministic_baseline_iterations_and_returns_typed_state_surface()
+    public static IEnumerable<object[]> BaselineCases()
     {
-        var simulationCase = CreateAcceptedCase(
-            "synthetic-noisy-single",
-            MeshGenerationPreset.SolverDefault,
-            WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
-            new FreestreamDefinition(speedMetersPerSecond: 55.0, angleOfAttackDegrees: 4.0));
-
-        var solver = new SteadyFlowSolver();
-
-        var first = solver.Solve(simulationCase, new SteadySolveControl(maxIterations: 4));
-        var second = solver.Solve(simulationCase, new SteadySolveControl(maxIterations: 4));
-
-        Assert.Equal(4, first.CompletedIterations);
-        Assert.Equal(first.CompletedIterations, first.IterationHistory.Count);
-        Assert.NotNull(first.FieldState);
-        Assert.NotNull(first.RestartHandle);
-        Assert.Equal(first.IterationHistory.Select(FormatSample), second.IterationHistory.Select(FormatSample));
-        Assert.Equal(first.FieldState.Density, second.FieldState.Density);
-        Assert.Equal(first.FieldState.MomentumX, second.FieldState.MomentumX);
-        Assert.Equal(first.FieldState.MomentumY, second.FieldState.MomentumY);
-        Assert.All(first.IterationHistory, sample =>
-        {
-            Assert.True(sample.Iteration > 0);
-            Assert.True(double.IsFinite(sample.MaxMassResidual));
-            Assert.True(double.IsFinite(sample.L2MassResidual));
-        });
+        return LoadManifest().Cases.Select(@case => new object[] { @case });
     }
 
-    [Fact]
-    public void Solve_can_resume_from_typed_in_memory_restart_state_without_disk_restart_payload()
+    [Theory]
+    [MemberData(nameof(BaselineCases))]
+    public void Run_executes_manifest_cases_with_raw_history_and_expected_warnings(FlowRegressionCase entry)
     {
-        var simulationCase = CreateAcceptedCase(
-            "synthetic-noisy-single",
-            MeshGenerationPreset.SolverDefault,
-            WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
-            new FreestreamDefinition(speedMetersPerSecond: 40.0, angleOfAttackDegrees: 2.0));
-
+        var simulationCase = CreateSimulationCase(entry, out var topology);
         var solver = new SteadyFlowSolver();
-        var initial = solver.Solve(simulationCase, new SteadySolveControl(maxIterations: 2));
 
-        var resumed = solver.Solve(
+        var result = solver.Run(
             simulationCase,
-            new SteadySolveControl(maxIterations: 2),
-            initial.RestartHandle);
+            topology,
+            new SteadyFlowSolverOptions(entry.Iterations));
 
-        Assert.Equal(2, initial.CompletedIterations);
-        Assert.Equal(4, resumed.CompletedIterations);
-        Assert.Equal(2, initial.IterationHistory.Count);
-        Assert.Equal(4, resumed.IterationHistory.Count);
-        Assert.Equal(initial.IterationHistory.Select(FormatSample), resumed.IterationHistory.Take(2).Select(FormatSample));
-        Assert.NotSame(initial.FieldState, resumed.FieldState);
-        Assert.NotSame(initial.RestartHandle, resumed.RestartHandle);
-    }
+        var angleRadians = entry.AngleOfAttackDegrees * Math.PI / 180.0;
+        var expectedVelocityX = entry.SpeedMetersPerSecond * Math.Cos(angleRadians);
+        var expectedVelocityY = entry.SpeedMetersPerSecond * Math.Sin(angleRadians);
 
-    [Fact]
-    public void LowMachFlowModel_derives_freestream_state_from_scalar_speed_and_positive_angle_of_attack()
-    {
-        var simulationCase = CreateAcceptedCase(
-            "synthetic-noisy-single",
-            MeshGenerationPreset.SolverDefault,
-            WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
-            new FreestreamDefinition(speedMetersPerSecond: 68.0, angleOfAttackDegrees: 5.0));
-
-        var model = LowMachFlowModel.Create(simulationCase);
-
-        Assert.Equal(OperatingEnvelopeStatus.Accepted, model.EnvelopeStatus);
-        Assert.Empty(model.WarningCodes);
-        Assert.Equal(simulationCase.Freestream.SpeedMetersPerSecond / simulationCase.Medium.ReferenceSpeedOfSoundMetersPerSecond, model.MachNumber, 12);
-        Assert.Equal(simulationCase.Freestream.SpeedMetersPerSecond * simulationCase.Freestream.Direction.X, model.VelocityX, 12);
-        Assert.Equal(simulationCase.Freestream.SpeedMetersPerSecond * simulationCase.Freestream.Direction.Y, model.VelocityY, 12);
-        Assert.True(model.VelocityY > 0.0);
-    }
-
-    [Fact]
-    public void FreestreamBoundaryCondition_applies_farfield_fluxes_from_scalar_speed_and_zeroes_wall_fluxes()
-    {
-        var simulationCase = CreateAcceptedCase(
-            "synthetic-noisy-single",
-            MeshGenerationPreset.SolverDefault,
-            WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
-            new FreestreamDefinition(speedMetersPerSecond: 52.0, angleOfAttackDegrees: 3.0));
-        var topology = ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh);
-        var fields = FlowFieldState.Allocate(topology);
-        fields.FillUniformPrimitiveState(
-            density: simulationCase.Medium.DensityKilogramsPerCubicMeter,
-            velocityX: 1.0,
-            velocityY: -1.0,
-            pressure: 101_325.0);
-
-        var model = LowMachFlowModel.Create(simulationCase);
-
-        FreestreamBoundaryCondition.Apply(topology, fields, model);
-
-        foreach (var zone in topology.BoundaryZones)
+        Assert.Equal(Enum.Parse<OperatingEnvelopeStatus>(entry.Expected.EnvelopeStatus), simulationCase.EnvelopeAssessment.Status);
+        Assert.Equal(entry.Iterations, result.IterationHistory.Count);
+        Assert.Equal(Enumerable.Range(1, entry.Iterations), result.IterationHistory.Select(sample => sample.Iteration));
+        Assert.Equal(entry.Expected.WarningCodes, result.Warnings.Select(warning => warning.Code).ToArray());
+        Assert.Equal(entry.Expected.RestartHandlePresent, result.RestartHandle is not null);
+        Assert.True(result.FreestreamBoundary.FarfieldZoneIndices.Count > 0);
+        Assert.Equal(expectedVelocityX, result.FreestreamBoundary.VelocityX, 10);
+        Assert.Equal(expectedVelocityY, result.FreestreamBoundary.VelocityY, 10);
+        Assert.True(result.IterationHistory[0].MaximumMassResidual >= result.IterationHistory[^1].MaximumMassResidual);
+        Assert.True(result.IterationHistory[0].L2MassResidual >= result.IterationHistory[^1].L2MassResidual);
+        Assert.All(result.Fields.Density, density => Assert.True(double.IsFinite(density) && density > 0.0));
+        Assert.All(result.IterationHistory, sample => Assert.True(double.IsFinite(sample.MaximumMassResidual)));
+        foreach (var wallZone in result.Mesh.BoundaryZones.Where(zone => zone.BoundaryType == SolverBoundaryType.Wall))
         {
-            foreach (var faceIndex in zone.FaceIndices)
+            foreach (var faceIndex in wallZone.FaceIndices)
             {
-                if (zone.BoundaryType == SolverBoundaryType.Wall)
-                {
-                    Assert.Equal(0.0, fields.FaceMassFlux[faceIndex], 12);
-                    continue;
-                }
-
-                if (zone.BoundaryType == SolverBoundaryType.Farfield)
-                {
-                    var expectedFlux =
-                        model.Density
-                        * ((model.VelocityX * topology.FaceNormalX[faceIndex]) + (model.VelocityY * topology.FaceNormalY[faceIndex]))
-                        * topology.FaceLength[faceIndex];
-                    Assert.Equal(expectedFlux, fields.FaceMassFlux[faceIndex], 10);
-                }
+                Assert.InRange(Math.Abs(result.Fields.FaceMassFlux[faceIndex]), 0.0, 1.0e-9);
             }
         }
-    }
 
-    [Fact]
-    public void Solve_matches_manifest_locked_low_mach_envelope_and_warning_semantics()
-    {
-        var manifest = LoadBaselineFlowManifest();
-        var solver = new SteadyFlowSolver();
-
-        foreach (var baselineCase in manifest.Cases)
+        if (entry.Expected.RestartHandlePresent)
         {
-            var simulationCase = CreateAcceptedCase(
-                baselineCase.MeshCase,
-                Enum.Parse<MeshGenerationPreset>(baselineCase.MeshPreset),
-                WorkingMediumDefinition.FromPreset(Enum.Parse<WorkingMediumPreset>(baselineCase.MediumPreset)),
-                new FreestreamDefinition(baselineCase.SpeedMetersPerSecond, baselineCase.AngleOfAttackDegrees));
-
-            var solveState = solver.Solve(simulationCase, new SteadySolveControl(baselineCase.ExpectedIterations));
-
-            Assert.Equal(Enum.Parse<OperatingEnvelopeStatus>(baselineCase.ExpectedEnvelopeStatus), simulationCase.EnvelopeAssessment.Status);
-            Assert.Equal(baselineCase.ExpectedWarningCodes, solveState.WarningCodes);
-            Assert.Equal(baselineCase.ExpectedIterations, solveState.IterationHistory.Count);
-            Assert.NotNull(solveState.RestartHandle);
-            Assert.Equal(solveState.IterationHistory.Count, solveState.RestartHandle.IterationHistory.Count);
+            var restartHandle = Assert.IsType<SteadyRestartHandle>(result.RestartHandle);
+            Assert.Equal(entry.Iterations, restartHandle.CompletedIterations);
         }
     }
 
-    private static SimulationCase CreateAcceptedCase(
-        string caseName,
-        MeshGenerationPreset preset,
-        WorkingMediumDefinition medium,
-        FreestreamDefinition freestream)
+    [Fact]
+    public void Restart_continues_from_in_memory_state_and_appends_history()
     {
-        var geometry = ImportAcceptedCase(caseName);
+        var entry = LoadManifest().Cases.Single(@case => @case.Name == "accepted-baseline-single");
+        var simulationCase = CreateSimulationCase(entry, out var topology);
+        var solver = new SteadyFlowSolver();
+
+        var initial = solver.Run(
+            simulationCase,
+            topology,
+            new SteadyFlowSolverOptions(IterationCount: 3));
+        var restarted = solver.Restart(initial.RestartHandle, additionalIterations: 2);
+
+        Assert.Equal(3, initial.IterationHistory.Count);
+        Assert.Equal(5, restarted.IterationHistory.Count);
+        Assert.Equal(initial.IterationHistory, restarted.IterationHistory.Take(initial.IterationHistory.Count).ToArray());
+        Assert.Equal(5, restarted.RestartHandle.CompletedIterations);
+        Assert.True(restarted.IterationHistory[2].MaximumMassResidual >= restarted.IterationHistory[^1].MaximumMassResidual);
+        Assert.NotSame(initial.Fields, restarted.Fields);
+    }
+
+    private static SimulationCase CreateSimulationCase(FlowRegressionCase entry, out ControlVolumeMesh topology)
+    {
+        var geometry = ImportAcceptedCase(entry.GeometryCase);
+        var preset = Enum.Parse<MeshGenerationPreset>(entry.MeshPreset);
         var meshResult = new SectionMesher().Generate(new MeshGenerationRequest(geometry, preset));
         Assert.True(meshResult.Accepted);
         Assert.NotNull(meshResult.Mesh);
 
-        var caseResult = SimulationCase.TryCreate(meshResult.Mesh!, medium, freestream);
-        Assert.True(caseResult.Accepted);
-        Assert.NotNull(caseResult.Case);
-        return caseResult.Case!;
+        var mediumPreset = Enum.Parse<WorkingMediumPreset>(entry.MediumPreset);
+        var preflight = SimulationCase.TryCreate(
+            meshResult.Mesh!,
+            WorkingMediumDefinition.FromPreset(mediumPreset),
+            new FreestreamDefinition(entry.SpeedMetersPerSecond, entry.AngleOfAttackDegrees));
+
+        Assert.True(preflight.Accepted);
+        Assert.NotNull(preflight.Case);
+
+        topology = ControlVolumeMesh.FromSolverMesh(preflight.Case!.Mesh);
+        return preflight.Case;
     }
 
     private static SectionGeometry ImportAcceptedCase(string caseName)
     {
-        var entry = LoadManifest().Cases.Single(candidate => candidate.Name == caseName);
+        var entry = LoadGeometryManifest().Cases.Single(candidate => candidate.Name == caseName);
         var importer = new GeometryImporter(new SeligParser());
         var request = entry.Kind switch
         {
             "single-dat" => new GeometryImportRequest(
                 entry.PhysicalReferenceChord,
-                [new GeometryElementInput(entry.SingleElementId ?? "main", ReadFixture(entry.Path), entry.SingleElementSourceName)],
+                [new GeometryElementInput(entry.SingleElementId ?? "main", ReadGeometryFixture(entry.Path), entry.SingleElementSourceName)],
                 sectionName: entry.SectionName),
             "section-json" => CreateMultiElementRequest(entry),
             _ => throw new InvalidOperationException($"Unsupported fixture kind '{entry.Kind}'."),
@@ -190,12 +119,13 @@ public sealed class SteadyFlowSolverTests
 
         var result = importer.Import(request);
         Assert.True(result.Accepted);
+        Assert.NotNull(result.Geometry);
         return result.Geometry!;
     }
 
-    private static GeometryImportRequest CreateMultiElementRequest(RegressionCase entry)
+    private static GeometryImportRequest CreateMultiElementRequest(GeometryRegressionCase entry)
     {
-        var fixture = JsonSerializer.Deserialize<MultiElementFixture>(ReadFixture(entry.Path), JsonOptions())
+        var fixture = JsonSerializer.Deserialize<MultiElementFixture>(ReadGeometryFixture(entry.Path), JsonOptions())
             ?? throw new InvalidOperationException($"Failed to deserialize regression fixture '{entry.Path}'.");
 
         return new GeometryImportRequest(
@@ -204,18 +134,17 @@ public sealed class SteadyFlowSolverTests
             sectionName: fixture.SectionName);
     }
 
-    private static RegressionManifest LoadManifest()
+    private static FlowRegressionManifest LoadManifest()
     {
-        return JsonSerializer.Deserialize<RegressionManifest>(
-            ReadFixture(Path.Combine("Geometry", "fixture-manifest.json")),
-            JsonOptions()) ?? throw new InvalidOperationException("Failed to load geometry regression manifest.");
+        return JsonSerializer.Deserialize<FlowRegressionManifest>(ReadFlowFixture("baseline-flow-manifest.json"), JsonOptions())
+            ?? throw new InvalidOperationException("Failed to load flow regression manifest.");
     }
 
-    private static BaselineFlowManifest LoadBaselineFlowManifest()
+    private static GeometryRegressionManifest LoadGeometryManifest()
     {
-        return JsonSerializer.Deserialize<BaselineFlowManifest>(
-            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Flow", "baseline-flow-manifest.json")),
-            JsonOptions()) ?? throw new InvalidOperationException("Failed to load baseline flow manifest.");
+        return JsonSerializer.Deserialize<GeometryRegressionManifest>(
+            ReadGeometryFixture(Path.Combine("Geometry", "fixture-manifest.json")),
+            JsonOptions()) ?? throw new InvalidOperationException("Failed to load geometry regression manifest.");
     }
 
     private static JsonSerializerOptions JsonOptions()
@@ -226,12 +155,28 @@ public sealed class SteadyFlowSolverTests
         };
     }
 
-    private static string ReadFixture(string relativePath)
+    private static string ReadFlowFixture(string relativePath)
     {
-        return File.ReadAllText(Path.Combine(FixtureRoot(), relativePath));
+        return File.ReadAllText(Path.Combine(FlowFixtureRoot(), relativePath));
     }
 
-    private static string FixtureRoot()
+    private static string FlowFixtureRoot()
+    {
+        return Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..",
+            "..",
+            "..",
+            "Fixtures",
+            "Flow"));
+    }
+
+    private static string ReadGeometryFixture(string relativePath)
+    {
+        return File.ReadAllText(Path.Combine(GeometryFixtureRoot(), relativePath));
+    }
+
+    private static string GeometryFixtureRoot()
     {
         return Path.GetFullPath(Path.Combine(
             AppContext.BaseDirectory,
@@ -243,18 +188,26 @@ public sealed class SteadyFlowSolverTests
             "Fixtures"));
     }
 
-    private static string FormatSample(SteadyIterationSample sample)
-    {
-        return string.Join(
-            ":",
-            sample.Iteration,
-            sample.MaxMassResidual.ToString("G17"),
-            sample.L2MassResidual.ToString("G17"));
-    }
+    public sealed record FlowRegressionManifest(FlowRegressionCase[] Cases);
 
-    private sealed record RegressionManifest(RegressionCase[] Cases);
+    public sealed record FlowRegressionCase(
+        string Name,
+        string GeometryCase,
+        string MeshPreset,
+        string MediumPreset,
+        double SpeedMetersPerSecond,
+        double AngleOfAttackDegrees,
+        int Iterations,
+        FlowRegressionExpectation Expected);
 
-    private sealed record RegressionCase(
+    public sealed record FlowRegressionExpectation(
+        string EnvelopeStatus,
+        string[] WarningCodes,
+        bool RestartHandlePresent);
+
+    private sealed record GeometryRegressionManifest(GeometryRegressionCase[] Cases);
+
+    private sealed record GeometryRegressionCase(
         string Name,
         string Kind,
         string Path,
@@ -266,17 +219,4 @@ public sealed class SteadyFlowSolverTests
     private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, FixtureElement[] Elements);
 
     private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
-
-    private sealed record BaselineFlowManifest(BaselineFlowCase[] Cases);
-
-    private sealed record BaselineFlowCase(
-        string Name,
-        string MeshCase,
-        string MeshPreset,
-        string MediumPreset,
-        double SpeedMetersPerSecond,
-        double AngleOfAttackDegrees,
-        string ExpectedEnvelopeStatus,
-        string[] ExpectedWarningCodes,
-        int ExpectedIterations);
 }

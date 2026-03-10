@@ -22,4 +22,10 @@
     <ProjectReference Include="..\..\src\CustomFoilSolver.Geometry\CustomFoilSolver.Geometry.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures\Flow\baseline-flow-manifest.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
 </Project>
