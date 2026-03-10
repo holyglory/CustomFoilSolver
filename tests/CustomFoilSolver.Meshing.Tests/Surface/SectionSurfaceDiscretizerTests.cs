@@ -21,8 +21,8 @@ public sealed class SectionSurfaceDiscretizerTests
         Assert.Equal("main", chain.BodyId);
         Assert.Equal(0, chain.InputOrder);
         Assert.Equal(geometry.ReferenceMetadata!.ReferenceChord, chain.ReferenceChord, 6);
-        Assert.Equal(2.0, chain.LeadingEdge.X, 6);
-        Assert.Equal(0.0, chain.TrailingEdgeMidpoint.X, 6);
+        Assert.Equal(0.0, chain.LeadingEdge.X, 6);
+        Assert.Equal(2.0, chain.TrailingEdgeMidpoint.X, 6);
         Assert.Equal(SectionSurfaceTraversalRole.TrailingEdgeUpper, chain.Segments[0].StartRole);
         Assert.Contains(chain.Segments, segment => segment.EndRole == SectionSurfaceTraversalRole.LeadingEdge);
         Assert.Equal(chain.Segments.Sum(segment => segment.Length), chain.Perimeter, 9);
@@ -109,7 +109,14 @@ public sealed class SectionSurfaceDiscretizerTests
 
     private static string FixtureRoot()
     {
-        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Fixtures"));
+        return Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..",
+            "..",
+            "..",
+            "..",
+            "CustomFoilSolver.Geometry.Tests",
+            "Fixtures"));
     }
 
     private sealed record RegressionManifest(RegressionCase[] Cases);
