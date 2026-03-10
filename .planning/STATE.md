@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-10T22:06:08.524Z"
+last_updated: "2026-03-10T22:23:20Z"
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 17
-  completed_plans: 15
+  completed_plans: 16
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 3 execution has started, with the immutable case-definition slice complete and 03-02 next in line
+**Current focus:** Phase 3 now has compact topology, field storage, and baseline operators, with 03-03 next in line
 
 ## Current Position
 
 Phase: 3 of 7 (Core Flow Setup and Low-Mach Numerics)
-Plan: 2 of 3 planned in current phase
+Plan: 3 of 3 planned in current phase
 Status: In progress
-Last activity: 2026-03-10 - Executed 03-01 and locked the Phase 3 case-definition, diagnostics, and freestream conventions
+Last activity: 2026-03-10 - Executed 03-02 and added compact topology, SoA field storage, and baseline finite-volume operators
 
-Progress: [#########-] 88%
+Progress: [#########-] 94%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 15
+- Total plans completed: 16
 - Average duration: 8 min
-- Total execution time: 2.8 hours
+- Total execution time: 3.0 hours
 
 **By Phase:**
 
@@ -44,7 +44,7 @@ Progress: [#########-] 88%
 | 02-airfoil-aware-meshing | 7 | 103 min | 15 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-04 (14 min), 02-05 (33 min), 02-06 (17 min), 02-07 (19 min), 03-01 (7 min)
+- Last 5 plans: 02-05 (33 min), 02-06 (17 min), 02-07 (19 min), 03-01 (7 min), 03-02 (14 min)
 - Trend: Stable
 - Phase 01-geometry-foundations P01 | 11 min | 2 tasks | 9 files |
 | Phase 01-geometry-foundations P02 | 4 min | 2 tasks | 8 files |
@@ -61,6 +61,7 @@ Progress: [#########-] 88%
 | Phase 02-airfoil-aware-meshing P06 | 17 min | 2 tasks | 7 files |
 | Phase 02-airfoil-aware-meshing P07 | 19 | 2 tasks | 5 files |
 | Phase 03-core-flow-setup-and-low-mach-numerics P01 | 7 min | 2 tasks | 7 files |
+| Phase 03-core-flow-setup-and-low-mach-numerics P02 | 14 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -125,6 +126,9 @@ Recent decisions affecting current work:
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: A successful Phase 3 baseline solve should return typed in-memory state, field data, and raw iteration history, not provisional aerodynamic coefficients.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: Restartable case state should be exposed as an in-memory typed handle; serialized restart payloads are deferred.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: The low-Mach operating envelope is Mach-first with positive-property sanity checks, and out-of-envelope cases may run with warnings rather than hard rejection.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: The hot numerics path now consumes an immutable ControlVolumeMesh with compact cell-face offsets, face metrics, and boundary-zone indices instead of carrying SolverMesh records into operator loops.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Phase 3 field storage uses mutable double-precision structure-of-arrays buffers for conservative variables, residuals, and face work arrays sized directly from the compact topology.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Baseline operator coverage locks uniform-state mass-flux and residual invariants first, leaving turbulence equations and richer physics work for later plans.
 
 ### Pending Todos
 
@@ -136,6 +140,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11 00:06 +02:00
-Stopped at: Completed 03-core-flow-setup-and-low-mach-numerics-01-PLAN.md
-Resume file: .planning/phases/03-core-flow-setup-and-low-mach-numerics/03-02-PLAN.md
+Last session: 2026-03-11 00:23 +02:00
+Stopped at: Completed 03-core-flow-setup-and-low-mach-numerics-02-PLAN.md
+Resume file: .planning/phases/03-core-flow-setup-and-low-mach-numerics/03-03-PLAN.md
