@@ -30,7 +30,7 @@ Plans:
 - [x] 01-01-PLAN.md - Stand up the geometry solution, project skeleton, and interface-first import contracts.
 - [x] 01-02-PLAN.md - Implement the hand-rolled SELIG parser and canonical accepted-import flow.
 - [x] 01-03-PLAN.md - Define the structured diagnostics contract and mixed tolerance policy.
-- [ ] 01-04-PLAN.md - Add topology-safe validation, importer integration, and invalid-geometry rejection coverage.
+- [x] 01-04-PLAN.md - Add topology-safe validation, importer integration, and invalid-geometry rejection coverage.
 - [ ] 01-05-PLAN.md - Freeze reference chord and area conventions and build the Phase 1 geometry regression corpus.
 
 ### Phase 2: Airfoil-Aware Meshing
@@ -127,7 +127,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Geometry Foundations | 3/5 | In Progress | 2026-03-10 |
+| 1. Geometry Foundations | 4/5 | In Progress | 2026-03-10 |
 | 2. Airfoil-Aware Meshing | 0/3 | Not started | - |
 | 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
