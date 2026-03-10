@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {
+      "name": "accepted-air-baseline",
+      "meshCase": "synthetic-noisy-single",
+      "meshPreset": "SolverDefault",
+      "mediumPreset": "Air",
+      "speedMetersPerSecond": 68.0,
+      "angleOfAttackDegrees": 5.0,
+      "expectedEnvelopeStatus": "Accepted",
+      "expectedWarningCodes": [],
+      "expectedIterations": 3
+    },
+    {
+      "name": "warning-air-baseline",
+      "meshCase": "synthetic-noisy-single",
+      "meshPreset": "SolverDefault",
+      "mediumPreset": "Air",
+      "speedMetersPerSecond": 120.0,
+      "angleOfAttackDegrees": 5.0,
+      "expectedEnvelopeStatus": "Warning",
+      "expectedWarningCodes": [
+        "FLOW_MACH_LIMIT_EXCEEDED_WARNING"
+      ],
+      "expectedIterations": 3
+    }
+  ]
+}

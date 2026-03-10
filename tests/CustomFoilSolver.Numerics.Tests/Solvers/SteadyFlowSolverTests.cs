@@ -5,6 +5,11 @@ using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
 using CustomFoilSolver.Meshing.Contracts;
 using CustomFoilSolver.Meshing.Generation;
+using CustomFoilSolver.Meshing.Domain;
+using CustomFoilSolver.Numerics.BoundaryConditions;
+using CustomFoilSolver.Numerics.Fields;
+using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Physics;
 using CustomFoilSolver.Numerics.Solvers;
 
 namespace CustomFoilSolver.Numerics.Tests.Solvers;
@@ -67,6 +72,91 @@ public sealed class SteadyFlowSolverTests
         Assert.NotSame(initial.RestartHandle, resumed.RestartHandle);
     }
 
+    [Fact]
+    public void LowMachFlowModel_derives_freestream_state_from_scalar_speed_and_positive_angle_of_attack()
+    {
+        var simulationCase = CreateAcceptedCase(
+            "synthetic-noisy-single",
+            MeshGenerationPreset.SolverDefault,
+            WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
+            new FreestreamDefinition(speedMetersPerSecond: 68.0, angleOfAttackDegrees: 5.0));
+
+        var model = LowMachFlowModel.Create(simulationCase);
+
+        Assert.Equal(OperatingEnvelopeStatus.Accepted, model.EnvelopeStatus);
+        Assert.Empty(model.WarningCodes);
+        Assert.Equal(simulationCase.Freestream.SpeedMetersPerSecond / simulationCase.Medium.ReferenceSpeedOfSoundMetersPerSecond, model.MachNumber, 12);
+        Assert.Equal(simulationCase.Freestream.SpeedMetersPerSecond * simulationCase.Freestream.Direction.X, model.VelocityX, 12);
+        Assert.Equal(simulationCase.Freestream.SpeedMetersPerSecond * simulationCase.Freestream.Direction.Y, model.VelocityY, 12);
+        Assert.True(model.VelocityY > 0.0);
+    }
+
+    [Fact]
+    public void FreestreamBoundaryCondition_applies_farfield_fluxes_from_scalar_speed_and_zeroes_wall_fluxes()
+    {
+        var simulationCase = CreateAcceptedCase(
+            "synthetic-noisy-single",
+            MeshGenerationPreset.SolverDefault,
+            WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
+            new FreestreamDefinition(speedMetersPerSecond: 52.0, angleOfAttackDegrees: 3.0));
+        var topology = ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh);
+        var fields = FlowFieldState.Allocate(topology);
+        fields.FillUniformPrimitiveState(
+            density: simulationCase.Medium.DensityKilogramsPerCubicMeter,
+            velocityX: 1.0,
+            velocityY: -1.0,
+            pressure: 101_325.0);
+
+        var model = LowMachFlowModel.Create(simulationCase);
+
+        FreestreamBoundaryCondition.Apply(topology, fields, model);
+
+        foreach (var zone in topology.BoundaryZones)
+        {
+            foreach (var faceIndex in zone.FaceIndices)
+            {
+                if (zone.BoundaryType == SolverBoundaryType.Wall)
+                {
+                    Assert.Equal(0.0, fields.FaceMassFlux[faceIndex], 12);
+                    continue;
+                }
+
+                if (zone.BoundaryType == SolverBoundaryType.Farfield)
+                {
+                    var expectedFlux =
+                        model.Density
+                        * ((model.VelocityX * topology.FaceNormalX[faceIndex]) + (model.VelocityY * topology.FaceNormalY[faceIndex]))
+                        * topology.FaceLength[faceIndex];
+                    Assert.Equal(expectedFlux, fields.FaceMassFlux[faceIndex], 10);
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void Solve_matches_manifest_locked_low_mach_envelope_and_warning_semantics()
+    {
+        var manifest = LoadBaselineFlowManifest();
+        var solver = new SteadyFlowSolver();
+
+        foreach (var baselineCase in manifest.Cases)
+        {
+            var simulationCase = CreateAcceptedCase(
+                baselineCase.MeshCase,
+                Enum.Parse<MeshGenerationPreset>(baselineCase.MeshPreset),
+                WorkingMediumDefinition.FromPreset(Enum.Parse<WorkingMediumPreset>(baselineCase.MediumPreset)),
+                new FreestreamDefinition(baselineCase.SpeedMetersPerSecond, baselineCase.AngleOfAttackDegrees));
+
+            var solveState = solver.Solve(simulationCase, new SteadySolveControl(baselineCase.ExpectedIterations));
+
+            Assert.Equal(Enum.Parse<OperatingEnvelopeStatus>(baselineCase.ExpectedEnvelopeStatus), simulationCase.EnvelopeAssessment.Status);
+            Assert.Equal(baselineCase.ExpectedWarningCodes, solveState.WarningCodes);
+            Assert.Equal(baselineCase.ExpectedIterations, solveState.IterationHistory.Count);
+            Assert.NotNull(solveState.RestartHandle);
+            Assert.Equal(solveState.IterationHistory.Count, solveState.RestartHandle.IterationHistory.Count);
+        }
+    }
+
     private static SimulationCase CreateAcceptedCase(
         string caseName,
         MeshGenerationPreset preset,
@@ -121,6 +211,13 @@ public sealed class SteadyFlowSolverTests
             JsonOptions()) ?? throw new InvalidOperationException("Failed to load geometry regression manifest.");
     }
 
+    private static BaselineFlowManifest LoadBaselineFlowManifest()
+    {
+        return JsonSerializer.Deserialize<BaselineFlowManifest>(
+            File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Flow", "baseline-flow-manifest.json")),
+            JsonOptions()) ?? throw new InvalidOperationException("Failed to load baseline flow manifest.");
+    }
+
     private static JsonSerializerOptions JsonOptions()
     {
         return new JsonSerializerOptions
@@ -169,4 +266,17 @@ public sealed class SteadyFlowSolverTests
     private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, FixtureElement[] Elements);
 
     private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
+
+    private sealed record BaselineFlowManifest(BaselineFlowCase[] Cases);
+
+    private sealed record BaselineFlowCase(
+        string Name,
+        string MeshCase,
+        string MeshPreset,
+        string MediumPreset,
+        double SpeedMetersPerSecond,
+        double AngleOfAttackDegrees,
+        string ExpectedEnvelopeStatus,
+        string[] ExpectedWarningCodes,
+        int ExpectedIterations);
 }
