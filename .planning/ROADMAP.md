@@ -67,7 +67,7 @@ Plans:
 Plans:
 - [x] 03-01-PLAN.md - Build immutable case definitions and freestream-condition handling
 - [x] 03-02-PLAN.md - Implement mesh topology storage, field storage, and baseline finite-volume operators
-- [ ] 03-03-PLAN.md - Add steady solve control, low-Mach numerics, and baseline convergence plumbing
+- [x] 03-03-PLAN.md - Add steady solve control, low-Mach numerics, and baseline convergence plumbing
 
 ### Phase 4: Turbulence Solvers and Single-Case Outputs
 **Goal**: Deliver production single-case analysis with standard k-omega, SST k-omega, and aerodynamic outputs.
@@ -135,7 +135,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 |-------|----------------|--------|-----------|
 | 1. Geometry Foundations | 7/7 | Complete | 2026-03-10 |
 | 2. Airfoil-Aware Meshing | 7/7 | Complete | 2026-03-10 |
-| 3. Core Flow Setup and Low-Mach Numerics | 2/3 | In Progress | 2026-03-10 |
+| 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
 | 5. Validation and Result Trust | 0/2 | Not started | - |
 | 6. .NET Library API and Async Integration | 0/2 | Not started | - |
