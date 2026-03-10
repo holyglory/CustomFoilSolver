@@ -16,7 +16,7 @@
 
 - [x] **MESH-01**: User can generate an automatic 2D external-flow mesh for an imported section without using an external meshing tool
 - [x] **MESH-02**: User can generate meshes with boundary-layer resolution suitable for wall-resolved standard k-omega and SST k-omega runs
-- [ ] **MESH-03**: User can generate meshes that preserve separate bodies, narrow gaps, and wake refinement for multi-element sections
+- [x] **MESH-03**: User can generate meshes that preserve separate bodies, narrow gaps, and wake refinement for multi-element sections
 - [x] **MESH-04**: User can inspect mesh-quality diagnostics for a generated case before or after solving
 
 ### Flow Conditions
@@ -96,7 +96,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | GEOM-04 | Phase 1 | Complete |
 | MESH-01 | Phase 2 | Complete |
 | MESH-02 | Phase 2 | Complete |
-| MESH-03 | Phase 2 | Pending |
+| MESH-03 | Phase 2 | Complete |
 | MESH-04 | Phase 2 | Complete |
 | FLOW-01 | Phase 3 | Pending |
 | FLOW-02 | Phase 3 | Pending |
