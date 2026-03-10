@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-10T14:36:34.791Z"
+last_updated: "2026-03-10T14:59:31.826Z"
 progress:
   total_phases: 2
-  completed_phases: 1
+  completed_phases: 2
   total_plans: 14
-  completed_plans: 13
+  completed_plans: 14
 ---
 
 # Project State
@@ -18,33 +18,33 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 2 meshing plan 02-07 is next after typed mesh diagnostics and acceptance gating landed in 02-06
+**Current focus:** Phase 3 flow setup planning is next after Phase 2 meshing regression coverage and conventions landed in 02-07
 
 ## Current Position
 
-Phase: 2 of 7 (Airfoil-Aware Meshing)
-Plan: 7 of 7 in current phase
-Status: In Progress
-Last activity: 2026-03-10 - Completed 02-06 typed mesh diagnostics and acceptance gating integration
+Phase: 3 of 7 (Core Flow Setup and Low-Mach Numerics)
+Plan: 1 of 3 in current phase
+Status: Ready for planning
+Last activity: 2026-03-10 - Completed 02-07 meshing regression corpus and conventions note
 
-Progress: [#########-] 93%
+Progress: [##########] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
+- Total plans completed: 14
 - Average duration: 8 min
-- Total execution time: 2.4 hours
+- Total execution time: 2.7 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-geometry-foundations | 7 | 64 min | 9 min |
-| 02-airfoil-aware-meshing | 6 | 84 min | 14 min |
+| 02-airfoil-aware-meshing | 7 | 103 min | 15 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-02 (9 min), 02-03 (7 min), 02-04 (14 min), 02-05 (33 min), 02-06 (17 min)
+- Last 5 plans: 02-03 (7 min), 02-04 (14 min), 02-05 (33 min), 02-06 (17 min), 02-07 (19 min)
 - Trend: Stable
 - Phase 01-geometry-foundations P01 | 11 min | 2 tasks | 9 files |
 | Phase 01-geometry-foundations P02 | 4 min | 2 tasks | 8 files |
@@ -59,6 +59,7 @@ Progress: [#########-] 93%
 | Phase 02-airfoil-aware-meshing P04 | 14 | 2 tasks | 5 files |
 | Phase 02-airfoil-aware-meshing P05 | 33 min | 2 tasks | 6 files |
 | Phase 02-airfoil-aware-meshing P06 | 17 min | 2 tasks | 7 files |
+| Phase 02-airfoil-aware-meshing P07 | 19 | 2 tasks | 5 files |
 
 ## Accumulated Context
 
@@ -109,6 +110,9 @@ Recent decisions affecting current work:
 - [Phase 02-airfoil-aware-meshing]: Unsafe meshing override envelopes now return a rejected MeshGenerationResult with stable diagnostics instead of throwing past the host boundary.
 - [Phase 02-airfoil-aware-meshing]: Wake coverage and cut-cell aspect ratio evaluation use cell bounds so quality gating reflects actual cartesian mesh occupancy instead of centroid or tiny-edge artifacts.
 - [Phase 02-airfoil-aware-meshing]: Corner angles below 4 degrees are hard rejects; 4-12 degrees remain warning-only so marginal but usable multi-element meshes stay accepted.
+- [Phase 02-airfoil-aware-meshing]: Phase 2 meshing regressions stay semantic: acceptance, stable codes, recipe metadata, body identity, wake and gap regions, and bounded cell-count bands are the oracle instead of raw mesh snapshots.
+- [Phase 02-airfoil-aware-meshing]: The regression corpus reuses Phase 1 geometry anchors and stores meshing expectations separately so later phases inherit one trusted geometry source of truth.
+- [Phase 02-airfoil-aware-meshing]: The conventions note is the downstream source of truth for preset intent, wall-spacing assumptions, and warning-versus-rejection behavior.
 
 ### Pending Todos
 
@@ -120,6 +124,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-10 16:35 +02:00
-Stopped at: Completed 02-06-PLAN.md
-Resume file: .planning/phases/02-airfoil-aware-meshing/02-07-PLAN.md
+Last session: 2026-03-10 16:58 +02:00
+Stopped at: Completed 02-07-PLAN.md
+Resume file: .planning/ROADMAP.md

@@ -7,7 +7,7 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 ## Phases
 
 - [x] **Phase 1: Geometry Foundations** - Import and normalize single- and multi-element SELIG geometries with stable reference conventions.
-- [ ] **Phase 2: Airfoil-Aware Meshing** - Generate repeatable 2D external-flow meshes with boundary-layer and wake treatment.
+- [x] **Phase 2: Airfoil-Aware Meshing** - Generate repeatable 2D external-flow meshes with boundary-layer and wake treatment.
 - [ ] **Phase 3: Core Flow Setup and Low-Mach Numerics** - Build the case model, operating-condition handling, and steady low-Mach solver foundation.
 - [ ] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
 - [ ] **Phase 5: Validation and Result Trust** - Add convergence credibility, provenance, and benchmark-backed result confidence.
@@ -52,7 +52,7 @@ Plans:
 - [x] 02-04-PLAN.md - Implement the core cartesian background grid, cut-cell clipping, and single-element mesher.
 - [x] 02-05-PLAN.md - Extend the mesher for wake-aware and gap-aware multi-element generation.
 - [x] 02-06-PLAN.md - Add typed mesh diagnostics, quality evaluation, and acceptance gating.
-- [ ] 02-07-PLAN.md - Freeze Phase 2 behavior with a meshing regression corpus and conventions note.
+- [x] 02-07-PLAN.md - Freeze Phase 2 behavior with a meshing regression corpus and conventions note.
 
 ### Phase 3: Core Flow Setup and Low-Mach Numerics
 **Goal**: Stand up the case model, operating-condition inputs, and steady low-Mach-capable finite-volume solver foundation.
@@ -134,7 +134,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Geometry Foundations | 7/7 | Complete | 2026-03-10 |
-| 2. Airfoil-Aware Meshing | 6/7 | In Progress | - |
+| 2. Airfoil-Aware Meshing | 7/7 | Complete | 2026-03-10 |
 | 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
 | 5. Validation and Result Trust | 0/2 | Not started | - |
