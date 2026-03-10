@@ -4,6 +4,8 @@ using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
 using CustomFoilSolver.Meshing.Cartesian;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Layers;
+using CustomFoilSolver.Meshing.Refinement;
 using CustomFoilSolver.Meshing.Sizing;
 using CustomFoilSolver.Meshing.Surface;
 
@@ -72,6 +74,51 @@ public sealed class MeshSizingFieldTests
         Assert.True(validationDomain.LateralExtent > solverDomain.LateralExtent);
         Assert.True(validationDomain.Width > geometry.ReferenceMetadata!.ReferenceChord);
         Assert.True(validationDomain.Height > geometry.ReferenceMetadata.ReferenceChord);
+    }
+
+    [Fact]
+    public void Plan_derives_repeatable_wake_and_gap_rules_from_sizing_field()
+    {
+        var geometry = ImportAcceptedCase("synthetic-two-element");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.HighLiftGapAware);
+        var collars = new BoundaryLayerCollarBuilder().Build(surfaces, MeshGenerationPreset.HighLiftGapAware);
+        var field = MeshSizingField.Compose(surfaces, MeshGenerationPreset.HighLiftGapAware);
+
+        var firstWake = new WakeStripPlanner().Plan(surfaces, field);
+        var secondWake = new WakeStripPlanner().Plan(surfaces, field);
+        var firstGap = new GapRefinementPlanner().Plan(collars, field);
+        var secondGap = new GapRefinementPlanner().Plan(collars, field);
+
+        Assert.Equal(firstWake, secondWake);
+        Assert.Equal(firstGap, secondGap);
+
+        Assert.Collection(
+            firstWake.Strips,
+            main => Assert.Equal("main", main.BodyId),
+            flap => Assert.Equal("flap", flap.BodyId));
+
+        var gapRule = Assert.Single(firstGap.Rules);
+        Assert.Equal("main", gapRule.BodyId);
+        Assert.Equal("flap", gapRule.RelatedBodyId);
+        Assert.True(gapRule.TargetCellSize > 0.0);
+        Assert.True(gapRule.TargetCellSize < gapRule.MinimumClearance);
+    }
+
+    [Fact]
+    public void Plan_allows_high_lift_gap_rules_to_target_tighter_channels_without_raw_element_tuning()
+    {
+        var geometry = ImportAcceptedCase("synthetic-two-element");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.HighLiftGapAware);
+        var collars = new BoundaryLayerCollarBuilder().Build(surfaces, MeshGenerationPreset.HighLiftGapAware);
+        var highLiftField = MeshSizingField.Compose(surfaces, MeshGenerationPreset.HighLiftGapAware);
+        var solverField = MeshSizingField.Compose(surfaces, MeshGenerationPreset.SolverDefault);
+
+        var highLiftRule = Assert.Single(new GapRefinementPlanner().Plan(collars, highLiftField).Rules);
+        var solverRule = Assert.Single(new GapRefinementPlanner().Plan(collars, solverField).Rules);
+
+        Assert.True(highLiftRule.TargetCellSize < solverRule.TargetCellSize);
+        Assert.Equal(highLiftField.Gap.TargetCellSize, highLiftRule.TargetCellSize, 12);
+        Assert.Null(highLiftField.IntentOverrides?.GapTargetCellSize);
     }
 
     private static SectionGeometry ImportAcceptedCase(string caseName)
