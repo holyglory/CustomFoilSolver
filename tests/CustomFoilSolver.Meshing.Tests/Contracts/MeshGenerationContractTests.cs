@@ -13,13 +13,13 @@ public sealed class MeshGenerationContractTests
     {
         var section = CreateSectionGeometry();
         var overrides = new MeshGenerationOverrides(
-            targetSurfacePointsPerBody: 220,
-            wakeLengthInReferenceChords: 18.0,
-            farfieldRadiusInReferenceChords: 40.0);
+            TargetSurfacePointsPerBody: 220,
+            WakeLengthInReferenceChords: 18.0,
+            FarfieldRadiusInReferenceChords: 40.0);
         var operatingPoint = new MeshOperatingPointHint(
-            referenceReynoldsNumber: 2_500_000.0,
-            targetWallYPlus: 1.0,
-            notes: "Low-speed validation case");
+            ReferenceReynoldsNumber: 2_500_000.0,
+            TargetWallYPlus: 1.0,
+            Notes: "Low-speed validation case");
 
         var request = new MeshGenerationRequest(
             section,
@@ -47,12 +47,12 @@ public sealed class MeshGenerationContractTests
     [Fact]
     public void MeshGenerationOverrides_rejects_unsafe_override_inputs()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(targetSurfacePointsPerBody: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(firstLayerHeight: 0.0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(layerGrowthFactor: 1.0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(wallLayerCount: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(wakeLengthInReferenceChords: 0.0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(farfieldRadiusInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(TargetSurfacePointsPerBody: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(FirstLayerHeight: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(LayerGrowthFactor: 1.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(WallLayerCount: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(WakeLengthInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(FarfieldRadiusInReferenceChords: 0.0));
     }
 
     [Fact]
@@ -65,34 +65,34 @@ public sealed class MeshGenerationContractTests
             warningsIssued: false,
             overrideSummary: "Preset only");
         var mesh = new SolverMesh(
-            cells: [new SolverCell(0, [0, 1, 2], SolverCellType.Fluid)],
-            faces:
+            Cells: [new SolverCell(0, [0, 1, 2], SolverCellType.Fluid)],
+            Faces:
             [
                 new SolverFace(
                     0,
-                    start: new SolverPoint(0.0, 0.0),
-                    end: new SolverPoint(1.0, 0.0),
-                    leftCellId: 0,
-                    rightCellId: null,
-                    boundarySegmentId: "farfield-bottom")
+                    Start: new SolverPoint(0.0, 0.0),
+                    End: new SolverPoint(1.0, 0.0),
+                    LeftCellId: 0,
+                    RightCellId: null,
+                    BoundarySegmentId: "farfield-bottom")
             ],
-            boundaries:
+            Boundaries:
             [
                 new SolverBoundarySegment(
-                    "farfield-bottom",
-                    SolverBoundaryType.Farfield,
-                    bodyId: null,
-                    faceIds: [0])
+                    SegmentId: "farfield-bottom",
+                    BoundaryType: SolverBoundaryType.Farfield,
+                    BodyId: null,
+                    FaceIds: [0])
             ],
-            bodyIdentities: [new SolverBodyIdentity("main", "Main element", 0)],
-            recipe: metadata);
+            BodyIdentities: [new SolverBodyIdentity("main", "Main element", 0)],
+            Recipe: metadata);
         var diagnostics = MeshGenerationDiagnostics.Empty;
 
         var result = new MeshGenerationResult(true, mesh, metadata, diagnostics);
 
         Assert.True(result.Accepted);
         Assert.Same(mesh, result.Mesh);
-        Assert.Equal(BoundaryLayerDefaults.ConservativeEnvelope.DefaultAssumptionId, result.Recipe.WallSpacing.AssumptionId);
+        Assert.Equal(BoundaryLayerDefaults.ConservativeEnvelope.AssumptionId, result.Recipe.WallSpacing.AssumptionId);
         Assert.Equal(BoundaryLayerDefaults.ConservativeEnvelope.ReferenceReynoldsNumber, result.Recipe.WallSpacing.ReferenceReynoldsNumber);
         Assert.False(result.Diagnostics.HasErrors);
     }
