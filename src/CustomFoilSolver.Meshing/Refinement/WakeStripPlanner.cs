@@ -65,6 +65,21 @@ public sealed record WakeStripPlan(
 
 public sealed class WakeStripPlanner
 {
+    public static MeshWakeRecipeEntry ToRecipeEntry(WakeStripRule strip)
+    {
+        ArgumentNullException.ThrowIfNull(strip);
+
+        return new MeshWakeRecipeEntry(
+            strip.BodyId,
+            strip.InputOrder,
+            strip.Origin.X,
+            strip.Origin.Y,
+            strip.Length,
+            strip.HalfWidth,
+            strip.StreamwiseCellSize,
+            strip.CrossStreamCellSize);
+    }
+
     public WakeStripPlan Plan(SectionSurfaceDiscretization surfaces, MeshSizingField sizingField)
     {
         ArgumentNullException.ThrowIfNull(surfaces);

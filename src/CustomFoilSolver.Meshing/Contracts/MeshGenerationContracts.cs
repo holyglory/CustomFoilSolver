@@ -135,12 +135,97 @@ public sealed record MeshWallSpacingAssumption(
         : Notes;
 }
 
+public sealed record MeshWakeRecipeEntry(
+    string BodyId,
+    int InputOrder,
+    double OriginX,
+    double OriginY,
+    double Length,
+    double HalfWidth,
+    double StreamwiseCellSize,
+    double CrossStreamCellSize)
+{
+    public string BodyId { get; } = string.IsNullOrWhiteSpace(BodyId)
+        ? throw new ArgumentException("Body id is required.", nameof(BodyId))
+        : BodyId;
+
+    public int InputOrder { get; } = InputOrder >= 0
+        ? InputOrder
+        : throw new ArgumentOutOfRangeException(nameof(InputOrder), "Input order must be zero or greater.");
+
+    public double Length { get; } = Length > 0.0
+        ? Length
+        : throw new ArgumentOutOfRangeException(nameof(Length), "Wake length must be positive.");
+
+    public double HalfWidth { get; } = HalfWidth > 0.0
+        ? HalfWidth
+        : throw new ArgumentOutOfRangeException(nameof(HalfWidth), "Wake half-width must be positive.");
+
+    public double StreamwiseCellSize { get; } = StreamwiseCellSize > 0.0
+        ? StreamwiseCellSize
+        : throw new ArgumentOutOfRangeException(nameof(StreamwiseCellSize), "Wake streamwise cell size must be positive.");
+
+    public double CrossStreamCellSize { get; } = CrossStreamCellSize > 0.0
+        ? CrossStreamCellSize
+        : throw new ArgumentOutOfRangeException(nameof(CrossStreamCellSize), "Wake cross-stream cell size must be positive.");
+}
+
+public sealed record MeshGapRecipeEntry(
+    string BodyId,
+    string RelatedBodyId,
+    double MinimumClearance,
+    double RelaxationFactor,
+    double TargetCellSize,
+    double TransitionCellSize)
+{
+    public string BodyId { get; } = string.IsNullOrWhiteSpace(BodyId)
+        ? throw new ArgumentException("Body id is required.", nameof(BodyId))
+        : BodyId;
+
+    public string RelatedBodyId { get; } = string.IsNullOrWhiteSpace(RelatedBodyId)
+        ? throw new ArgumentException("Related body id is required.", nameof(RelatedBodyId))
+        : RelatedBodyId;
+
+    public double MinimumClearance { get; } = MinimumClearance > 0.0
+        ? MinimumClearance
+        : throw new ArgumentOutOfRangeException(nameof(MinimumClearance), "Minimum clearance must be positive.");
+
+    public double RelaxationFactor { get; } = RelaxationFactor > 0.0 && RelaxationFactor <= 1.0
+        ? RelaxationFactor
+        : throw new ArgumentOutOfRangeException(nameof(RelaxationFactor), "Relaxation factor must be in (0, 1].");
+
+    public double TargetCellSize { get; } = TargetCellSize > 0.0
+        ? TargetCellSize
+        : throw new ArgumentOutOfRangeException(nameof(TargetCellSize), "Target cell size must be positive.");
+
+    public double TransitionCellSize { get; } = TransitionCellSize > 0.0
+        ? TransitionCellSize
+        : throw new ArgumentOutOfRangeException(nameof(TransitionCellSize), "Transition cell size must be positive.");
+}
+
+public sealed record MeshRefinementRecipe(
+    IReadOnlyList<MeshWakeRecipeEntry> WakeRegions,
+    IReadOnlyList<MeshGapRecipeEntry> GapRegions,
+    string DeterministicSignature)
+{
+    public static MeshRefinementRecipe Empty { get; } = new([], [], "NONE");
+
+    public IReadOnlyList<MeshWakeRecipeEntry> WakeRegions { get; } = WakeRegions ?? throw new ArgumentNullException(nameof(WakeRegions));
+
+    public IReadOnlyList<MeshGapRecipeEntry> GapRegions { get; } = GapRegions ?? throw new ArgumentNullException(nameof(GapRegions));
+
+    public string DeterministicSignature { get; } = string.IsNullOrWhiteSpace(DeterministicSignature)
+        ? throw new ArgumentException("Deterministic signature is required.", nameof(DeterministicSignature))
+        : DeterministicSignature;
+}
+
 public sealed record MeshRecipeMetadata(
     MeshGenerationPreset Preset,
     MeshWallSpacingAssumption WallSpacing,
     double ReferenceChord,
     bool WarningsIssued,
-    string OverrideSummary)
+    string OverrideSummary,
+    MeshRefinementRecipe Refinement)
 {
     public MeshGenerationPreset Preset { get; } = Enum.IsDefined(Preset)
         ? Preset
@@ -156,14 +241,23 @@ public sealed record MeshRecipeMetadata(
         ? throw new ArgumentException("Override summary is required.", nameof(OverrideSummary))
         : OverrideSummary;
 
+    public MeshRefinementRecipe Refinement { get; } = Refinement ?? throw new ArgumentNullException(nameof(Refinement));
+
     public static MeshRecipeMetadata ForAcceptedMesh(
         MeshGenerationPreset preset,
         MeshWallSpacingAssumption wallSpacing,
         double referenceChord,
         bool warningsIssued,
-        string overrideSummary)
+        string overrideSummary,
+        MeshRefinementRecipe? refinement = null)
     {
-        return new MeshRecipeMetadata(preset, wallSpacing, referenceChord, warningsIssued, overrideSummary);
+        return new MeshRecipeMetadata(
+            preset,
+            wallSpacing,
+            referenceChord,
+            warningsIssued,
+            overrideSummary,
+            refinement ?? MeshRefinementRecipe.Empty);
     }
 }
 
