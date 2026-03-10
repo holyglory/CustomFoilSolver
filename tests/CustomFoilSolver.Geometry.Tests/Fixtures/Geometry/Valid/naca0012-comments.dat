@@ -1,0 +1,11 @@
+NACA0012 with comments
+# standard SELIG-style file noise should be ignored
+
+1.000000 0.000000
+0.500000 0.052000
+0.000000 0.000000
+
+# lower surface follows the leading edge
+0.500000 -0.052000
+1.000000 0.000000
+1.000000 0.000000
