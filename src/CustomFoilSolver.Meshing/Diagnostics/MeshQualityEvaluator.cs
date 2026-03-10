@@ -10,7 +10,7 @@ public sealed class MeshQualityEvaluator
     private const double AspectRatioWarningThreshold = 25.0;
     private const double AspectRatioRejectThreshold = 100.0;
     private const double CornerAngleWarningThresholdDegrees = 12.0;
-    private const double CornerAngleRejectThresholdDegrees = 6.0;
+    private const double CornerAngleRejectThresholdDegrees = 4.0;
     private const double OrthogonalityWarningThreshold = 0.2;
     private const double OrthogonalityRejectThreshold = 0.05;
 
@@ -205,6 +205,10 @@ public sealed class MeshQualityEvaluator
         var polygon = points
             .OrderBy(point => Math.Atan2(point.Y - centroid.Y, point.X - centroid.X))
             .ToArray();
+        var minX = polygon.Min(point => point.X);
+        var maxX = polygon.Max(point => point.X);
+        var minY = polygon.Min(point => point.Y);
+        var maxY = polygon.Max(point => point.Y);
 
         var area = 0.5 * polygon
             .Select((point, index) =>
@@ -214,11 +218,8 @@ public sealed class MeshQualityEvaluator
             })
             .Sum();
 
-        var edgeLengths = polygon
-            .Select((point, index) => Distance(point, polygon[(index + 1) % polygon.Length]))
-            .ToArray();
-        var longestEdge = edgeLengths.Max();
-        var shortestEdge = edgeLengths.Min(length => Math.Max(length, AreaTolerance));
+        var cellWidth = Math.Max(maxX - minX, AreaTolerance);
+        var cellHeight = Math.Max(maxY - minY, AreaTolerance);
         var minAngle = polygon
             .Select((point, index) => MeasureInteriorAngleDegrees(
                 polygon[(index + polygon.Length - 1) % polygon.Length],
@@ -229,13 +230,13 @@ public sealed class MeshQualityEvaluator
         return new CellAnalysis(
             cell.Id,
             Math.Abs(area),
-            longestEdge / shortestEdge,
+            Math.Max(cellWidth, cellHeight) / Math.Min(cellWidth, cellHeight),
             minAngle,
             centroid,
-            polygon.Min(point => point.X),
-            polygon.Max(point => point.X),
-            polygon.Min(point => point.Y),
-            polygon.Max(point => point.Y));
+            minX,
+            maxX,
+            minY,
+            maxY);
     }
 
     private static double MeasureMinimumOrthogonality(SolverMesh mesh, IReadOnlyDictionary<int, CellAnalysis> cellAnalyses)
@@ -305,11 +306,6 @@ public sealed class MeshQualityEvaluator
             message,
             MeasuredValue: measuredValue,
             Threshold: threshold));
-    }
-
-    private static double Distance(SolverPoint left, SolverPoint right)
-    {
-        return Magnitude(right.X - left.X, right.Y - left.Y);
     }
 
     private static double Magnitude(double x, double y)

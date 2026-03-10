@@ -3,6 +3,7 @@ namespace CustomFoilSolver.Meshing.Diagnostics;
 public static class MeshDiagnosticCodes
 {
     public const string GapLayerRelaxed = "MESH_GAP_LAYER_RELAXED";
+    public const string UnsafeOverrideRejected = "MESH_UNSAFE_OVERRIDE_REJECTED";
 
     public const string MetricMinimumSignedCellArea = "MESH_METRIC_MIN_SIGNED_CELL_AREA";
     public const string MetricMaximumAspectRatio = "MESH_METRIC_MAX_ASPECT_RATIO";

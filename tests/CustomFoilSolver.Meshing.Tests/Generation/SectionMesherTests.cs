@@ -3,6 +3,7 @@ using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Diagnostics;
 using CustomFoilSolver.Meshing.Domain;
 using CustomFoilSolver.Meshing.Generation;
 
@@ -66,6 +67,10 @@ public sealed class SectionMesherTests
         Assert.Equal("main", gapRule.BodyId);
         Assert.Equal("flap", gapRule.RelatedBodyId);
         Assert.True(gapRule.MinimumClearance > 0.0);
+        Assert.Equal(first.Recipe.WarningsIssued, first.Diagnostics.HasEvents);
+        Assert.Equal(first.Recipe, first.Mesh!.Recipe);
+        Assert.Contains(first.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricMinimumSignedCellArea);
+        Assert.Contains(first.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricWakeCoverage);
     }
 
     [Fact]
@@ -84,6 +89,27 @@ public sealed class SectionMesherTests
         Assert.Equal(["slat", "main", "flap"], first.Mesh!.BodyIdentities.Select(body => body.BodyId).ToArray());
         Assert.Equal(3, first.Recipe.Refinement.WakeRegions.Count);
         Assert.True(first.Recipe.Refinement.GapRegions.Count >= 2);
+    }
+
+    [Fact]
+    public void Generate_rejects_unsafe_override_combinations_before_mesh_construction()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var request = new MeshGenerationRequest(
+            geometry,
+            MeshGenerationPreset.SolverDefault,
+            new MeshGenerationOverrides(FarfieldRadiusInReferenceChords: 5.0));
+        var mesher = new SectionMesher();
+
+        var result = mesher.Generate(request);
+
+        Assert.False(result.Accepted);
+        Assert.Null(result.Mesh);
+        Assert.Equal(MeshGenerationPreset.SolverDefault, result.Recipe.Preset);
+        Assert.Contains("FarfieldRadiusInReferenceChords=5", result.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Contains(result.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.UnsafeOverrideRejected);
+        Assert.Empty(result.Recipe.Refinement.WakeRegions);
+        Assert.Empty(result.Recipe.Refinement.GapRegions);
     }
 
     private static SectionGeometry ImportAcceptedCase(string caseName)

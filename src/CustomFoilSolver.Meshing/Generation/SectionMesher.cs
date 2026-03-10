@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CustomFoilSolver.Meshing.Cartesian;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Diagnostics;
 using CustomFoilSolver.Meshing.Domain;
 using CustomFoilSolver.Meshing.Layers;
 using CustomFoilSolver.Meshing.Refinement;
@@ -17,9 +18,19 @@ public sealed class SectionMesher
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var acceptancePolicy = new MeshAcceptancePolicy();
         var surfaces = new SectionSurfaceDiscretizer().Discretize(request.Section, request.Preset, request.Overrides);
+        MeshSizingField sizing;
+        try
+        {
+            sizing = MeshSizingField.Compose(surfaces, request.Preset, request.Overrides, request.OperatingPointHint);
+        }
+        catch (ArgumentException exception)
+        {
+            return acceptancePolicy.RejectUnsafeOverrides(request, surfaces, exception);
+        }
+
         var collarPlan = new BoundaryLayerCollarBuilder().Build(surfaces, request.Preset, request.Overrides, request.OperatingPointHint);
-        var sizing = MeshSizingField.Compose(surfaces, request.Preset, request.Overrides, request.OperatingPointHint);
         var wakePlan = new WakeStripPlanner().Plan(surfaces, sizing);
         var gapPlan = new GapRefinementPlanner().Plan(collarPlan, sizing);
         var domain = new FarfieldDomainBuilder().Build(surfaces, sizing);
@@ -41,12 +52,9 @@ public sealed class SectionMesher
             clipped.Boundaries,
             clipped.BodyIdentities,
             recipe);
+        var qualityReport = new MeshQualityEvaluator().Evaluate(mesh, recipe, diagnostics);
 
-        return new MeshGenerationResult(
-            Accepted: true,
-            Mesh: mesh,
-            Recipe: recipe,
-            Diagnostics: diagnostics);
+        return acceptancePolicy.CreateResult(mesh, qualityReport);
     }
 
     private static CartesianBackgroundGrid ApplyRefinement(
