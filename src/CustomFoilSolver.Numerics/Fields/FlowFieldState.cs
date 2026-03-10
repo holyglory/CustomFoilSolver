@@ -126,4 +126,20 @@ public sealed class FlowFieldState
     {
         return MomentumY[cellIndex] / Density[cellIndex];
     }
+
+    public FlowFieldState CreateCopy()
+    {
+        return new FlowFieldState(
+            CellCount,
+            FaceCount,
+            (double[])Density.Clone(),
+            (double[])MomentumX.Clone(),
+            (double[])MomentumY.Clone(),
+            (double[])TotalEnergy.Clone(),
+            (double[])MassResidual.Clone(),
+            (double[])MomentumXResidual.Clone(),
+            (double[])MomentumYResidual.Clone(),
+            (double[])EnergyResidual.Clone(),
+            (double[])FaceMassFlux.Clone());
+    }
 }

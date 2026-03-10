@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\CustomFoilSolver.Cases\CustomFoilSolver.Cases.csproj" />
     <ProjectReference Include="..\CustomFoilSolver.Meshing\CustomFoilSolver.Meshing.csproj" />
   </ItemGroup>
 
