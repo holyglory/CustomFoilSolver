@@ -35,6 +35,69 @@ public sealed class GeometryImporterTests
     }
 
     [Fact]
+    public void Import_removes_near_duplicate_consecutive_points_using_duplicate_tolerance()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var request = new GeometryImportRequest(
+            2.0,
+            [
+                new GeometryElementInput(
+                    "main",
+                    "Near duplicate\n1.000000 0.000000\n0.500000 0.052000\n0.500001 0.052000\n0.000000 0.000000\n0.500000 -0.052000\n1.000000 0.000000",
+                    "near-duplicate.dat"),
+            ],
+            sectionName: "Near duplicate");
+
+        var result = importer.Import(request);
+
+        Assert.True(result.Accepted);
+        Assert.NotNull(result.Geometry);
+        var geometry = result.Geometry!;
+        Assert.Equal(5, geometry.Elements[0].CanonicalLoop.Count);
+
+        var duplicateEvent = Assert.Single(result.Diagnostics.Events, evt => evt.Code == GeometryDiagnosticCodes.NormalizeDuplicatePoint);
+        Assert.Equal("main", duplicateEvent.ElementId);
+        Assert.Equal("near-duplicate.dat", duplicateEvent.SourceName);
+        Assert.Equal(4, duplicateEvent.SourceLine);
+        Assert.Equal(2, duplicateEvent.SourcePointIndex);
+        Assert.NotNull(duplicateEvent.MeasuredValue);
+        Assert.NotNull(duplicateEvent.Tolerance);
+        Assert.InRange(duplicateEvent.MeasuredValue!.Value, 0.0, 2.0e-5);
+        Assert.Equal(2.0e-5, duplicateEvent.Tolerance!.Value, 12);
+    }
+
+    [Fact]
+    public void Import_removes_near_duplicate_trailing_edge_points_before_validation()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var request = new GeometryImportRequest(
+            2.0,
+            [
+                new GeometryElementInput(
+                    "main",
+                    "Near duplicate trailing edge\n1.000000 0.000000\n0.500000 0.052000\n0.000000 0.000000\n0.500000 -0.052000\n1.000000 0.000000\n1.000001 0.000000",
+                    "near-duplicate-trailing-edge.dat"),
+            ],
+            sectionName: "Near duplicate trailing edge");
+
+        var result = importer.Import(request);
+
+        Assert.True(result.Accepted);
+        Assert.NotNull(result.Geometry);
+        Assert.Equal(5, result.Geometry!.Elements[0].CanonicalLoop.Count);
+
+        var trailingEdgeEvent = Assert.Single(result.Diagnostics.Events, evt => evt.Code == GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge);
+        Assert.Equal("main", trailingEdgeEvent.ElementId);
+        Assert.Equal("near-duplicate-trailing-edge.dat", trailingEdgeEvent.SourceName);
+        Assert.Equal(6, trailingEdgeEvent.SourceLine);
+        Assert.Equal(5, trailingEdgeEvent.SourcePointIndex);
+        Assert.NotNull(trailingEdgeEvent.MeasuredValue);
+        Assert.NotNull(trailingEdgeEvent.Tolerance);
+        Assert.InRange(trailingEdgeEvent.MeasuredValue!.Value, 0.0, 2.0e-5);
+        Assert.Equal(2.0e-5, trailingEdgeEvent.Tolerance!.Value, 12);
+    }
+
+    [Fact]
     public void Import_preserves_declared_element_ids_order_and_section_positions()
     {
         var importer = new GeometryImporter(new SeligParser());
