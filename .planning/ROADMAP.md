@@ -6,7 +6,7 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 
 ## Phases
 
-- [x] **Phase 1: Geometry Foundations** - Import and normalize single- and multi-element SELIG geometries with stable reference conventions.
+- [ ] **Phase 1: Geometry Foundations** - Import and normalize single- and multi-element SELIG geometries with stable reference conventions.
 - [ ] **Phase 2: Airfoil-Aware Meshing** - Generate repeatable 2D external-flow meshes with boundary-layer and wake treatment.
 - [ ] **Phase 3: Core Flow Setup and Low-Mach Numerics** - Build the case model, operating-condition handling, and steady low-Mach solver foundation.
 - [ ] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
@@ -127,7 +127,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Geometry Foundations | 5/5 | Complete | 2026-03-10 |
+| 1. Geometry Foundations | 5/5 | Verification gaps | - |
 | 2. Airfoil-Aware Meshing | 0/3 | Not started | - |
 | 3. Core Flow Setup and Low-Mach Numerics | 0/3 | Not started | - |
 | 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Not started | - |
