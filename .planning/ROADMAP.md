@@ -43,12 +43,16 @@ Plans:
 1. User can generate an automatic 2D external-flow mesh from an imported geometry inside the library.
 2. Meshes include boundary-layer treatment, wake refinement, and gap handling suitable for k-omega and SST runs.
 3. Mesh-quality diagnostics identify whether a case is suitable for solving before the solver is trusted.
-**Plans**: 3 plans
+**Plans**: 7 plans
 
 Plans:
-- [ ] 02-01: Build surface discretization and boundary-layer collar generation
-- [ ] 02-02: Add outer-field fill, wake refinement, and multi-element gap handling
-- [ ] 02-03: Add mesh-quality reporting, acceptance checks, and nested mesh fixtures
+- [ ] 02-01-PLAN.md - Stand up the meshing workspace and freeze the host-facing meshing contracts.
+- [ ] 02-02-PLAN.md - Build deterministic surface discretization and all-body boundary-layer collar planning.
+- [ ] 02-03-PLAN.md - Define the deterministic sizing field, far-field domain, and explicit wake plus gap rules.
+- [ ] 02-04-PLAN.md - Implement the core cartesian background grid, cut-cell clipping, and single-element mesher.
+- [ ] 02-05-PLAN.md - Extend the mesher for wake-aware and gap-aware multi-element generation.
+- [ ] 02-06-PLAN.md - Add typed mesh diagnostics, quality evaluation, and acceptance gating.
+- [ ] 02-07-PLAN.md - Freeze Phase 2 behavior with a meshing regression corpus and conventions note.
 
 ### Phase 3: Core Flow Setup and Low-Mach Numerics
 **Goal**: Stand up the case model, operating-condition inputs, and steady low-Mach-capable finite-volume solver foundation.
