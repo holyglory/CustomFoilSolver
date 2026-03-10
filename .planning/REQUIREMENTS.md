@@ -21,10 +21,10 @@
 
 ### Flow Conditions
 
-- [ ] **FLOW-01**: User can define the working medium either from a preset or explicit fluid properties
-- [ ] **FLOW-02**: User can set freestream speed for a case
-- [ ] **FLOW-03**: User can set angle of attack for a case
-- [ ] **FLOW-04**: User can run low-Mach compressible cases within the documented v1 operating envelope
+- [x] **FLOW-01**: User can define the working medium either from a preset or explicit fluid properties
+- [x] **FLOW-02**: User can set freestream speed for a case
+- [x] **FLOW-03**: User can set angle of attack for a case
+- [x] **FLOW-04**: User can run low-Mach compressible cases within the documented v1 operating envelope
 
 ### Solver
 
@@ -98,10 +98,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | MESH-02 | Phase 2 | Complete |
 | MESH-03 | Phase 2 | Complete |
 | MESH-04 | Phase 2 | Complete |
-| FLOW-01 | Phase 3 | Pending |
-| FLOW-02 | Phase 3 | Pending |
-| FLOW-03 | Phase 3 | Pending |
-| FLOW-04 | Phase 3 | Pending |
+| FLOW-01 | Phase 3 | Complete |
+| FLOW-02 | Phase 3 | Complete |
+| FLOW-03 | Phase 3 | Complete |
+| FLOW-04 | Phase 3 | Complete |
 | SOLV-01 | Phase 4 | Pending |
 | SOLV-02 | Phase 4 | Pending |
 | RESU-01 | Phase 4 | Pending |

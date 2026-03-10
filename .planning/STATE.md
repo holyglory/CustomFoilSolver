@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-10T22:05:00.0000000Z"
+last_updated: "2026-03-10T22:06:08.524Z"
 progress:
   total_phases: 3
   completed_phases: 2
   total_plans: 17
-  completed_plans: 14
+  completed_plans: 15
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 3 execution planning is ready now that the research set and 03-01 through 03-03 plan files are in place
+**Current focus:** Phase 3 execution has started, with the immutable case-definition slice complete and 03-02 next in line
 
 ## Current Position
 
 Phase: 3 of 7 (Core Flow Setup and Low-Mach Numerics)
-Plan: 3 of 3 planned in current phase
-Status: Ready for execution
-Last activity: 2026-03-10 - Planned the Phase 3 case-definition, numerics-core, and steady low-Mach baseline solve workstreams
+Plan: 2 of 3 planned in current phase
+Status: In progress
+Last activity: 2026-03-10 - Executed 03-01 and locked the Phase 3 case-definition, diagnostics, and freestream conventions
 
-Progress: [########--] 82%
+Progress: [#########-] 88%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14
+- Total plans completed: 15
 - Average duration: 8 min
-- Total execution time: 2.7 hours
+- Total execution time: 2.8 hours
 
 **By Phase:**
 
@@ -44,7 +44,7 @@ Progress: [########--] 82%
 | 02-airfoil-aware-meshing | 7 | 103 min | 15 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-03 (7 min), 02-04 (14 min), 02-05 (33 min), 02-06 (17 min), 02-07 (19 min)
+- Last 5 plans: 02-04 (14 min), 02-05 (33 min), 02-06 (17 min), 02-07 (19 min), 03-01 (7 min)
 - Trend: Stable
 - Phase 01-geometry-foundations P01 | 11 min | 2 tasks | 9 files |
 | Phase 01-geometry-foundations P02 | 4 min | 2 tasks | 8 files |
@@ -60,6 +60,7 @@ Progress: [########--] 82%
 | Phase 02-airfoil-aware-meshing P05 | 33 min | 2 tasks | 6 files |
 | Phase 02-airfoil-aware-meshing P06 | 17 min | 2 tasks | 7 files |
 | Phase 02-airfoil-aware-meshing P07 | 19 | 2 tasks | 5 files |
+| Phase 03-core-flow-setup-and-low-mach-numerics P01 | 7 min | 2 tasks | 7 files |
 
 ## Accumulated Context
 
@@ -118,6 +119,9 @@ Recent decisions affecting current work:
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: Freestream speed is a scalar in meters per second, and angle of attack is stored as a scalar that derives freestream orientation internally so the same mesh can be reused.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: Positive angle of attack remains equivalent to the existing positive nose-up aerodynamic convention.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: Invalid freestream inputs reject early instead of being clamped.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Case creation returns a typed preflight result so invalid and warning-only flow setup outcomes stay machine-readable through stable FLOW_* diagnostics.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: The initial Phase 3 medium preset catalog stays intentionally small with Air and Water, while custom media remain explicit through caller-supplied properties.
+- [Phase 03-core-flow-setup-and-low-mach-numerics]: Low-Mach preflight screening uses a conservative Mach 0.30 guidance limit and preserves over-limit cases as warnings instead of hard rejection.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: A successful Phase 3 baseline solve should return typed in-memory state, field data, and raw iteration history, not provisional aerodynamic coefficients.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: Restartable case state should be exposed as an in-memory typed handle; serialized restart payloads are deferred.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: The low-Mach operating envelope is Mach-first with positive-property sanity checks, and out-of-envelope cases may run with warnings rather than hard rejection.
@@ -132,6 +136,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11 00:05 +02:00
-Stopped at: Planned 03-01 through 03-03
-Resume file: .planning/phases/03-core-flow-setup-and-low-mach-numerics/03-01-PLAN.md
+Last session: 2026-03-11 00:06 +02:00
+Stopped at: Completed 03-core-flow-setup-and-low-mach-numerics-01-PLAN.md
+Resume file: .planning/phases/03-core-flow-setup-and-low-mach-numerics/03-02-PLAN.md
