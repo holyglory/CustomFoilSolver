@@ -161,7 +161,7 @@ public sealed class MeshQualityEvaluator
             events.Add(new MeshDiagnostic(
                 MeshDiagnosticCodes.WakeCoverageWarning,
                 MeshDiagnosticSeverity.Warning,
-                "Wake refinement regions did not capture any cell centroids.",
+                "Wake refinement regions did not overlap any generated cells.",
                 MeasuredValue: wakeCellCount,
                 Threshold: 1.0));
         }
@@ -231,7 +231,11 @@ public sealed class MeshQualityEvaluator
             Math.Abs(area),
             longestEdge / shortestEdge,
             minAngle,
-            centroid);
+            centroid,
+            polygon.Min(point => point.X),
+            polygon.Max(point => point.X),
+            polygon.Min(point => point.Y),
+            polygon.Max(point => point.Y));
     }
 
     private static double MeasureMinimumOrthogonality(SolverMesh mesh, IReadOnlyDictionary<int, CellAnalysis> cellAnalyses)
@@ -265,10 +269,10 @@ public sealed class MeshQualityEvaluator
 
         return cellAnalyses.Count(cell =>
             recipe.Refinement.WakeRegions.Any(wake =>
-                cell.Centroid.X >= wake.OriginX
-                && cell.Centroid.X <= wake.OriginX + wake.Length
-                && cell.Centroid.Y >= wake.OriginY - wake.HalfWidth
-                && cell.Centroid.Y <= wake.OriginY + wake.HalfWidth));
+                cell.MaxX >= wake.OriginX
+                && cell.MinX <= wake.OriginX + wake.Length
+                && cell.MaxY >= wake.OriginY - wake.HalfWidth
+                && cell.MinY <= wake.OriginY + wake.HalfWidth));
     }
 
     private static MeshDiagnostic CreateMetric(string code, string label, double measuredValue, double threshold)
@@ -329,5 +333,9 @@ public sealed class MeshQualityEvaluator
         double SignedArea,
         double AspectRatio,
         double MinimumCornerAngleDegrees,
-        SolverPoint Centroid);
+        SolverPoint Centroid,
+        double MinX,
+        double MaxX,
+        double MinY,
+        double MaxY);
 }

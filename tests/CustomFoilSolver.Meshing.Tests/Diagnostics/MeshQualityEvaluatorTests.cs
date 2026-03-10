@@ -78,6 +78,19 @@ public sealed class MeshQualityEvaluatorTests
         Assert.DoesNotContain(report.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed);
     }
 
+    [Fact]
+    public void Evaluate_counts_wake_cells_when_region_overlaps_cell_bounds_only()
+    {
+        var evaluator = new MeshQualityEvaluator();
+        var mesh = CreateWakeOverlapMesh();
+
+        var report = evaluator.Evaluate(mesh, mesh.Recipe, MeshGenerationDiagnostics.Empty);
+
+        Assert.True(report.Accepted);
+        Assert.Equal(1, report.WakeCellCount);
+        Assert.DoesNotContain(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.WakeCoverageWarning);
+    }
+
     private static SolverMesh CreateTwoCellMesh()
     {
         var recipe = new MeshRecipeMetadata(
@@ -151,6 +164,48 @@ public sealed class MeshQualityEvaluatorTests
                 new SolverBoundarySegment("wall-main", SolverBoundaryType.Wall, "main", [0]),
                 new SolverBoundarySegment("farfield-right", SolverBoundaryType.Farfield, null, [1]),
                 new SolverBoundarySegment("farfield-left", SolverBoundaryType.Farfield, null, [2]),
+            ],
+            BodyIdentities:
+            [
+                new SolverBodyIdentity("main", "Main", 0)
+            ],
+            Recipe: recipe);
+    }
+
+    private static SolverMesh CreateWakeOverlapMesh()
+    {
+        var recipe = new MeshRecipeMetadata(
+            MeshGenerationPreset.SolverDefault,
+            new MeshWallSpacingAssumption("wall-default", 1_000_000.0, 1.0, 0.001, "Conservative"),
+            1.0,
+            WarningsIssued: false,
+            OverrideSummary: "Preset only",
+            new MeshRefinementRecipe(
+                WakeRegions:
+                [
+                    new MeshWakeRecipeEntry("main", 0, 0.95, 0.25, 0.10, 0.10, 0.05, 0.05)
+                ],
+                GapRegions: [],
+                DeterministicSignature: "WAKE-OVERLAP"));
+
+        return new SolverMesh(
+            Cells:
+            [
+                new SolverCell(0, [0, 1, 2, 3], SolverCellType.Fluid),
+            ],
+            Faces:
+            [
+                new SolverFace(0, new SolverPoint(0.0, 0.0), new SolverPoint(2.0, 0.0), 0, null, "farfield-bottom"),
+                new SolverFace(1, new SolverPoint(2.0, 0.0), new SolverPoint(2.0, 0.5), 0, null, "wake-main"),
+                new SolverFace(2, new SolverPoint(2.0, 0.5), new SolverPoint(0.0, 0.5), 0, null, "farfield-top"),
+                new SolverFace(3, new SolverPoint(0.0, 0.5), new SolverPoint(0.0, 0.0), 0, null, "farfield-left"),
+            ],
+            Boundaries:
+            [
+                new SolverBoundarySegment("wake-main", SolverBoundaryType.Wake, "main", [1]),
+                new SolverBoundarySegment("farfield-bottom", SolverBoundaryType.Farfield, null, [0]),
+                new SolverBoundarySegment("farfield-top", SolverBoundaryType.Farfield, null, [2]),
+                new SolverBoundarySegment("farfield-left", SolverBoundaryType.Farfield, null, [3]),
             ],
             BodyIdentities:
             [
