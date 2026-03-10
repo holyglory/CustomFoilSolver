@@ -56,16 +56,39 @@ public sealed class GeometryImporterTests
                 Assert.Equal(0, element.InputOrder);
                 Assert.Equal("Main element", element.SourceName);
                 Assert.Equal(0.0, element.CanonicalLoop[2].X, 6);
+                Assert.Equal(2.083333, element.CanonicalLoop[0].X, 6);
             },
             element =>
             {
                 Assert.Equal("flap", element.ElementId);
                 Assert.Equal(1, element.InputOrder);
                 Assert.Equal("Flap element", element.SourceName);
-                Assert.True(element.CanonicalLoop[0].X > 2.5);
+                Assert.Equal(1.666667, element.CanonicalLoop[2].X, 6);
+                Assert.Equal(2.5, element.CanonicalLoop[0].X, 6);
             });
         Assert.Equal(2.5, result.ReferenceMetadata!.ReferenceChord, 6);
         Assert.Empty(result.Diagnostics.Errors);
+    }
+
+    [Fact]
+    public void Import_rejects_multi_element_section_without_positive_section_chord()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var request = new GeometryImportRequest(
+            1.0,
+            [
+                new GeometryElementInput("main", "Main\n0.0 0.0\n0.0 0.5\n0.0 1.0"),
+                new GeometryElementInput("flap", "Flap\n0.0 1.5\n0.0 2.0\n0.0 2.5"),
+            ],
+            sectionName: "degenerate");
+
+        var result = importer.Import(request);
+
+        Assert.False(result.Accepted);
+        Assert.Null(result.Geometry);
+        Assert.Null(result.ReferenceMetadata);
+        var error = Assert.Single(result.Diagnostics.Errors);
+        Assert.Equal(GeometryDiagnosticCodes.ReferenceChordMissing, error.Code);
     }
 
     [Fact]
