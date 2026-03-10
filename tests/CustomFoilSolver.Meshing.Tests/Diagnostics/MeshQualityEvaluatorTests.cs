@@ -1,0 +1,150 @@
+using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Diagnostics;
+using CustomFoilSolver.Meshing.Domain;
+using Xunit;
+
+namespace CustomFoilSolver.Meshing.Tests.Diagnostics;
+
+public sealed class MeshQualityEvaluatorTests
+{
+    [Fact]
+    public void Evaluate_reports_rollup_metrics_for_solver_ready_meshes()
+    {
+        var evaluator = new MeshQualityEvaluator();
+        var mesh = CreateTwoCellMesh();
+
+        var report = evaluator.Evaluate(mesh, mesh.Recipe, MeshGenerationDiagnostics.Empty);
+
+        Assert.True(report.Accepted);
+        Assert.Equal(2, report.CellCount);
+        Assert.True(report.MinimumSignedCellArea > 0.0);
+        Assert.True(report.MaximumAspectRatio >= 1.0);
+        Assert.True(report.MinimumCornerAngleDegrees > 0.0);
+        Assert.True(report.MinimumFaceOrthogonality > 0.0);
+        Assert.True(report.WakeCellCount > 0);
+        Assert.Equal(0, report.CompressedLayerCount);
+        Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricMinimumSignedCellArea);
+        Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricWakeCoverage);
+        Assert.DoesNotContain(report.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.InvalidCellArea);
+    }
+
+    [Fact]
+    public void Evaluate_rejects_mesh_with_degenerate_cells()
+    {
+        var evaluator = new MeshQualityEvaluator();
+        var mesh = CreateDegenerateMesh();
+
+        var report = evaluator.Evaluate(mesh, mesh.Recipe, MeshGenerationDiagnostics.Empty);
+
+        Assert.False(report.Accepted);
+        Assert.Contains(report.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.InvalidCellArea);
+    }
+
+    [Fact]
+    public void Evaluate_preserves_warning_only_layer_compression_evidence()
+    {
+        var evaluator = new MeshQualityEvaluator();
+        var mesh = CreateTwoCellMesh();
+        var preflightDiagnostics = new MeshGenerationDiagnostics(
+            Events:
+            [
+                new MeshDiagnostic(
+                    MeshDiagnosticCodes.GapLayerRelaxed,
+                    MeshDiagnosticSeverity.Warning,
+                    "Relaxed local layer targets.",
+                    ElementId: "main",
+                    RelatedElementId: "flap",
+                    MeasuredValue: 0.002,
+                    Threshold: 0.004)
+            ],
+            Errors: []);
+
+        var report = evaluator.Evaluate(mesh, mesh.Recipe, preflightDiagnostics);
+
+        Assert.True(report.Accepted);
+        Assert.Equal(1, report.CompressedLayerCount);
+        Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed);
+        Assert.DoesNotContain(report.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed);
+    }
+
+    private static SolverMesh CreateTwoCellMesh()
+    {
+        var recipe = new MeshRecipeMetadata(
+            MeshGenerationPreset.SolverDefault,
+            new MeshWallSpacingAssumption("wall-default", 1_000_000.0, 1.0, 0.001, "Conservative"),
+            1.0,
+            WarningsIssued: false,
+            OverrideSummary: "Preset only",
+            new MeshRefinementRecipe(
+                WakeRegions:
+                [
+                    new MeshWakeRecipeEntry("main", 0, 0.9, 0.0, 0.5, 0.2, 0.1, 0.1)
+                ],
+                GapRegions: [],
+                DeterministicSignature: "WAKE"));
+
+        return new SolverMesh(
+            Cells:
+            [
+                new SolverCell(0, [0, 1, 2, 3], SolverCellType.Fluid),
+                new SolverCell(1, [1, 4, 5, 6], SolverCellType.Fluid),
+            ],
+            Faces:
+            [
+                new SolverFace(0, new SolverPoint(0.0, 0.0), new SolverPoint(1.0, 0.0), 0, null, "wall-main"),
+                new SolverFace(1, new SolverPoint(1.0, 0.0), new SolverPoint(1.0, 1.0), 0, 1),
+                new SolverFace(2, new SolverPoint(1.0, 1.0), new SolverPoint(0.0, 1.0), 0, null, "farfield-top"),
+                new SolverFace(3, new SolverPoint(0.0, 1.0), new SolverPoint(0.0, 0.0), 0, null, "farfield-left"),
+                new SolverFace(4, new SolverPoint(2.0, 0.0), new SolverPoint(2.0, 1.0), 1, null, "wake-main"),
+                new SolverFace(5, new SolverPoint(2.0, 1.0), new SolverPoint(1.0, 1.0), 1, null, "farfield-top-2"),
+                new SolverFace(6, new SolverPoint(1.0, 0.0), new SolverPoint(2.0, 0.0), 1, null, "farfield-bottom"),
+            ],
+            Boundaries:
+            [
+                new SolverBoundarySegment("wall-main", SolverBoundaryType.Wall, "main", [0]),
+                new SolverBoundarySegment("wake-main", SolverBoundaryType.Wake, "main", [4]),
+                new SolverBoundarySegment("farfield-top", SolverBoundaryType.Farfield, null, [2]),
+                new SolverBoundarySegment("farfield-left", SolverBoundaryType.Farfield, null, [3]),
+                new SolverBoundarySegment("farfield-top-2", SolverBoundaryType.Farfield, null, [5]),
+                new SolverBoundarySegment("farfield-bottom", SolverBoundaryType.Farfield, null, [6]),
+            ],
+            BodyIdentities:
+            [
+                new SolverBodyIdentity("main", "Main", 0)
+            ],
+            Recipe: recipe);
+    }
+
+    private static SolverMesh CreateDegenerateMesh()
+    {
+        var recipe = MeshRecipeMetadata.ForAcceptedMesh(
+            MeshGenerationPreset.SolverDefault,
+            new MeshWallSpacingAssumption("wall-default", 1_000_000.0, 1.0, 0.001, "Conservative"),
+            1.0,
+            warningsIssued: false,
+            overrideSummary: "Preset only");
+
+        return new SolverMesh(
+            Cells:
+            [
+                new SolverCell(0, [0, 1, 2], SolverCellType.CutCell),
+            ],
+            Faces:
+            [
+                new SolverFace(0, new SolverPoint(0.0, 0.0), new SolverPoint(1.0, 0.0), 0, null, "wall-main"),
+                new SolverFace(1, new SolverPoint(1.0, 0.0), new SolverPoint(2.0, 0.0), 0, null, "farfield-right"),
+                new SolverFace(2, new SolverPoint(2.0, 0.0), new SolverPoint(0.0, 0.0), 0, null, "farfield-left"),
+            ],
+            Boundaries:
+            [
+                new SolverBoundarySegment("wall-main", SolverBoundaryType.Wall, "main", [0]),
+                new SolverBoundarySegment("farfield-right", SolverBoundaryType.Farfield, null, [1]),
+                new SolverBoundarySegment("farfield-left", SolverBoundaryType.Farfield, null, [2]),
+            ],
+            BodyIdentities:
+            [
+                new SolverBodyIdentity("main", "Main", 0)
+            ],
+            Recipe: recipe);
+    }
+}
