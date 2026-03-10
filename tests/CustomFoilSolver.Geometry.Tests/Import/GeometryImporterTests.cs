@@ -89,7 +89,7 @@ public sealed class GeometryImporterTests
         var trailingEdgeEvent = Assert.Single(result.Diagnostics.Events, evt => evt.Code == GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge);
         Assert.Equal("main", trailingEdgeEvent.ElementId);
         Assert.Equal("near-duplicate-trailing-edge.dat", trailingEdgeEvent.SourceName);
-        Assert.Equal(6, trailingEdgeEvent.SourceLine);
+        Assert.Equal(7, trailingEdgeEvent.SourceLine);
         Assert.Equal(5, trailingEdgeEvent.SourcePointIndex);
         Assert.NotNull(trailingEdgeEvent.MeasuredValue);
         Assert.NotNull(trailingEdgeEvent.Tolerance);

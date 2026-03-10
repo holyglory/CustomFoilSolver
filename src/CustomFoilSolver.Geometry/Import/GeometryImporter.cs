@@ -16,19 +16,25 @@ public sealed class GeometryImporter
     private readonly GeometryValidator _geometryValidator;
     private readonly ReferenceGeometryFactory _referenceGeometryFactory;
     private readonly SectionCanonicalizer _sectionCanonicalizer;
+    private readonly GeometryPointNormalizer _pointNormalizer;
 
     public GeometryImporter(
         SeligParser seligParser,
         GeometryValidator? geometryValidator = null,
         ReferenceGeometryFactory? referenceGeometryFactory = null,
-        SectionCanonicalizer? sectionCanonicalizer = null)
+        SectionCanonicalizer? sectionCanonicalizer = null,
+        GeometryValidationOptions? validationOptions = null,
+        GeometryPointNormalizer? pointNormalizer = null)
     {
+        var resolvedValidationOptions = validationOptions ?? GeometryValidationOptions.Default;
+
         _seligParser = seligParser ?? throw new ArgumentNullException(nameof(seligParser));
         _geometryValidator = geometryValidator ?? new GeometryValidator(
-            new SectionTopologyAnalyzer(GeometryValidationOptions.Default),
-            GeometryValidationOptions.Default);
+            new SectionTopologyAnalyzer(resolvedValidationOptions),
+            resolvedValidationOptions);
         _referenceGeometryFactory = referenceGeometryFactory ?? new ReferenceGeometryFactory();
         _sectionCanonicalizer = sectionCanonicalizer ?? new SectionCanonicalizer();
+        _pointNormalizer = pointNormalizer ?? new GeometryPointNormalizer(resolvedValidationOptions);
     }
 
     public GeometryImportResult Import(GeometryImportRequest request)
@@ -50,14 +56,24 @@ public sealed class GeometryImporter
                 .Select((element, index) => new ParsedElement(index, element, _seligParser.Parse(element.ElementId, element.RawText, element.SourceName)))
                 .ToArray();
 
-            var canonicalization = _sectionCanonicalizer.Canonicalize(
+            var normalization = _pointNormalizer.Normalize(
                 request,
                 parsedElements
-                    .Select(element => new SectionCanonicalizerElement(
+                    .Select(element => new GeometryPointNormalizationElement(
                         element.Input.ElementId,
                         element.InputOrder,
-                        element.Input.SourceName ?? element.Result.Header,
+                        element.Input.SourceName ?? element.Result.SourceName ?? element.Result.Header,
                         element.Result.Points))
+                    .ToArray());
+
+            var canonicalization = _sectionCanonicalizer.Canonicalize(
+                request,
+                normalization.Elements
+                    .Select(element => new SectionCanonicalizerElement(
+                        element.ElementId,
+                        element.InputOrder,
+                        element.SourceName,
+                        element.Points))
                     .ToArray());
             if (!canonicalization.Succeeded)
             {
@@ -66,6 +82,7 @@ public sealed class GeometryImporter
 
             var events = parsedElements
                 .SelectMany(element => element.Result.Diagnostics.Events)
+                .Concat(normalization.Events)
                 .ToArray();
 
             var referenceMetadata = _referenceGeometryFactory.Build(request.PhysicalReferenceChord, canonicalization.Elements!);
