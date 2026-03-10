@@ -18,4 +18,5 @@ public static class GeometryDiagnosticCodes
 
     public const string MultiGapBelowTolerance = "GEOM_MULTI_GAP_BELOW_TOLERANCE";
     public const string MultiElementOverlap = "GEOM_MULTI_ELEMENT_OVERLAP";
+    public const string MultiElementContained = "GEOM_MULTI_ELEMENT_CONTAINED";
 }
