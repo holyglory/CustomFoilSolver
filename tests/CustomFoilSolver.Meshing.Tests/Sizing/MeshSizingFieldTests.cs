@@ -2,6 +2,7 @@ using System.Text.Json;
 using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
+using CustomFoilSolver.Meshing.Cartesian;
 using CustomFoilSolver.Meshing.Contracts;
 using CustomFoilSolver.Meshing.Sizing;
 using CustomFoilSolver.Meshing.Surface;
