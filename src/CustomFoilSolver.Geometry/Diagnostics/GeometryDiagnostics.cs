@@ -7,18 +7,6 @@ public enum GeometryDiagnosticSeverity
     Error,
 }
 
-public static class GeometryDiagnosticCodes
-{
-    public const string ParseInvalidCoordinate = "GEOM_PARSE_INVALID_COORDINATE";
-    public const string ParseUnsupportedFormat = "GEOM_PARSE_UNSUPPORTED_FORMAT";
-    public const string NormalizeDuplicatePoint = "GEOM_NORMALIZE_DUPLICATE_POINT";
-    public const string NormalizeDuplicateTrailingEdge = "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE";
-    public const string NormalizeReversedTraversal = "GEOM_NORMALIZE_REVERSED_TRAVERSAL";
-    public const string TopologySelfIntersection = "GEOM_TOPOLOGY_SELF_INTERSECTION";
-    public const string ReferenceAxisAmbiguous = "GEOM_REFERENCE_AXIS_AMBIGUOUS";
-    public const string MultiGapBelowTolerance = "GEOM_MULTI_GAP_BELOW_TOLERANCE";
-}
-
 public sealed record GeometryDiagnostic(
     string code,
     GeometryDiagnosticSeverity severity,
