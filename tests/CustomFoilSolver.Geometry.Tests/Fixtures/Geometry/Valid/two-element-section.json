@@ -1,0 +1,16 @@
+{
+  "sectionName": "Two Element Demo",
+  "physicalReferenceChord": 2.5,
+  "elements": [
+    {
+      "elementId": "main",
+      "sourceName": "Main element",
+      "rawText": "Main element\n1.000000 0.000000\n0.500000 0.080000\n0.000000 0.000000\n0.500000 -0.050000\n1.000000 0.000000"
+    },
+    {
+      "elementId": "flap",
+      "sourceName": "Flap element",
+      "rawText": "Flap element\n1.200000 -0.020000\n1.000000 0.030000\n0.800000 0.010000\n1.000000 -0.050000\n1.200000 -0.020000"
+    }
+  ]
+}
