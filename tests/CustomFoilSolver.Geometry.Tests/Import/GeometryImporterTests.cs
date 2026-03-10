@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CustomFoilSolver.Geometry.Diagnostics;
 using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Geometry.Selig;
 
@@ -67,14 +68,79 @@ public sealed class GeometryImporterTests
         Assert.Empty(result.Diagnostics.Errors);
     }
 
+    [Fact]
+    public void Import_rejects_self_intersecting_fixture_with_stable_topology_code()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var rawText = File.ReadAllText(Path.Combine(FixtureRoot(), "Geometry", "Invalid", "bow-tie.dat"));
+        var request = new GeometryImportRequest(
+            1.0,
+            [new GeometryElementInput("main", rawText, "bow-tie.dat")],
+            sectionName: "bow-tie");
+
+        var result = importer.Import(request);
+
+        Assert.False(result.Accepted);
+        Assert.Null(result.Geometry);
+        Assert.Null(result.ReferenceMetadata);
+        var error = Assert.Single(result.Diagnostics.Errors);
+        Assert.Equal(GeometryDiagnosticCodes.TopologySelfIntersection, error.Code);
+        Assert.Equal("main", error.ElementId);
+    }
+
+    [Fact]
+    public void Import_rejects_overlapping_elements_and_preserves_declared_ids()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var fixture = LoadFixture("overlap-two-element.json");
+        var request = CreateRequest(fixture);
+
+        var result = importer.Import(request);
+
+        Assert.False(result.Accepted);
+        var error = Assert.Single(result.Diagnostics.Errors);
+        Assert.Equal(GeometryDiagnosticCodes.MultiElementOverlap, error.Code);
+        Assert.Equal("main", error.ElementId);
+        Assert.Equal("flap", error.RelatedElementId);
+    }
+
+    [Fact]
+    public void Import_rejects_gap_below_tolerance_and_reports_measured_thresholds()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var fixture = LoadFixture("gap-below-tolerance.json");
+        var request = CreateRequest(fixture);
+
+        var result = importer.Import(request);
+
+        Assert.False(result.Accepted);
+        var error = Assert.Single(result.Diagnostics.Errors);
+        Assert.Equal(GeometryDiagnosticCodes.MultiGapBelowTolerance, error.Code);
+        Assert.Equal("main", error.ElementId);
+        Assert.Equal("flap", error.RelatedElementId);
+        Assert.NotNull(error.MeasuredValue);
+        Assert.NotNull(error.Tolerance);
+        Assert.Equal(5.0e-5, error.MeasuredValue!.Value, 10);
+        Assert.Equal(1.0e-4, error.Tolerance!.Value, 10);
+    }
+
     private static string FixtureRoot()
     {
         return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Fixtures"));
     }
 
-    private static MultiElementFixture LoadFixture()
+    private static GeometryImportRequest CreateRequest(MultiElementFixture fixture)
     {
-        var path = Path.Combine(FixtureRoot(), "Geometry", "Valid", "two-element-section.json");
+        return new GeometryImportRequest(
+            fixture.PhysicalReferenceChord,
+            fixture.Elements.Select(element => new GeometryElementInput(element.ElementId, element.RawText, element.SourceName)).ToArray(),
+            sectionName: fixture.SectionName);
+    }
+
+    private static MultiElementFixture LoadFixture(string fileName = "two-element-section.json")
+    {
+        var category = fileName == "two-element-section.json" ? "Valid" : "Invalid";
+        var path = Path.Combine(FixtureRoot(), "Geometry", category, fileName);
         return JsonSerializer.Deserialize<MultiElementFixture>(File.ReadAllText(path), new JsonSerializerOptions
         {
             PropertyNameCaseInsensitive = true,

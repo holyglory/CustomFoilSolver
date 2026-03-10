@@ -1,6 +1,7 @@
 using CustomFoilSolver.Geometry.Diagnostics;
 using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
+using CustomFoilSolver.Geometry.Validation;
 
 namespace CustomFoilSolver.Geometry.Import;
 
@@ -11,10 +12,14 @@ public sealed class GeometryImporter
         "Leading edge at X=0, chord aligned to +X, upper surface positive Y.");
 
     private readonly SeligParser _seligParser;
+    private readonly GeometryValidator _geometryValidator;
 
-    public GeometryImporter(SeligParser seligParser)
+    public GeometryImporter(SeligParser seligParser, GeometryValidator? geometryValidator = null)
     {
         _seligParser = seligParser ?? throw new ArgumentNullException(nameof(seligParser));
+        _geometryValidator = geometryValidator ?? new GeometryValidator(
+            new SectionTopologyAnalyzer(GeometryValidationOptions.Default),
+            GeometryValidationOptions.Default);
     }
 
     public GeometryImportResult Import(GeometryImportRequest request)
@@ -48,7 +53,6 @@ public sealed class GeometryImporter
                 .SelectMany(element => element.Result.Diagnostics.Events)
                 .ToArray();
 
-            var diagnostics = GeometryDiagnostics.Create(events, []);
             var referenceMetadata = new GeometryReferenceMetadata(
                 request.PhysicalReferenceChord,
                 request.PhysicalReferenceChord,
@@ -61,9 +65,25 @@ public sealed class GeometryImporter
                 DefaultFrame,
                 canonicalElements,
                 referenceMetadata,
-                diagnostics);
+                GeometryDiagnostics.Empty);
 
-            return new GeometryImportResult(true, geometry, referenceMetadata, diagnostics);
+            var validationDiagnostics = _geometryValidator.Validate(geometry);
+            var diagnostics = GeometryDiagnostics.Create(
+                events,
+                validationDiagnostics.Errors);
+
+            if (diagnostics.HasErrors)
+            {
+                return new GeometryImportResult(false, null, null, diagnostics);
+            }
+
+            var acceptedGeometry = new SectionGeometry(
+                geometry.SectionName,
+                geometry.Frame,
+                geometry.Elements,
+                geometry.ReferenceMetadata,
+                diagnostics);
+            return new GeometryImportResult(true, acceptedGeometry, referenceMetadata, diagnostics);
         }
         catch (FormatException exception)
         {
@@ -102,7 +122,14 @@ public sealed class GeometryImporter
 
     private static GeometryImportResult Reject(GeometryDiagnostic error)
     {
-        var diagnostics = GeometryDiagnostics.Create([], [error]);
+        return Reject([], [error]);
+    }
+
+    private static GeometryImportResult Reject(
+        IReadOnlyList<GeometryDiagnostic> events,
+        IReadOnlyList<GeometryDiagnostic> errors)
+    {
+        var diagnostics = GeometryDiagnostics.Create(events, errors);
         return new GeometryImportResult(false, null, null, diagnostics);
     }
 

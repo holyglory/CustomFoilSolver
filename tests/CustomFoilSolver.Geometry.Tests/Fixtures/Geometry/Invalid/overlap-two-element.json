@@ -1,0 +1,16 @@
+{
+  "sectionName": "Overlap demo",
+  "physicalReferenceChord": 1.0,
+  "elements": [
+    {
+      "elementId": "main",
+      "sourceName": "Main element",
+      "rawText": "Main element\n1.0 0.0\n0.0 0.0\n0.0 0.2\n1.0 0.2\n1.0 0.0"
+    },
+    {
+      "elementId": "flap",
+      "sourceName": "Flap element",
+      "rawText": "Flap element\n1.8 0.05\n0.8 0.05\n0.8 0.25\n1.8 0.25\n1.8 0.05"
+    }
+  ]
+}
