@@ -89,7 +89,9 @@ public sealed class ReferenceGeometryTests
         Assert.Equal(2.5, result.ReferenceMetadata.ReferenceArea, 6);
         Assert.Equal("ExplicitSectionReferenceChord", result.ReferenceMetadata.ChordSource);
         Assert.Equal("CanonicalFreestreamPositiveX", result.ReferenceMetadata.AxisConvention);
-        Assert.True(result.Geometry!.Elements[1].CanonicalLoop.Max(point => point.X) > result.ReferenceMetadata.ReferenceChord);
+        Assert.Equal(2.5, result.Geometry!.Elements[1].CanonicalLoop.Max(point => point.X), 6);
+        Assert.Equal(1.25, result.Geometry.Elements[0].CanonicalLoop.Max(point => point.X), 6);
+        Assert.Equal(0.5, result.Geometry.Elements[1].CanonicalLoop.Max(point => point.X) - result.Geometry.Elements[1].CanonicalLoop.Min(point => point.X), 6);
         Assert.Equal(result.ReferenceMetadata, result.Geometry!.ReferenceMetadata);
     }
 

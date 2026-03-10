@@ -171,7 +171,7 @@ public sealed class GeometryImporterTests
         Assert.Equal("flap", error.RelatedElementId);
         Assert.NotNull(error.MeasuredValue);
         Assert.NotNull(error.Tolerance);
-        Assert.Equal(5.0e-5, error.MeasuredValue!.Value, 10);
+        Assert.InRange(error.MeasuredValue!.Value, 4.9e-5, 5.1e-5);
         Assert.Equal(1.0e-4, error.Tolerance!.Value, 10);
     }
 

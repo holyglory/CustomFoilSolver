@@ -45,6 +45,7 @@ public sealed class GeometryRegressionTests
             var features = GeometryFeatures.FromLoop(element.CanonicalLoop);
             AssertPoint(features.LeadingEdge, expectedFeature.LeadingEdge);
             AssertPoint(features.TrailingEdgeMidpoint, expectedFeature.TrailingEdgeMidpoint);
+            Assert.Equal(expectedFeature.Span, features.Span, 6);
         }
     }
 
@@ -140,7 +141,7 @@ public sealed class GeometryRegressionTests
         string ChordSource,
         RegressionFeature[]? Features);
 
-    public sealed record RegressionFeature(string ElementId, RegressionPoint LeadingEdge, RegressionPoint TrailingEdgeMidpoint);
+    public sealed record RegressionFeature(string ElementId, RegressionPoint LeadingEdge, RegressionPoint TrailingEdgeMidpoint, double Span);
 
     public sealed record RegressionPoint(double X, double Y);
 
@@ -148,7 +149,7 @@ public sealed class GeometryRegressionTests
 
     private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
 
-    private sealed record GeometryFeatures(SectionPoint LeadingEdge, SectionPoint TrailingEdgeMidpoint)
+    private sealed record GeometryFeatures(SectionPoint LeadingEdge, SectionPoint TrailingEdgeMidpoint, double Span)
     {
         public static GeometryFeatures FromLoop(IReadOnlyList<SectionPoint> loop)
         {
@@ -162,7 +163,8 @@ public sealed class GeometryRegressionTests
                 leadingEdge,
                 new SectionPoint(
                     maxX,
-                    trailingPoints.Average(point => point.Y)));
+                    trailingPoints.Average(point => point.Y)),
+                maxX - leadingEdge.X);
         }
     }
 }

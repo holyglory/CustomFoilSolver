@@ -19,7 +19,8 @@
           {
             "elementId": "main",
             "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 2.0, "y": 0.0 }
+            "trailingEdgeMidpoint": { "x": 2.0, "y": 0.0 },
+            "span": 2.0
           }
         ]
       }
@@ -41,12 +42,14 @@
           {
             "elementId": "main",
             "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 2.5, "y": 0.0 }
+            "trailingEdgeMidpoint": { "x": 1.25, "y": 0.0 },
+            "span": 1.25
           },
           {
             "elementId": "flap",
-            "leadingEdge": { "x": 5.0, "y": 0.0625 },
-            "trailingEdgeMidpoint": { "x": 7.5, "y": -0.125 }
+            "leadingEdge": { "x": 2.0, "y": 0.0125 },
+            "trailingEdgeMidpoint": { "x": 2.5, "y": -0.025 },
+            "span": 0.5
           }
         ]
       }
@@ -70,7 +73,8 @@
           {
             "elementId": "main",
             "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 1.0, "y": 0.0 }
+            "trailingEdgeMidpoint": { "x": 1.0, "y": 0.0 },
+            "span": 1.0
           }
         ]
       }
@@ -92,17 +96,20 @@
           {
             "elementId": "slat",
             "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 1.0, "y": 0.0 }
+            "trailingEdgeMidpoint": { "x": 0.09375, "y": 0.0 },
+            "span": 0.09375
           },
           {
             "elementId": "main",
-            "leadingEdge": { "x": 1.5, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 2.5, "y": 0.0 }
+            "leadingEdge": { "x": 0.46875, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 0.78125, "y": 0.0 },
+            "span": 0.3125
           },
           {
             "elementId": "flap",
-            "leadingEdge": { "x": 7.0, "y": -0.125 },
-            "trailingEdgeMidpoint": { "x": 8.0, "y": -0.125 }
+            "leadingEdge": { "x": 0.875, "y": -0.015625 },
+            "trailingEdgeMidpoint": { "x": 1.0, "y": -0.015625 },
+            "span": 0.125
           }
         ]
       }
