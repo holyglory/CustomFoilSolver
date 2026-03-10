@@ -1,4 +1,5 @@
 using CustomFoilSolver.Geometry.Diagnostics;
+using CustomFoilSolver.Geometry.Validation;
 
 namespace CustomFoilSolver.Geometry.Tests.Validation;
 
@@ -68,5 +69,48 @@ public sealed class GeometryDiagnosticsTests
         Assert.Equal(4, diagnostic.SourcePointIndex);
         Assert.Equal(2.1e-6, diagnostic.MeasuredValue);
         Assert.Equal(1.0e-5, diagnostic.Tolerance);
+    }
+
+    [Fact]
+    public void GeometryValidationOptions_uses_mixed_absolute_and_relative_tolerances()
+    {
+        var options = GeometryValidationOptions.Default;
+
+        Assert.Equal(1.0e-6, options.AbsoluteToleranceFloor);
+        Assert.Equal(1.0e-5, options.RelativeToleranceScale);
+        Assert.Equal(1.0e-4, options.GapAmbiguityScale);
+        Assert.Equal(GeometryDiagnosticCodes.MultiGapBelowTolerance, options.GapAmbiguityDiagnosticCode);
+    }
+
+    [Theory]
+    [InlineData(0.5, 6.0e-6)]
+    [InlineData(2.0, 2.0e-5)]
+    public void GeometryValidationOptions_scales_cleanup_tolerance_with_section_chord(double referenceChord, double expectedTolerance)
+    {
+        var options = GeometryValidationOptions.Default;
+
+        var tolerance = options.GetDuplicatePointTolerance(referenceChord);
+
+        Assert.Equal(expectedTolerance, tolerance, 12);
+    }
+
+    [Theory]
+    [InlineData(0.5, 5.0e-5)]
+    [InlineData(2.0, 2.0e-4)]
+    public void GeometryValidationOptions_scales_gap_ambiguity_threshold_with_section_chord(double referenceChord, double expectedTolerance)
+    {
+        var options = GeometryValidationOptions.Default;
+
+        var tolerance = options.GetGapAmbiguityTolerance(referenceChord);
+
+        Assert.Equal(expectedTolerance, tolerance, 12);
+    }
+
+    [Fact]
+    public void GeometryValidationOptions_requires_positive_threshold_inputs()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GeometryValidationOptions(0.0, 1.0e-5, 1.0e-4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GeometryValidationOptions(1.0e-6, 0.0, 1.0e-4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GeometryValidationOptions(1.0e-6, 1.0e-5, 0.0));
     }
 }
