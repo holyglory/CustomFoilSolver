@@ -22,7 +22,7 @@ public sealed class SectionMesherTests
 
         Assert.True(first.Accepted);
         Assert.NotNull(first.Mesh);
-        Assert.Equal(first.Mesh, second.Mesh);
+        Assert.Equal(FormatMesh(first.Mesh!), FormatMesh(second.Mesh!));
         Assert.Equal(first.Recipe, second.Recipe);
         Assert.False(first.Diagnostics.HasErrors);
 
@@ -124,4 +124,14 @@ public sealed class SectionMesherTests
     private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, FixtureElement[] Elements);
 
     private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
+
+    private static string FormatMesh(SolverMesh mesh)
+    {
+        return string.Join(
+            "||",
+            mesh.Cells.Select(cell => $"{cell.Id}:{cell.CellType}:{string.Join(',', cell.FaceIds)}")
+                .Concat(mesh.Faces.Select(face => $"{face.Id}:{face.Start.X:G17},{face.Start.Y:G17}>{face.End.X:G17},{face.End.Y:G17}:{face.LeftCellId}:{face.RightCellId}:{face.BoundarySegmentId}"))
+                .Concat(mesh.Boundaries.Select(boundary => $"{boundary.SegmentId}:{boundary.BoundaryType}:{boundary.BodyId}:{string.Join(',', boundary.FaceIds)}"))
+                .Concat(mesh.BodyIdentities.Select(body => $"{body.BodyId}:{body.DisplayName}:{body.InputOrder}")));
+    }
 }
