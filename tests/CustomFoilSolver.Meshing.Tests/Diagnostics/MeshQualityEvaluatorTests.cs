@@ -63,7 +63,18 @@ public sealed class MeshQualityEvaluatorTests
 
         Assert.True(report.Accepted);
         Assert.Equal(1, report.CompressedLayerCount);
+        Assert.Equal(1, report.NarrowGapPairCount);
         Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed);
+        Assert.Contains(report.Diagnostics.Events, diagnostic =>
+            diagnostic.Code == MeshDiagnosticCodes.MetricNarrowGapPairs
+            && diagnostic.MeasuredValue == 1.0
+            && diagnostic.Threshold == 0.0);
+        Assert.Contains(report.Diagnostics.Events, diagnostic =>
+            diagnostic.Code == MeshDiagnosticCodes.LayerCompressionWarning
+            && diagnostic.ElementId == "main"
+            && diagnostic.RelatedElementId == "flap"
+            && diagnostic.MeasuredValue == 0.002
+            && diagnostic.Threshold == 0.004);
         Assert.DoesNotContain(report.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed);
     }
 
