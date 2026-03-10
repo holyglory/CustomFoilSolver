@@ -89,8 +89,10 @@ public sealed class MeshSizingFieldTests
         var firstGap = new GapRefinementPlanner().Plan(collars, field);
         var secondGap = new GapRefinementPlanner().Plan(collars, field);
 
-        Assert.Equal(firstWake, secondWake);
-        Assert.Equal(firstGap, secondGap);
+        Assert.Equal(firstWake.DeterministicSignature, secondWake.DeterministicSignature);
+        Assert.Equal(firstWake.Strips, secondWake.Strips);
+        Assert.Equal(firstGap.DeterministicSignature, secondGap.DeterministicSignature);
+        Assert.Equal(firstGap.Rules, secondGap.Rules);
 
         Assert.Collection(
             firstWake.Strips,
