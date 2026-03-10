@@ -1,5 +1,7 @@
 using CustomFoilSolver.Geometry.Diagnostics;
 using CustomFoilSolver.Geometry.Validation;
+using CustomFoilSolver.Geometry.Import;
+using CustomFoilSolver.Geometry.Selig;
 
 namespace CustomFoilSolver.Geometry.Tests.Validation;
 
@@ -112,5 +114,40 @@ public sealed class GeometryDiagnosticsTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new GeometryValidationOptions(0.0, 1.0e-5, 1.0e-4));
         Assert.Throws<ArgumentOutOfRangeException>(() => new GeometryValidationOptions(1.0e-6, 0.0, 1.0e-4));
         Assert.Throws<ArgumentOutOfRangeException>(() => new GeometryValidationOptions(1.0e-6, 1.0e-5, 0.0));
+    }
+
+    [Fact]
+    public void Duplicate_cleanup_events_expose_measured_values_thresholds_and_provenance()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var rawText = File.ReadAllText(Path.Combine(FixtureRoot(), "Geometry", "Valid", "naca0012-near-duplicate.dat"));
+        var request = new GeometryImportRequest(
+            2.0,
+            [new GeometryElementInput("main", rawText, "naca0012-near-duplicate.dat")],
+            sectionName: "NACA0012 near duplicate");
+
+        var result = importer.Import(request);
+
+        Assert.True(result.Accepted);
+        var duplicatePoint = Assert.Single(result.Diagnostics.Events, evt => evt.Code == GeometryDiagnosticCodes.NormalizeDuplicatePoint);
+        Assert.Equal("main", duplicatePoint.ElementId);
+        Assert.Equal("naca0012-near-duplicate.dat", duplicatePoint.SourceName);
+        Assert.Equal(4, duplicatePoint.SourceLine);
+        Assert.Equal(2, duplicatePoint.SourcePointIndex);
+        Assert.InRange(duplicatePoint.MeasuredValue!.Value, 0.0, 2.0e-5);
+        Assert.Equal(2.0e-5, duplicatePoint.Tolerance!.Value, 12);
+
+        var trailingEdge = Assert.Single(result.Diagnostics.Events, evt => evt.Code == GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge);
+        Assert.Equal("main", trailingEdge.ElementId);
+        Assert.Equal("naca0012-near-duplicate.dat", trailingEdge.SourceName);
+        Assert.Equal(8, trailingEdge.SourceLine);
+        Assert.Equal(6, trailingEdge.SourcePointIndex);
+        Assert.InRange(trailingEdge.MeasuredValue!.Value, 0.0, 2.0e-5);
+        Assert.Equal(2.0e-5, trailingEdge.Tolerance!.Value, 12);
+    }
+
+    private static string FixtureRoot()
+    {
+        return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "Fixtures"));
     }
 }

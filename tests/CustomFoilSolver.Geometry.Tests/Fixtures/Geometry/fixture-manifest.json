@@ -12,6 +12,7 @@
         "accepted": true,
         "elementIds": [ "main" ],
         "normalizationEventCodes": [ "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE" ],
+        "normalizationEventElementIds": [ "main" ],
         "referenceChord": 2.0,
         "referenceArea": 2.0,
         "chordSource": "ExplicitPhysicalChord",
@@ -35,6 +36,63 @@
         "accepted": true,
         "elementIds": [ "main", "flap" ],
         "normalizationEventCodes": [],
+        "normalizationEventElementIds": [],
+        "referenceChord": 2.5,
+        "referenceArea": 2.5,
+        "chordSource": "ExplicitSectionReferenceChord",
+        "features": [
+          {
+            "elementId": "main",
+            "leadingEdge": { "x": 0.0, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 1.25, "y": 0.0 },
+            "span": 1.25
+          },
+          {
+            "elementId": "flap",
+            "leadingEdge": { "x": 2.0, "y": 0.0125 },
+            "trailingEdgeMidpoint": { "x": 2.5, "y": -0.025 },
+            "span": 0.5
+          }
+        ]
+      }
+    },
+    {
+      "name": "synthetic-near-duplicate-single",
+      "kind": "single-dat",
+      "path": "Geometry/Valid/naca0012-near-duplicate.dat",
+      "sectionName": "NACA0012 near duplicate",
+      "physicalReferenceChord": 2.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "naca0012-near-duplicate.dat",
+      "expected": {
+        "accepted": true,
+        "elementIds": [ "main" ],
+        "normalizationEventCodes": [ "GEOM_NORMALIZE_DUPLICATE_POINT", "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE" ],
+        "normalizationEventElementIds": [ "main", "main" ],
+        "referenceChord": 2.0,
+        "referenceArea": 2.0,
+        "chordSource": "ExplicitPhysicalChord",
+        "features": [
+          {
+            "elementId": "main",
+            "leadingEdge": { "x": 0.0, "y": 0.0 },
+            "trailingEdgeMidpoint": { "x": 2.0, "y": 0.0 },
+            "span": 2.0
+          }
+        ]
+      }
+    },
+    {
+      "name": "synthetic-two-element-duplicate-cleanup",
+      "kind": "section-json",
+      "path": "Geometry/Valid/two-element-duplicate-point.json",
+      "sectionName": "Two Element Duplicate Cleanup Demo",
+      "physicalReferenceChord": 2.5,
+      "expected": {
+        "accepted": true,
+        "elementIds": [ "main", "flap" ],
+        "normalizationEventCodes": [ "GEOM_NORMALIZE_DUPLICATE_POINT", "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE" ],
+        "normalizationEventElementIds": [ "flap", "flap" ],
         "referenceChord": 2.5,
         "referenceArea": 2.5,
         "chordSource": "ExplicitSectionReferenceChord",
@@ -66,6 +124,7 @@
         "accepted": true,
         "elementIds": [ "main" ],
         "normalizationEventCodes": [],
+        "normalizationEventElementIds": [],
         "referenceChord": 1.0,
         "referenceArea": 1.0,
         "chordSource": "ExplicitPhysicalChord",
@@ -89,6 +148,7 @@
         "accepted": true,
         "elementIds": [ "slat", "main", "flap" ],
         "normalizationEventCodes": [],
+        "normalizationEventElementIds": [],
         "referenceChord": 1.0,
         "referenceArea": 1.0,
         "chordSource": "ExplicitSectionReferenceChord",

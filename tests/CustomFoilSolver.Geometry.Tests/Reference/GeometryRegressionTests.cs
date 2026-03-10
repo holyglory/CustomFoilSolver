@@ -35,6 +35,7 @@ public sealed class GeometryRegressionTests
         Assert.Equal(entry.Expected.ChordSource, result.ReferenceMetadata.ChordSource);
         Assert.Equal("CanonicalFreestreamPositiveX", result.ReferenceMetadata.AxisConvention);
         Assert.Equal(entry.Expected.NormalizationEventCodes ?? [], result.Diagnostics.Events.Select(evt => evt.Code).OrderBy(code => code));
+        Assert.Equal(entry.Expected.NormalizationEventElementIds ?? [], result.Diagnostics.Events.Select(evt => evt.ElementId).OrderBy(id => id));
 
         var actualIds = result.Geometry!.Elements.Select(element => element.ElementId).ToArray();
         Assert.Equal(entry.Expected.ElementIds ?? [], actualIds);
@@ -136,6 +137,7 @@ public sealed class GeometryRegressionTests
         string[]? ElementIds,
         string[]? DiagnosticCodes,
         string[]? NormalizationEventCodes,
+        string[]? NormalizationEventElementIds,
         double ReferenceChord,
         double ReferenceArea,
         string ChordSource,

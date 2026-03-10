@@ -142,6 +142,50 @@ public sealed class GeometryImporterTests
     }
 
     [Fact]
+    public void Import_accepts_single_element_fixture_with_mixed_tolerance_cleanup()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var rawText = File.ReadAllText(Path.Combine(FixtureRoot(), "Geometry", "Valid", "naca0012-near-duplicate.dat"));
+        var request = new GeometryImportRequest(
+            2.0,
+            [new GeometryElementInput("main", rawText, "naca0012-near-duplicate.dat")],
+            sectionName: "NACA0012 near duplicate");
+
+        var result = importer.Import(request);
+
+        Assert.True(result.Accepted);
+        Assert.NotNull(result.Geometry);
+        Assert.Equal(
+            [GeometryDiagnosticCodes.NormalizeDuplicatePoint, GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge],
+            result.Diagnostics.Events.Select(evt => evt.Code).OrderBy(code => code));
+        Assert.Equal(5, result.Geometry!.Elements[0].CanonicalLoop.Count);
+        Assert.Equal(2.0, result.Geometry.Elements[0].CanonicalLoop.Max(point => point.X), 6);
+        Assert.Equal(0.0, result.Geometry.Elements[0].CanonicalLoop.Min(point => point.X), 6);
+    }
+
+    [Fact]
+    public void Import_accepts_multi_element_fixture_with_duplicate_cleanup_before_validation()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var fixture = LoadFixture("two-element-duplicate-point.json");
+        var request = CreateRequest(fixture);
+
+        var result = importer.Import(request);
+
+        Assert.True(result.Accepted);
+        Assert.NotNull(result.Geometry);
+        Assert.Equal(
+            [GeometryDiagnosticCodes.NormalizeDuplicatePoint, GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge],
+            result.Diagnostics.Events.Select(evt => evt.Code).OrderBy(code => code));
+        Assert.Collection(
+            result.Geometry!.Elements,
+            element => Assert.Equal(5, element.CanonicalLoop.Count),
+            element => Assert.Equal(5, element.CanonicalLoop.Count));
+        Assert.Equal(2.5, result.Geometry.Elements[1].CanonicalLoop.Max(point => point.X), 6);
+        Assert.Equal(2.0, result.Geometry.Elements[1].CanonicalLoop.Min(point => point.X), 6);
+    }
+
+    [Fact]
     public void SectionCanonicalizer_rejects_section_without_positive_chord()
     {
         var canonicalizer = new SectionCanonicalizer();
@@ -253,7 +297,9 @@ public sealed class GeometryImporterTests
 
     private static MultiElementFixture LoadFixture(string fileName = "two-element-section.json")
     {
-        var category = fileName == "two-element-section.json" ? "Valid" : "Invalid";
+        var category = fileName is "two-element-section.json" or "two-element-duplicate-point.json"
+            ? "Valid"
+            : "Invalid";
         var path = Path.Combine(FixtureRoot(), "Geometry", category, fileName);
         return JsonSerializer.Deserialize<MultiElementFixture>(File.ReadAllText(path), new JsonSerializerOptions
         {

@@ -1,0 +1,16 @@
+{
+  "sectionName": "Two Element Duplicate Cleanup Demo",
+  "physicalReferenceChord": 2.5,
+  "elements": [
+    {
+      "elementId": "main",
+      "sourceName": "Main element",
+      "rawText": "Main element\n1.000000 0.000000\n0.500000 0.080000\n0.000000 0.000000\n0.500000 -0.050000\n1.000000 0.000000"
+    },
+    {
+      "elementId": "flap",
+      "sourceName": "Flap element",
+      "rawText": "Flap element\n2.000000 -0.020000\n1.800000 0.030000\n1.799999 0.030000\n1.600000 0.010000\n1.800000 -0.050000\n2.000000 -0.020000\n2.000001 -0.020000"
+    }
+  ]
+}
