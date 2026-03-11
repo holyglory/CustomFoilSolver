@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T21:21:00.9428613Z"
+last_updated: "2026-03-11T21:49:59.6044638Z"
 progress:
   total_phases: 7
   completed_phases: 5
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Start Phase 6 and expose the trusted solver as a clean .NET library API with async execution and cancellation
+**Current focus:** Turn the new Phase 6 API decisions into an executable plan for the host-facing async library surface
 
 ## Current Position
 
 Phase: 6 of 7 (.NET Library API and Async Integration)
 Plan: 06-01 next
-Status: Ready for Phase 6 planning/execution
-Last activity: 2026-03-11 - Phase 05 verification passed after replacing misleading benchmark gating flags with explicit blocking/report-only semantics
+Status: Phase 6 context gathered; ready for planning
+Last activity: 2026-03-11 - Locked the Phase 6 facade API, typed failure contract, standard cancellation, and milestone progress decisions
 
 Progress: [#########-] 86%
 
@@ -177,6 +177,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11 23:21 +02:00
-Stopped at: Phase 05 verified complete
-Resume file: .planning/phases/05-validation-and-result-trust/05-VERIFICATION.md
+Last session: 2026-03-11 23:49 +02:00
+Stopped at: Phase 6 context gathered
+Resume file: .planning/phases/06-net-library-api-and-async-integration/06-CONTEXT.md
