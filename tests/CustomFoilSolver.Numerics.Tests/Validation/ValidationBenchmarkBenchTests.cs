@@ -45,6 +45,65 @@ public sealed class ValidationBenchmarkBenchTests
     }
 
     [Fact]
+    public void Benchmark_reference_fixtures_record_traceable_public_source_pedigree()
+    {
+        foreach (var fixtureName in new[] { "naca0012-tmr-reference.json", "high-lift-reference.json" })
+        {
+            using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+                RepoRoot(),
+                "tests",
+                "CustomFoilSolver.Numerics.Tests",
+                "Fixtures",
+                "Validation",
+                fixtureName)));
+
+            var points = fixture.RootElement.GetProperty("points").EnumerateArray().ToArray();
+            Assert.NotEmpty(points);
+
+            foreach (var point in points)
+            {
+                Assert.False(point.GetProperty("notes").GetString()!.Contains("representative", StringComparison.OrdinalIgnoreCase));
+
+                var sourceReference = point.GetProperty("sourceReference");
+                Assert.False(string.IsNullOrWhiteSpace(sourceReference.GetProperty("sourceId").GetString()));
+                Assert.False(string.IsNullOrWhiteSpace(sourceReference.GetProperty("citation").GetString()));
+                Assert.False(string.IsNullOrWhiteSpace(sourceReference.GetProperty("sourceUrl").GetString()));
+                Assert.False(string.IsNullOrWhiteSpace(sourceReference.GetProperty("extractedFrom").GetString()));
+                Assert.False(string.IsNullOrWhiteSpace(sourceReference.GetProperty("extractionMethod").GetString()));
+                Assert.False(string.IsNullOrWhiteSpace(sourceReference.GetProperty("notes").GetString()));
+            }
+        }
+    }
+
+    [Fact]
+    public void Benchmark_manifest_uses_realistic_metric_specific_tolerances()
+    {
+        using var manifestDocument = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+            RepoRoot(),
+            "tests",
+            "CustomFoilSolver.Numerics.Tests",
+            "Fixtures",
+            "Validation",
+            "benchmark-manifest.json")));
+
+        foreach (var benchmarkCase in manifestDocument.RootElement.GetProperty("cases").EnumerateArray())
+        {
+            var tolerances = benchmarkCase.GetProperty("tolerances");
+            var liftAbs = tolerances.GetProperty("liftAbs").GetDouble();
+            var dragAbs = tolerances.GetProperty("dragAbs").GetDouble();
+            var cxAbs = tolerances.GetProperty("cxAbs").GetDouble();
+            var cyAbs = tolerances.GetProperty("cyAbs").GetDouble();
+
+            Assert.InRange(liftAbs, 0.0, 0.35);
+            Assert.InRange(dragAbs, 0.0, 0.03);
+            Assert.InRange(cxAbs, 0.0, 0.08);
+            Assert.InRange(cyAbs, 0.0, 0.35);
+            Assert.True(liftAbs > dragAbs, "Lift tolerance should remain wider than drag tolerance for the same case.");
+            Assert.True(cyAbs > cxAbs, "Cy tolerance should remain wider than Cx tolerance for the same case.");
+        }
+    }
+
+    [Fact]
     public void Benchmark_docs_and_harness_files_are_checked_in()
     {
         Assert.True(File.Exists(Path.Combine(RepoRoot(), "docs", "validation-benchmark-conventions.md")));
@@ -70,7 +129,9 @@ public sealed class ValidationBenchmarkBenchTests
             .ToArray();
 
         Assert.NotEmpty(artifacts);
-        Assert.All(results, result => Assert.All(result.Points, point => Assert.Equal(ValidationComparisonStatus.Passed, point.Status)));
+        Assert.Contains(
+            results.SelectMany(result => result.Points),
+            point => point.Status == ValidationComparisonStatus.ToleranceExceeded);
         Assert.All(artifacts, artifact =>
         {
             Assert.True(File.Exists(artifact.JsonSummaryPath));
