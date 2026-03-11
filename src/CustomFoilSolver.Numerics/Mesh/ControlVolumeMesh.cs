@@ -1,3 +1,4 @@
+using System.Globalization;
 using CustomFoilSolver.Meshing.Domain;
 
 namespace CustomFoilSolver.Numerics.Mesh;
@@ -281,6 +282,41 @@ public sealed class ControlVolumeMesh
         return ((int[])CellFaceIndices).AsSpan(start, CellFaceOffsets[cellIndex + 1] - start);
     }
 
+    public IReadOnlyList<WallSurface> GetWallSurfaces()
+    {
+        var bodyReferenceById = BodyReferences.ToDictionary(reference => reference.BodyId, StringComparer.Ordinal);
+
+        return BoundaryZones
+            .Where(zone => zone.BoundaryType == SolverBoundaryType.Wall && !string.IsNullOrWhiteSpace(zone.BodyId))
+            .GroupBy(zone => zone.BodyId!, StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var bodyId = group.Key;
+                var faceIndices = group
+                    .SelectMany(zone => zone.FaceIndices)
+                    .Distinct()
+                    .ToArray();
+                if (faceIndices.Length == 0)
+                {
+                    throw new InvalidOperationException($"Wall surface '{bodyId}' did not contain any faces.");
+                }
+
+                if (!bodyReferenceById.TryGetValue(bodyId, out var bodyReference))
+                {
+                    bodyReference = new BodyReference(bodyId, bodyId, int.MaxValue);
+                }
+
+                return new WallSurface(
+                    bodyReference.BodyId,
+                    bodyReference.DisplayName,
+                    bodyReference.InputOrder,
+                    CreateOrderedWallFaceLoop(faceIndices));
+            })
+            .OrderBy(surface => surface.InputOrder)
+            .ThenBy(surface => surface.BodyId, StringComparer.Ordinal)
+            .ToArray();
+    }
+
     private static void EnsureDenseIds(IEnumerable<int> ids, string label)
     {
         var orderedIds = ids.OrderBy(id => id).ToArray();
@@ -337,6 +373,151 @@ public sealed class ControlVolumeMesh
         return new SolverPoint(centroidX * scale, centroidY * scale);
     }
 
+    private int[] CreateOrderedWallFaceLoop(IReadOnlyCollection<int> faceIndices)
+    {
+        if (faceIndices.Count == 1)
+        {
+            return faceIndices.OrderBy(faceIndex => faceIndex).ToArray();
+        }
+
+        var faceEndpoints = faceIndices.ToDictionary(
+            faceIndex => faceIndex,
+            faceIndex => (
+                StartKey: CreatePointKey(FaceStartX[faceIndex], FaceStartY[faceIndex]),
+                EndKey: CreatePointKey(FaceEndX[faceIndex], FaceEndY[faceIndex])));
+        var nodeToFaces = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+
+        foreach (var faceIndex in faceIndices)
+        {
+            var endpoints = faceEndpoints[faceIndex];
+            AddFace(nodeToFaces, endpoints.StartKey, faceIndex);
+            AddFace(nodeToFaces, endpoints.EndKey, faceIndex);
+        }
+
+        var startNodeKey = nodeToFaces.Keys
+            .OrderBy(key => key, StringComparer.Ordinal)
+            .First();
+        string? bestSignature = null;
+        int[]? bestFaceOrder = null;
+
+        foreach (var startFaceIndex in nodeToFaces[startNodeKey].OrderBy(faceIndex => faceIndex))
+        {
+            if (!TryTraverseWallLoop(
+                    startNodeKey,
+                    startFaceIndex,
+                    nodeToFaces,
+                    faceEndpoints,
+                    faceIndices.Count,
+                    out var candidateFaceOrder,
+                    out var candidateSignature))
+            {
+                continue;
+            }
+
+            if (bestFaceOrder is null || string.CompareOrdinal(candidateSignature, bestSignature) < 0)
+            {
+                bestFaceOrder = candidateFaceOrder;
+                bestSignature = candidateSignature;
+            }
+        }
+
+        return bestFaceOrder
+            ?? throw new InvalidOperationException("Failed to derive a deterministic wall-surface traversal from the compact topology.");
+    }
+
+    private bool TryTraverseWallLoop(
+        string startNodeKey,
+        int startFaceIndex,
+        IReadOnlyDictionary<string, List<int>> nodeToFaces,
+        IReadOnlyDictionary<int, (string StartKey, string EndKey)> faceEndpoints,
+        int expectedFaceCount,
+        out int[] orderedFaceIndices,
+        out string signature)
+    {
+        var ordered = new List<int>(expectedFaceCount);
+        var sampleKeys = new List<string>(expectedFaceCount);
+        var visited = new HashSet<int>();
+        var currentNodeKey = startNodeKey;
+        var currentFaceIndex = startFaceIndex;
+
+        while (true)
+        {
+            if (!visited.Add(currentFaceIndex))
+            {
+                orderedFaceIndices = [];
+                signature = string.Empty;
+                return false;
+            }
+
+            ordered.Add(currentFaceIndex);
+            sampleKeys.Add(CreatePointKey(FaceCenterX[currentFaceIndex], FaceCenterY[currentFaceIndex]));
+
+            var endpoints = faceEndpoints[currentFaceIndex];
+            var nextNodeKey = GetOppositeEndpoint(endpoints, currentNodeKey);
+
+            if (ordered.Count == expectedFaceCount)
+            {
+                if (!string.Equals(nextNodeKey, startNodeKey, StringComparison.Ordinal))
+                {
+                    orderedFaceIndices = [];
+                    signature = string.Empty;
+                    return false;
+                }
+
+                orderedFaceIndices = ordered.ToArray();
+                signature = string.Join("|", sampleKeys);
+                return true;
+            }
+
+            var nextFaceIndices = nodeToFaces[nextNodeKey]
+                .Where(faceIndex => !visited.Contains(faceIndex))
+                .OrderBy(faceIndex => faceIndex)
+                .ToArray();
+            if (nextFaceIndices.Length == 0)
+            {
+                orderedFaceIndices = [];
+                signature = string.Empty;
+                return false;
+            }
+
+            currentNodeKey = nextNodeKey;
+            currentFaceIndex = nextFaceIndices[0];
+        }
+    }
+
+    private static string GetOppositeEndpoint((string StartKey, string EndKey) endpoints, string currentNodeKey)
+    {
+        if (string.Equals(endpoints.StartKey, currentNodeKey, StringComparison.Ordinal))
+        {
+            return endpoints.EndKey;
+        }
+
+        if (string.Equals(endpoints.EndKey, currentNodeKey, StringComparison.Ordinal))
+        {
+            return endpoints.StartKey;
+        }
+
+        throw new InvalidOperationException("Wall-surface traversal encountered a face that did not connect to the current node.");
+    }
+
+    private static void AddFace(IDictionary<string, List<int>> nodeToFaces, string nodeKey, int faceIndex)
+    {
+        if (!nodeToFaces.TryGetValue(nodeKey, out var bucket))
+        {
+            bucket = [];
+            nodeToFaces.Add(nodeKey, bucket);
+        }
+
+        bucket.Add(faceIndex);
+    }
+
+    private static string CreatePointKey(double x, double y)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{Math.Round(x, 12):G17},{Math.Round(y, 12):G17}");
+    }
+
     public sealed record BoundaryZone(
         int ZoneIndex,
         string SegmentId,
@@ -374,5 +555,28 @@ public sealed class ControlVolumeMesh
         public int InputOrder { get; } = InputOrder >= 0
             ? InputOrder
             : throw new ArgumentOutOfRangeException(nameof(InputOrder), "Body input order must be zero or greater.");
+    }
+
+    public sealed record WallSurface(
+        string BodyId,
+        string DisplayName,
+        int InputOrder,
+        IReadOnlyList<int> OrderedFaceIndices)
+    {
+        public string BodyId { get; } = string.IsNullOrWhiteSpace(BodyId)
+            ? throw new ArgumentException("Wall surface body id is required.", nameof(BodyId))
+            : BodyId;
+
+        public string DisplayName { get; } = string.IsNullOrWhiteSpace(DisplayName)
+            ? throw new ArgumentException("Wall surface display name is required.", nameof(DisplayName))
+            : DisplayName;
+
+        public int InputOrder { get; } = InputOrder >= 0
+            ? InputOrder
+            : throw new ArgumentOutOfRangeException(nameof(InputOrder), "Wall surface input order must be zero or greater.");
+
+        public IReadOnlyList<int> OrderedFaceIndices { get; } = OrderedFaceIndices is { Count: > 0 }
+            ? OrderedFaceIndices
+            : throw new ArgumentException("Wall surface must reference at least one face.", nameof(OrderedFaceIndices));
     }
 }

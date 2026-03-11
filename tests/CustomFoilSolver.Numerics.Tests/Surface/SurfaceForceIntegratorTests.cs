@@ -1,0 +1,132 @@
+using CustomFoilSolver.Cases.Contracts;
+using CustomFoilSolver.Numerics.BoundaryConditions;
+using CustomFoilSolver.Numerics.Fields;
+using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Physics;
+using CustomFoilSolver.Numerics.Solvers;
+using CustomFoilSolver.Numerics.Surface;
+using CustomFoilSolver.Numerics.Tests.TestSupport;
+using CustomFoilSolver.Numerics.Turbulence;
+
+namespace CustomFoilSolver.Numerics.Tests.Surface;
+
+public sealed class SurfaceForceIntegratorTests
+{
+    [Fact]
+    public void Integrate_resolves_wall_pressure_and_shear_into_freestream_axes()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(
+            out var mesh,
+            speedMetersPerSecond: 20.0,
+            angleOfAttackDegrees: 0.0);
+        var solveState = CreateSolveState(
+            simulationCase,
+            mesh,
+            modelKind: TurbulenceModelKind.StandardKOmega,
+            staticPressure: 125_000.0,
+            velocityX: 12.0,
+            velocityY: 0.0,
+            eddyViscosity: 0.08);
+
+        var result = new SurfaceForceIntegrator().Integrate(solveState);
+
+        var wallFaceIndex = Assert.Single(mesh.GetWallSurfaces()).OrderedFaceIndices.Single();
+        var wallDistance = solveState.WallDistance.DistanceToWall[0];
+        var effectiveViscosity = simulationCase.Medium.DynamicViscosityPascalSeconds + solveState.TurbulenceFields.EddyViscosity[0];
+        var expectedForceX = effectiveViscosity * 12.0 / wallDistance * mesh.FaceLength[wallFaceIndex];
+        var expectedForceY = 125_000.0 * mesh.FaceNormalY[wallFaceIndex] * mesh.FaceLength[wallFaceIndex];
+        var denominator = 0.5
+            * solveState.FreestreamBoundary.Density
+            * solveState.FreestreamBoundary.SpeedMetersPerSecond
+            * solveState.FreestreamBoundary.SpeedMetersPerSecond
+            * simulationCase.Mesh.Recipe.ReferenceChord;
+
+        Assert.Equal(expectedForceX, result.ForceX, 9);
+        Assert.Equal(expectedForceY, result.ForceY, 6);
+        Assert.Equal(expectedForceX, result.Drag, 9);
+        Assert.Equal(expectedForceY, result.Lift, 6);
+        Assert.Equal(expectedForceX / denominator, result.Cx, 9);
+        Assert.Equal(expectedForceY / denominator, result.Cy, 9);
+        Assert.Equal(simulationCase.Mesh.Recipe.ReferenceChord, result.ReferenceArea, 12);
+    }
+
+    [Fact]
+    public void Integrate_projects_totals_onto_positive_lift_axis_for_positive_angle_of_attack()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(
+            out var mesh,
+            speedMetersPerSecond: 24.0,
+            angleOfAttackDegrees: 30.0);
+        var solveState = CreateSolveState(
+            simulationCase,
+            mesh,
+            modelKind: TurbulenceModelKind.SstKOmega,
+            staticPressure: 110_000.0,
+            velocityX: 10.0,
+            velocityY: 4.0,
+            eddyViscosity: 0.04);
+
+        var result = new SurfaceForceIntegrator().Integrate(solveState);
+        var dragAxis = simulationCase.Freestream.Direction;
+        var liftAxisX = -dragAxis.Y;
+        var liftAxisY = dragAxis.X;
+        var expectedDrag = (result.ForceX * dragAxis.X) + (result.ForceY * dragAxis.Y);
+        var expectedLift = (result.ForceX * liftAxisX) + (result.ForceY * liftAxisY);
+
+        Assert.Equal(expectedDrag, result.Drag, 9);
+        Assert.Equal(expectedLift, result.Lift, 9);
+    }
+
+    private static TurbulentSolveState CreateSolveState(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        TurbulenceModelKind modelKind,
+        double staticPressure,
+        double velocityX,
+        double velocityY,
+        double eddyViscosity)
+    {
+        var request = TurbulentRunRequest.Create(simulationCase, modelKind);
+        var flowModel = LowMachFlowModel.Phase3Baseline;
+        var freestream = FreestreamBoundaryCondition.Create(mesh, simulationCase, flowModel);
+        var fields = FlowFieldState.Allocate(mesh);
+        fields.FillUniformPrimitiveState(
+            simulationCase.Medium.DensityKilogramsPerCubicMeter,
+            velocityX,
+            velocityY,
+            staticPressure);
+
+        var turbulence = TurbulenceFieldState.Allocate(mesh);
+        turbulence.EddyViscosity[0] = eddyViscosity;
+        turbulence.TurbulentKineticEnergy[0] = 0.5;
+        turbulence.SpecificDissipationRate[0] = 4.0;
+
+        var wallDistance = WallDistanceField.Build(mesh);
+        var warnings = Array.Empty<CustomFoilSolver.Cases.Diagnostics.CaseValidationDiagnostic>();
+        var restartHandle = new TurbulentRestartHandle(
+            request,
+            mesh,
+            flowModel,
+            freestream,
+            fields.Clone(),
+            turbulence.Clone(),
+            wallDistance,
+            [],
+            warnings);
+
+        return new TurbulentSolveState(
+            request,
+            mesh,
+            fields,
+            turbulence,
+            wallDistance,
+            flowModel,
+            freestream,
+            modelKind == TurbulenceModelKind.SstKOmega
+                ? "menter-2003-sst-k-omega"
+                : "wilcox-2006-standard-k-omega",
+            [],
+            restartHandle,
+            warnings);
+    }
+}

@@ -6,6 +6,8 @@ using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Operators;
 using CustomFoilSolver.Numerics.Physics;
+using CustomFoilSolver.Numerics.Results;
+using CustomFoilSolver.Numerics.Surface;
 using CustomFoilSolver.Numerics.Turbulence;
 
 namespace CustomFoilSolver.Numerics.Solvers;
@@ -55,6 +57,18 @@ public sealed class TurbulentFlowSolver
             options);
     }
 
+    public SingleRunResult RunSingle(
+        TurbulentRunRequest request,
+        TurbulentFlowSolverOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return RunSingle(
+            request,
+            ControlVolumeMesh.FromSolverMesh(request.Case.Mesh),
+            options);
+    }
+
     public TurbulentSolveState Run(
         TurbulentRunRequest request,
         ControlVolumeMesh mesh,
@@ -99,6 +113,14 @@ public sealed class TurbulentFlowSolver
             model);
     }
 
+    public SingleRunResult RunSingle(
+        TurbulentRunRequest request,
+        ControlVolumeMesh mesh,
+        TurbulentFlowSolverOptions? options = null)
+    {
+        return CreateSingleRunResult(Run(request, mesh, options));
+    }
+
     public TurbulentSolveState Restart(
         TurbulentRestartHandle restartHandle,
         int additionalIterations)
@@ -120,6 +142,23 @@ public sealed class TurbulentFlowSolver
                 WarmStartIterations: 0),
             restartHandle.Warnings,
             model);
+    }
+
+    public SingleRunResult CreateSingleRunResult(TurbulentSolveState solveState)
+    {
+        ArgumentNullException.ThrowIfNull(solveState);
+
+        var forces = new SurfaceForceIntegrator().Integrate(solveState);
+        var pressureSeries = new SurfacePressureExtractor().Extract(solveState);
+        return new SingleRunResult(
+            forces.Lift,
+            forces.Drag,
+            forces.Cx,
+            forces.Cy,
+            forces.ReferenceArea,
+            pressureSeries,
+            solveState.Warnings.ToArray(),
+            new SingleRunMetadata(solveState.ModelKind, solveState.ModelId));
     }
 
     private TurbulentSolveState RunCore(

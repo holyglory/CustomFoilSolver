@@ -1,0 +1,108 @@
+{
+  "cases": [
+    {
+      "name": "standard-single",
+      "flowCase": "accepted-baseline-single",
+      "modelKind": "StandardKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "wilcox-2006-standard-k-omega",
+        "warningCodes": [
+          "SOLV_WALL_RESOLUTION_WARNING"
+        ],
+        "lift": -10.5345757873258,
+        "drag": 21.202708875695535,
+        "cx": 0.009811980598683667,
+        "cy": -0.00487508713375251,
+        "referenceArea": 2.0,
+        "forceTolerance": 0.000001,
+        "coefficientTolerance": 0.000000001,
+        "cpBodyIds": [
+          "main"
+        ],
+        "cpSampleCounts": [
+          31
+        ]
+      }
+    },
+    {
+      "name": "sst-single",
+      "flowCase": "accepted-baseline-single",
+      "modelKind": "SstKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "menter-2003-sst-k-omega",
+        "warningCodes": [
+          "SOLV_WALL_RESOLUTION_WARNING"
+        ],
+        "lift": -9.776829220134992,
+        "drag": 12.436289241109623,
+        "cx": 0.005755143338937305,
+        "cy": -0.004524424647200237,
+        "referenceArea": 2.0,
+        "forceTolerance": 0.000001,
+        "coefficientTolerance": 0.000000001,
+        "cpBodyIds": [
+          "main"
+        ],
+        "cpSampleCounts": [
+          31
+        ]
+      }
+    },
+    {
+      "name": "standard-warning-multi",
+      "flowCase": "warning-baseline-multi",
+      "modelKind": "StandardKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "wilcox-2006-standard-k-omega",
+        "warningCodes": [
+          "FLOW_MACH_LIMIT_EXCEEDED_WARNING"
+        ],
+        "lift": 14627.909189139977,
+        "drag": 2520.5828366608866,
+        "cx": 0.11431214678734176,
+        "cy": 0.6633972421378672,
+        "referenceArea": 2.5,
+        "forceTolerance": 0.0001,
+        "coefficientTolerance": 0.000000001,
+        "cpBodyIds": [
+          "main",
+          "flap"
+        ],
+        "cpSampleCounts": [
+          66,
+          30
+        ]
+      }
+    },
+    {
+      "name": "sst-warning-multi",
+      "flowCase": "warning-baseline-multi",
+      "modelKind": "SstKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "menter-2003-sst-k-omega",
+        "warningCodes": [
+          "FLOW_MACH_LIMIT_EXCEEDED_WARNING"
+        ],
+        "lift": 14641.256906300763,
+        "drag": 2462.172258905391,
+        "cx": 0.11166314099344174,
+        "cy": 0.6640025807846149,
+        "referenceArea": 2.5,
+        "forceTolerance": 0.0001,
+        "coefficientTolerance": 0.000000001,
+        "cpBodyIds": [
+          "main",
+          "flap"
+        ],
+        "cpSampleCounts": [
+          66,
+          30
+        ]
+      }
+    }
+  ]
+}
