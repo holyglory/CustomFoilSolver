@@ -2,101 +2,141 @@
 
 - Status: `gaps_found`
 - Verified on: `2026-03-11`
+- Goal checked: make solver outcomes trustworthy by classifying convergence, exposing provenance, and wiring in benchmark-backed checks
 - Requirements checked: `SOLV-03`, `SOLV-04`, `RESU-05`
 
 ## Verdict
 
-Phase 05 substantially improves runtime trust surfaces: runs now expose explicit terminal status, residual and force evidence, and detailed provenance; the validation lane also produces JSON, Markdown, CSV, and SVG artifacts from shared comparison payloads. However, the phase goal is not fully met in the current workspace.
+Phase 05 closes the earlier runtime-trust gaps. The live turbulence solver now classifies invalid states as `Diverged`, `SingleRunOutcome` preserves evidence and provenance while only exposing aerodynamic outputs for `Converged`, and the full numerics suite passes in the current workspace.
 
-Two gaps block a `passed` verdict:
-
-1. Invalid or non-finite turbulence states are not actually classified as `Diverged` by the live solver path. The classifier has an `invalidStateDetected` branch, but `TurbulentFlowSolver.RunCore(...)` never computes or passes that signal, so bad states would fail during sample construction instead of returning an explicit terminal status.
-2. The benchmark lane is not yet a trustworthy benchmark-backed drift gate. The checked-in reference fixtures are explicitly described as representative anchors, and the declared tolerances are so large that realistic coefficient drift would still pass.
+One Phase 05 gap remains in the benchmark lane. The repo now has traceable public-reference fixtures, explicit condition mapping, realistic tolerances, and synchronized report artifacts, but the checked-in xUnit coverage treats tolerance failures as expected observations instead of asserting that the declared gating cases must pass. In practice, benchmark drift is detectable and reportable, but it is not yet a failing automated gate for the Phase 05 benchmark corpus.
 
 ## Commands Run
 
-- `dotnet test tests/CustomFoilSolver.Numerics.Tests/CustomFoilSolver.Numerics.Tests.csproj --no-restore -m:1`
-  Result: passed, `30/30` tests.
-- `dotnet test tests/CustomFoilSolver.Numerics.Tests/CustomFoilSolver.Numerics.Tests.csproj --no-build --filter "FullyQualifiedName~ValidationBenchmarkBenchTests" -m:1`
-  Result: passed, `4/4` tests.
+- `dotnet test tests/CustomFoilSolver.Numerics.Tests/CustomFoilSolver.Numerics.Tests.csproj --no-build -m:1`
+  - Result: passed, `37/37` tests in `2m 24s`
+- `dotnet test tests/CustomFoilSolver.Numerics.Tests/CustomFoilSolver.Numerics.Tests.csproj --no-build --filter "FullyQualifiedName~TurbulentFlowSolverTests|FullyQualifiedName~TurbulentTerminationClassifierTests|FullyQualifiedName~SingleRunOutcomeTests" -m:1`
+  - Result: passed, `14/14` tests in `44ms`
+- `dotnet test tests/CustomFoilSolver.Numerics.Tests/CustomFoilSolver.Numerics.Tests.csproj --no-build --filter "FullyQualifiedName=CustomFoilSolver.Numerics.Tests.Validation.ValidationBenchmarkBenchTests.Benchmark_harness_reuses_runtime_outcomes_with_explicit_condition_mapping" -m:1`
+  - Result: passed, `1/1` test in `1m 04s`
+- `dotnet test tests/CustomFoilSolver.Numerics.Tests/CustomFoilSolver.Numerics.Tests.csproj --no-build --filter "FullyQualifiedName=CustomFoilSolver.Numerics.Tests.Validation.ValidationBenchmarkBenchTests.Gating_cases_emit_machine_and_human_artifacts_from_the_same_comparison_data" -m:1`
+  - Result: passed, `1/1` test in `1m 25s`
 
 ## Must-Have Evaluation
 
-### 05-01 runtime trust surface
+### 05-01 Runtime Trust Surface
 
-- Truth: Every Phase 5 turbulence run returns an explicit terminal status plus machine-readable termination evidence.
-  Result: `gaps_found`
-  Evidence:
-  - `SingleRunOutcome` always carries `Status`, `Evidence`, `Provenance`, and `Warnings` in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:378`.
-  - `TurbulentSolveState` also carries `Status`, `TerminationEvidence`, residual history, and force history in `src/CustomFoilSolver.Numerics/Solvers/TurbulentSolveState.cs:100`.
-  - The classifier defines `Converged`, `Stalled`, `Diverged`, and `IterationLimitReached` behavior in `src/CustomFoilSolver.Numerics/Solvers/TurbulentTerminationClassifier.cs:20`.
-  - Gap: the invalid-state path in `src/CustomFoilSolver.Numerics/Solvers/TurbulentTerminationClassifier.cs:45` is unreachable from the actual solver loop because `RunCore(...)` calls `Evaluate(history, forceHistory, effectiveIterationLimit)` without `invalidStateDetected` at `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:262` and `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:278`.
-  - Gap: iteration samples still require finite values in `src/CustomFoilSolver.Numerics/Solvers/TurbulentSolveState.cs:27` and `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:30`, so a non-finite field would throw before the run can be surfaced honestly as `Diverged`.
+- Truth: every Phase 5 turbulence run returns an explicit terminal status plus machine-readable termination evidence.
+  - Result: `passed`
+  - Evidence:
+    - `TurbulentFlowSolver.CreateSingleRunOutcome(...)` always maps raw solve state into `Status`, `Evidence`, and `Provenance` in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:169`.
+    - The live loop now checks for invalid flow, turbulence, residual, and boundary-flux state before DTO construction via repeated `TryCreateInvalidStateDecision(...)` calls in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:229`, `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:242`, `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:255`, `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:270`, and `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:290`.
+    - Invalid iteration-sample creation and invalid force integration both terminate through `invalidStateDetected: true` in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:303` and `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:313`.
+    - `TurbulentTerminationClassifier.Evaluate(...)` classifies `Converged`, `Stalled`, `Diverged`, and `IterationLimitReached`, including the invalid-state branch, in `src/CustomFoilSolver.Numerics/Solvers/TurbulentTerminationClassifier.cs:20`.
+    - End-to-end coverage proves the live restart path returns `Diverged` instead of throwing when fields become non-finite in `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentFlowSolverTests.cs:55`.
 
-- Truth: The host-facing single-run runtime surface can represent non-successful runs honestly while preserving finite-output invariants for aerodynamic coefficients and Cp.
-  Result: `passed`
-  Evidence:
-  - `SingleRunResult` still enforces finite coefficients and non-empty `CpByBody` in `src/CustomFoilSolver.Numerics/Results/SingleRunResult.cs:18`.
-  - `CreateSingleRunOutcome(...)` only exposes `Outputs` for `SolveTerminalStatus.Converged` in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:169`.
-  - Non-success outcomes with `Outputs = null` are covered in `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:46`.
+- Truth: the host-facing single-run runtime surface can represent non-successful runs honestly while preserving the finite-output invariants already locked for aerodynamic coefficients and Cp.
+  - Result: `passed`
+  - Evidence:
+    - `SingleRunOutcome` requires outputs for `Converged` and rejects outputs for every other terminal state in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:378`.
+    - `TurbulentFlowSolver.CreateSingleRunOutcome(...)` only creates `SingleRunResult` when `solveState.Status == SolveTerminalStatus.Converged` in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:174`.
+    - Contract tests cover non-success outcomes, converged-only outputs, and rejection of fabricated outputs in `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:47`, `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:89`, and `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:109`.
 
-- Truth: Runtime provenance echoes medium properties, operating conditions, derived Mach and chord Reynolds context, mesh assumptions, and frozen conventions.
-  Result: `passed`
-  Evidence:
-  - `SingleRunProvenance.FromSimulationCase(...)` copies medium, freestream, Mach, Reynolds, mesh recipe, wall spacing, and reference conventions from the immutable case and mesh metadata in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:325`.
-  - Mesh reference conventions are propagated through `MeshReferenceConventions` and `MeshRecipeMetadata` in `src/CustomFoilSolver.Meshing/Contracts/MeshGenerationContracts.cs:222`.
-  - Surface discretization and mesh sizing preserve those conventions in `src/CustomFoilSolver.Meshing/Surface/SectionSurfaceDiscretizer.cs:132` and `src/CustomFoilSolver.Meshing/Sizing/MeshSizingField.cs:197`.
-  - Provenance coverage is exercised in `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:12`.
+- Truth: runtime provenance echoes medium properties, operating conditions, derived Mach and chord Reynolds context, mesh assumptions, and the frozen axis plus reference-area conventions used for reported coefficients.
+  - Result: `passed`
+  - Evidence:
+    - `SingleRunProvenance.FromSimulationCase(...)` copies medium data, operating conditions, Mach, chord Reynolds number, mesh metadata, wall-spacing assumptions, and reference conventions in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:325`.
+    - `MeshReferenceConventions` and `MeshRecipeMetadata.ReferenceConventions` are first-class meshing contracts in `src/CustomFoilSolver.Meshing/Contracts/MeshGenerationContracts.cs:222` and `src/CustomFoilSolver.Meshing/Contracts/MeshGenerationContracts.cs:262`.
+    - Surface discretization and mesh sizing preserve those conventions into the accepted mesh path in `src/CustomFoilSolver.Meshing/Surface/SectionSurfaceDiscretizer.cs:80` and `src/CustomFoilSolver.Meshing/Sizing/MeshSizingField.cs:197`.
+    - Provenance regression coverage exists in `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:13`.
 
-### 05-02 benchmark and validation lane
+### 05-02 Benchmark And Validation Lane
 
-- Truth: Phase 5 has a source-backed validation bench that reuses the runtime status/provenance surface and can fail fast when trusted coefficient behavior drifts outside documented tolerances.
-  Result: `gaps_found`
-  Evidence:
-  - The harness does reuse the runtime solver and outcome surface in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:297`.
-  - The harness distinguishes runtime-status failures from tolerance failures in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:322`.
-  - Gap: the reference fixtures are explicitly labeled representative rather than extracted benchmark values in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/naca0012-tmr-reference.json:12`, `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/naca0012-tmr-reference.json:21`, `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/high-lift-reference.json:12`, and `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/high-lift-reference.json:21`.
-  - Gap: tolerances are effectively non-gating in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/benchmark-manifest.json:34` and `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/benchmark-manifest.json:72` with `liftAbs = 1000000.0`, `dragAbs = 1000000.0`, `cxAbs = 10.0`, and `cyAbs = 10.0`, while the same fixtures use coefficient magnitudes near `0.02` to `2.1`. This means the checked-in gate would not catch realistic drift.
+- Truth: Phase 5 has a source-backed validation bench that reuses the runtime status and provenance surface and can fail fast when trusted coefficient behavior drifts outside documented tolerances.
+  - Result: `gaps_found`
+  - Evidence:
+    - The harness reuses the runtime solver and outcome surface by building `SimulationCase`, calling `solver.Run(...)`, then `solver.CreateSingleRunOutcome(...)` in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:325`.
+    - The harness computes explicit per-point pass/fail state and exposes case-level failure via `ValidationBenchmarkCaseResult.Passed` in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:279`.
+    - Out-of-tolerance points are classified as `ValidationComparisonStatus.ToleranceExceeded` in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:417`.
+    - Gap: the checked-in benchmark test class does not assert that the declared gating cases have `result.Passed == true`. Instead it asserts that at least one point is `ToleranceExceeded` and that artifacts were written in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs:132`.
+    - Gap: because the suite passes while the gating corpus still contains out-of-tolerance public-reference results, the benchmark lane is currently a detector/reporting lane rather than a blocking drift gate.
 
-- Truth: Benchmark cases explicitly map published Mach, Reynolds, and alpha conditions into runtime inputs, with source pedigree preserved for review.
-  Result: `gaps_found`
-  Evidence:
-  - The manifest records source kind, source URL, published Mach/Reynolds values, runtime reference chord, speed policy, and notes in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/benchmark-manifest.json:4`.
-  - `ValidationBenchmarkConditionMapping.Resolve(...)` turns those declarations into runtime speed, achieved Mach, and achieved Reynolds in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:87`.
-  - Gap: the condition mapping and pedigree are explicit, but the benchmark coefficient values themselves are still representative placeholders rather than traceable extracted public-reference data.
+- Truth: benchmark cases explicitly map published Mach, Reynolds, and alpha conditions into runtime inputs, with source pedigree preserved for review.
+  - Result: `passed`
+  - Evidence:
+    - `ValidationBenchmarkConditionMapping.Resolve(...)` converts published conditions into runtime speed, achieved Mach, and achieved Reynolds in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:54`.
+    - The manifest records source kind, source URL, mapping policy, reference chord, and per-case tolerances in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/benchmark-manifest.json:4` and `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/benchmark-manifest.json:42`.
+    - The NACA 0012 and multi-element fixtures now record point-level `sourceReference` metadata, extraction method, and notes in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/naca0012-tmr-reference.json:12` and `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/high-lift-reference.json:12`.
+    - Fixture coverage rejects placeholder or representative wording in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs:47`.
 
-- Truth: Human-readable paired polar artifacts and machine-readable numerical summaries are generated outside runtime DTOs from the same validation data that drives the gate.
-  Result: `passed`
-  Evidence:
-  - JSON, Markdown, and CSV artifacts are generated from one shared `ValidationBenchmarkCaseResult` payload in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkReportWriter.cs:34`.
-  - The paired-polar SVG is generated from the same point results in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkPlotWriter.cs:9`.
-  - Artifact existence and synchronized point counts are asserted in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs:55`.
+- Truth: human-readable paired polar artifacts and machine-readable numerical summaries are generated outside runtime DTOs from the same validation data that drives the gate.
+  - Result: `passed`
+  - Evidence:
+    - `ValidationBenchmarkPointResult` carries metrics, tolerances, tolerance margins, status, and status detail in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:267`.
+    - JSON, Markdown, CSV, and SVG writers consume that shared comparison payload through `ValidationBenchmarkCaseResult` in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkReportWriter.cs:34` and `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkPlotWriter.cs:9`.
+    - Artifact tests assert the synchronized presence of `sourceReference`, tolerances, tolerance margins, expected status, and remaining margins in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs:135`.
+
+### 05-03 Live Invalid-State Divergence
+
+- Truth: invalid or non-finite live solver states are surfaced through the real `Diverged` runtime path instead of throwing before an explicit terminal outcome is produced.
+  - Result: `passed`
+  - Evidence:
+    - The solver now creates divergence decisions from invalid live state in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:597` and `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:629`.
+    - `SurfaceForceIntegrator.TryIntegrate(...)` returns `false` instead of throwing on non-finite force outputs in `src/CustomFoilSolver.Numerics/Surface/SurfaceForceIntegrator.cs:79`.
+    - Restart-path divergence is covered in `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentFlowSolverTests.cs:55` and outcome mapping is covered in `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentFlowSolverTests.cs:78`.
+
+- Truth: the Phase 5 runtime outcome surface preserves truthful evidence and provenance for diverged runs while still withholding fabricated aerodynamic outputs.
+  - Result: `passed`
+  - Evidence:
+    - Diverged outcomes retain evidence and provenance while `Outputs` stays `null` in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:378`.
+    - Runtime tests exercise that behavior in `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentFlowSolverTests.cs:78`.
+
+### 05-04 Public-Reference Traceability And Tolerances
+
+- Truth: the checked-in benchmark reference values are traceable extracted public-reference data rather than representative placeholders.
+  - Result: `passed`
+  - Evidence:
+    - The NACA 0012 fixture uses direct-transcription notes and source rows in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/naca0012-tmr-reference.json:12`.
+    - The high-lift fixture records figure-derived and interpolated points explicitly in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/high-lift-reference.json:12`.
+    - Regression coverage rejects placeholder wording in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs:65`.
+
+- Truth: benchmark tolerances are realistic, metric-specific, and tight enough to fail on meaningful drift while remaining reviewable by source and case.
+  - Result: `passed`
+  - Evidence:
+    - Manifest tolerances are finite and metric-specific in `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/benchmark-manifest.json:34` and `tests/CustomFoilSolver.Numerics.Tests/Fixtures/Validation/benchmark-manifest.json:72`.
+    - Coverage constrains those bands to realistic ranges in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs:97`.
+
+- Truth: validation reports and artifacts expose source pedigree, expected status, achieved status, and tolerance margins from the same comparison payload that drives the gate.
+  - Result: `passed`
+  - Evidence:
+    - The benchmark conventions note requires source pedigree, expected versus actual status, and remaining margin in `docs/validation-benchmark-conventions.md:12`.
+    - Harness payloads carry source reference and tolerance margin objects in `tests/CustomFoilSolver.Numerics.Tests/TestSupport/ValidationBenchmarkHarness.cs:261`.
+    - Artifact tests assert `"Expected Status"` and `"Remaining Margin"` appear in generated outputs in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs:153`.
 
 ## Requirement Evaluation
 
 - `SOLV-03`
-  Result: `gaps_found`
-  Evidence:
-  - Explicit statuses are modeled and tested for converged, stalled, diverged, and iteration-limit behavior in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:7` and `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentTerminationClassifierTests.cs:8`.
-  - The live solver does early-stop and surfaces terminal evidence in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:227`.
-  - Gap: invalid/non-finite states are not classified in the live solver path, so not every run is guaranteed to return an explicit terminal status.
+  - Result: `passed`
+  - Evidence:
+    - Explicit solve status is modeled in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:7`.
+    - The classifier covers `Converged`, `Stalled`, `Diverged`, and `IterationLimitReached` in `src/CustomFoilSolver.Numerics/Solvers/TurbulentTerminationClassifier.cs:20`.
+    - The live solver path now returns `Diverged` for invalid states instead of throwing, as exercised by `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentFlowSolverTests.cs:55`.
 
 - `SOLV-04`
-  Result: `passed`
-  Evidence:
-  - Per-iteration force totals are captured inside the turbulence loop using `SurfaceForceIntegrator` in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:245`.
-  - Residual and force histories are preserved in both `TurbulentSolveState` and `SingleRunOutcome` at `src/CustomFoilSolver.Numerics/Solvers/TurbulentSolveState.cs:109` and `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:145`.
-  - Test coverage confirms evidence capture and iteration-cap reporting in `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentFlowSolverTests.cs:11`.
+  - Result: `passed`
+  - Evidence:
+    - Residual history and force history are first-class evidence in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:145`.
+    - The solver captures per-iteration force totals inside the loop before classification in `src/CustomFoilSolver.Numerics/Solvers/TurbulentFlowSolver.cs:331`.
+    - Force/evidence persistence is covered in `tests/CustomFoilSolver.Numerics.Tests/Solvers/TurbulentFlowSolverTests.cs:12`.
 
 - `RESU-05`
-  Result: `passed`
-  Evidence:
-  - Result provenance includes medium, operating conditions, derived Mach/Reynolds, mesh assumptions, and frozen coefficient conventions in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:157`.
-  - The single-run conventions note documents those semantics in `docs/single-run-output-conventions.md:5`.
-  - Provenance expectations are regression-checked in `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:12`.
+  - Result: `passed`
+  - Evidence:
+    - Provenance includes medium, operating conditions, Mach, chord Reynolds number, mesh assumptions, and reference conventions in `src/CustomFoilSolver.Numerics/Results/SingleRunOutcome.cs:303`.
+    - The runtime conventions note documents those semantics in `docs/single-run-output-conventions.md:3`.
+    - Provenance expectations are regression-checked in `tests/CustomFoilSolver.Numerics.Tests/Results/SingleRunOutcomeTests.cs:13`.
 
 ## Recommended Follow-Up Before Marking Phase 05 Complete
 
-1. Wire invalid/non-finite state detection into `TurbulentFlowSolver.RunCore(...)` before sample DTO construction so those runs return `SolveTerminalStatus.Diverged` instead of throwing.
-2. Replace representative benchmark coefficients with traceable extracted public-reference values.
-3. Tighten benchmark tolerances to realistic per-metric thresholds so the validation lane can actually detect trust drift.
+1. Turn the benchmark lane into an actual failing automated gate for the declared gating corpus by asserting `ValidationBenchmarkCaseResult.Passed` for trusted cases, rather than only asserting that `ToleranceExceeded` was reported.
+2. After that gate is in place, rerun the public-reference corpus and either tighten solver behavior to pass or explicitly downgrade the gating designation for cases that are still intentionally report-only.

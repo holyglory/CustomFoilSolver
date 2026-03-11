@@ -3,10 +3,10 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T16:52:38Z"
+last_updated: "2026-03-11T15:17:08.9306347Z"
 progress:
   total_phases: 5
-  completed_phases: 5
+  completed_phases: 4
   total_plans: 24
   completed_plans: 24
 ---
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 5 is complete; prepare the Phase 6 .NET library API and async integration work with the new trust surface and public-reference gates in place
+**Current focus:** Phase 5 runtime trust work is complete, but benchmark gating still needs one more closure pass before Phase 6 can start
 
 ## Current Position
 
 Phase: 5 of 7 (Validation and Result Trust)
-Plan: 05-04 complete
-Status: Phase 5 complete; Phase 6 planning is next
-Last activity: 2026-03-11 - Executed 05-04 to replace placeholder benchmark fixtures with traceable public references and tighten the drift gate
+Plan: Gap execution complete; verification found one remaining benchmark-gate issue
+Status: Needs one more gap-closure plan
+Last activity: 2026-03-11 - Verification cleared the runtime requirements but found the benchmark gate is still report-only instead of failing declared gating cases
 
-Progress: [##########] 100%
+Progress: [########--] 80%
 
 ## Performance Metrics
 
@@ -169,10 +169,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- The tightened public-reference gates now surface large coefficient drift for both benchmark lanes. This is no longer a trust-gap blocker for Phase 5 because the drift is detected and reported honestly, but solver-fidelity improvement remains future work if the project wants these public gates to pass.
+- The benchmark lane now uses traceable public-reference data and realistic tolerances, but the xUnit coverage still passes by asserting `ToleranceExceeded` was reported instead of making the declared gating cases fail when `ValidationBenchmarkCaseResult.Passed` is false.
 
 ## Session Continuity
 
-Last session: 2026-03-11 18:52 +02:00
-Stopped at: Completed 05-04-PLAN.md
-Resume file: .planning/ROADMAP.md
+Last session: 2026-03-11 17:17 +02:00
+Stopped at: Phase 5 verification reported one remaining benchmark-gate gap
+Resume file: .planning/phases/05-validation-and-result-trust/05-VERIFICATION.md
