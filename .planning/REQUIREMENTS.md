@@ -30,7 +30,7 @@
 
 - [x] **SOLV-01**: User can run a steady 2D RANS solve using the standard k-omega turbulence model
 - [x] **SOLV-02**: User can run a steady 2D RANS solve using the SST k-omega turbulence model
-- [x] **SOLV-03**: User receives explicit solve status for each run, including converged, stalled, diverged, or iteration-limit reached
+- [ ] **SOLV-03**: User receives explicit solve status for each run, including converged, stalled, diverged, or iteration-limit reached
 - [x] **SOLV-04**: User can retrieve solver diagnostics that include residual history and force-stabilization evidence for a run
 
 ### Results
@@ -108,7 +108,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RESU-02 | Phase 4 | Complete |
 | RESU-03 | Phase 4 | Complete |
 | RESU-04 | Phase 4 | Complete |
-| SOLV-03 | Phase 5 | Complete |
+| SOLV-03 | Phase 5 | Pending |
 | SOLV-04 | Phase 5 | Complete |
 | RESU-05 | Phase 5 | Complete |
 | API-01 | Phase 6 | Pending |
@@ -126,4 +126,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-10*
-*Last updated: 2026-03-11 after 05-02 benchmark validation corpus and trust gates*
+*Last updated: 2026-03-11 after Phase 05 verification reported remaining gaps*
