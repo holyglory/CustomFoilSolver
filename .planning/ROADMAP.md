@@ -112,7 +112,7 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 06-01-PLAN.md - Create the host-facing facade project, single-case contract family, and orchestration backbone.
+- [x] 06-01-PLAN.md - Create the host-facing facade project, single-case contract family, and orchestration backbone.
 - [ ] 06-02-PLAN.md - Thread honest cancellation through setup and solve seams, then freeze single-case progress and API conventions.
 - [ ] 06-03-PLAN.md - Add thin async polar sweep orchestration, finalize sweep contracts, and freeze safe setup reuse boundaries.
 
@@ -142,5 +142,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
 | 4. Turbulence Solvers and Single-Case Outputs | 3/3 | Complete | 2026-03-11 |
 | 5. Validation and Result Trust | 5/5 | Complete | 2026-03-11 |
-| 6. .NET Library API and Async Integration | 0/3 | Planned | - |
+| 6. .NET Library API and Async Integration | 1/3 | In progress | - |
 | 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |
