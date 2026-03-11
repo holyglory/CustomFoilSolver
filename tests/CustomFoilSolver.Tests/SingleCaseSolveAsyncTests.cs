@@ -1,16 +1,91 @@
-using CustomFoilSolver.Contracts;
-using CustomFoilSolver.Progress;
-using CustomFoilSolver.Services;
 using CustomFoilSolver.Cases.Contracts;
+using CustomFoilSolver.Cases.Diagnostics;
+using CustomFoilSolver.Contracts;
+using CustomFoilSolver.Geometry.Diagnostics;
 using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Diagnostics;
 using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Solvers;
+using CustomFoilSolver.Progress;
+using CustomFoilSolver.Services;
 
 namespace CustomFoilSolver.Tests;
 
 public sealed class SingleCaseSolveAsyncTests
 {
+    [Fact]
+    public async Task RunSingleAsync_returns_completed_branch_for_accepted_raw_selig_input()
+    {
+        var solver = new CustomFoilSolverFacade();
+        var request = CreateBaselineRequest(
+            LoadGeometryFixture(Path.Combine("Geometry", "Corpus", "uiuc-clarky.dat")),
+            solverOptions: new TurbulentFlowSolverOptions(IterationCount: 1, WarmStartIterations: 1));
+
+        var result = await solver.RunSingleAsync(request);
+
+        var completed = Assert.IsType<SingleCaseSolveResult.Completed>(result);
+        Assert.Equal(SolveTerminalStatus.IterationLimitReached, completed.Status);
+        Assert.Null(completed.Outputs);
+        Assert.NotNull(completed.AdvancedDetail);
+        Assert.Equal(completed.Status, completed.AdvancedDetail!.Status);
+        Assert.NotEmpty(completed.AdvancedDetail.Evidence.ResidualHistory);
+    }
+
+    [Fact]
+    public async Task RunSingleAsync_returns_geometry_rejected_branch_for_invalid_geometry()
+    {
+        var solver = new CustomFoilSolverFacade();
+        var request = CreateBaselineRequest(LoadGeometryFixture(Path.Combine("Geometry", "Invalid", "bow-tie.dat")));
+
+        var result = await solver.RunSingleAsync(request);
+
+        var rejected = Assert.IsType<SingleCaseSolveResult.GeometryRejected>(result);
+        Assert.False(rejected.Geometry.Accepted);
+        Assert.Contains(
+            rejected.Geometry.Diagnostics.Errors,
+            diagnostic => diagnostic.Code == GeometryDiagnosticCodes.TopologySelfIntersection);
+    }
+
+    [Fact]
+    public async Task RunSingleAsync_returns_mesh_rejected_branch_for_unsafe_mesh_override()
+    {
+        var solver = new CustomFoilSolverFacade();
+        var request = CreateBaselineRequest(
+            LoadGeometryFixture(Path.Combine("Geometry", "Corpus", "uiuc-clarky.dat")),
+            meshOverrides: new MeshGenerationOverrides(FarfieldRadiusInReferenceChords: 5.0));
+
+        var result = await solver.RunSingleAsync(request);
+
+        var rejected = Assert.IsType<SingleCaseSolveResult.MeshRejected>(result);
+        Assert.False(rejected.Mesh.Accepted);
+        Assert.Contains(
+            rejected.Mesh.Diagnostics.Errors,
+            diagnostic => diagnostic.Code == MeshDiagnosticCodes.UnsafeOverrideRejected);
+    }
+
+    [Fact]
+    public async Task RunSingleAsync_returns_case_rejected_branch_for_invalid_medium_inputs()
+    {
+        var solver = new CustomFoilSolverFacade();
+        var invalidMedium = WorkingMediumDefinition.Custom(
+            "Broken medium",
+            densityKilogramsPerCubicMeter: -1.0,
+            dynamicViscosityPascalSeconds: 1.0e-5,
+            referenceSpeedOfSoundMetersPerSecond: 340.0);
+        var request = CreateBaselineRequest(
+            LoadGeometryFixture(Path.Combine("Geometry", "Corpus", "uiuc-clarky.dat")),
+            medium: invalidMedium);
+
+        var result = await solver.RunSingleAsync(request);
+
+        var rejected = Assert.IsType<SingleCaseSolveResult.CaseRejected>(result);
+        Assert.False(rejected.Preflight.Accepted);
+        Assert.Contains(
+            rejected.Preflight.Diagnostics.Errors,
+            diagnostic => diagnostic.Code == CaseDiagnosticCodes.MediumDensityInvalid);
+    }
+
     [Fact]
     public void SingleCaseSolveRequest_composes_existing_leaf_contracts_and_freezes_host_signature()
     {
@@ -72,5 +147,49 @@ public sealed class SingleCaseSolveAsyncTests
         Assert.NotNull(method);
         Assert.Equal(typeof(IProgress<SolverProgress>), method!.GetParameters()[1].ParameterType);
         Assert.Equal(typeof(CancellationToken), method.GetParameters()[2].ParameterType);
+    }
+
+    private static SingleCaseSolveRequest CreateBaselineRequest(
+        string rawGeometry,
+        WorkingMediumDefinition? medium = null,
+        MeshGenerationOverrides? meshOverrides = null,
+        TurbulentFlowSolverOptions? solverOptions = null)
+    {
+        return new SingleCaseSolveRequest(
+            new GeometryImportRequest(
+                physicalReferenceChord: 1.0,
+                elements:
+                [
+                    new GeometryElementInput(
+                        "main",
+                        rawGeometry,
+                        "fixture.dat")
+                ],
+                sectionName: "Fixture"),
+            MeshGenerationPreset.SolverDefault,
+            meshOverrides,
+            MeshOperatingPointHint: null,
+            medium ?? WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
+            new FreestreamDefinition(32.0, 4.0),
+            TurbulenceModelKind.StandardKOmega,
+            Initialization: null,
+            solverOptions ?? new TurbulentFlowSolverOptions(IterationCount: 1, WarmStartIterations: 1));
+    }
+
+    private static string LoadGeometryFixture(string relativePath)
+    {
+        return File.ReadAllText(Path.Combine(GeometryFixtureRoot(), relativePath));
+    }
+
+    private static string GeometryFixtureRoot()
+    {
+        return Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory,
+            "..",
+            "..",
+            "..",
+            "..",
+            "CustomFoilSolver.Geometry.Tests",
+            "Fixtures"));
     }
 }
