@@ -26,8 +26,8 @@ public sealed record TurbulenceStepMetrics(
 public class StandardKOmegaModel
 {
     protected const double BetaStar = 0.09;
-    private const double KFloor = 1.0e-8;
-    private const double OmegaFloor = 1.0e-6;
+    protected const double KFloor = 1.0e-8;
+    protected const double OmegaFloor = 1.0e-6;
 
     public virtual TurbulenceModelKind ModelKind => TurbulenceModelKind.StandardKOmega;
 
@@ -182,7 +182,7 @@ public class StandardKOmegaModel
         return current + (relaxationFactor * (target - current));
     }
 
-    private static double ComputeWallLimitedOmega(
+    protected static double ComputeWallLimitedOmega(
         SimulationCase simulationCase,
         double wallDistanceMeters,
         double density)

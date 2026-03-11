@@ -342,7 +342,8 @@ public sealed class TurbulentFlowSolver
         return modelKind switch
         {
             TurbulenceModelKind.StandardKOmega => new StandardKOmegaModel(),
-            _ => throw new NotSupportedException($"Turbulence model '{modelKind}' is not available until later Phase 4 waves."),
+            TurbulenceModelKind.SstKOmega => new SstKOmegaModel(),
+            _ => throw new NotSupportedException($"Turbulence model '{modelKind}' is not supported."),
         };
     }
 }

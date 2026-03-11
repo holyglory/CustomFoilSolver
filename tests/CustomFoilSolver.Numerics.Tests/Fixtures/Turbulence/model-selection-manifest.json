@@ -1,0 +1,56 @@
+{
+  "cases": [
+    {
+      "name": "standard-single",
+      "flowCase": "accepted-baseline-single",
+      "modelKind": "StandardKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "wilcox-2006-standard-k-omega",
+        "warningCodes": [
+          "SOLV_WALL_RESOLUTION_WARNING"
+        ],
+        "usesDocumentedDefaultInitialization": true
+      }
+    },
+    {
+      "name": "sst-single",
+      "flowCase": "accepted-baseline-single",
+      "modelKind": "SstKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "menter-2003-sst-k-omega",
+        "warningCodes": [
+          "SOLV_WALL_RESOLUTION_WARNING"
+        ],
+        "usesDocumentedDefaultInitialization": true
+      }
+    },
+    {
+      "name": "standard-warning-multi",
+      "flowCase": "warning-baseline-multi",
+      "modelKind": "StandardKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "wilcox-2006-standard-k-omega",
+        "warningCodes": [
+          "FLOW_MACH_LIMIT_EXCEEDED_WARNING"
+        ],
+        "usesDocumentedDefaultInitialization": true
+      }
+    },
+    {
+      "name": "sst-warning-multi",
+      "flowCase": "warning-baseline-multi",
+      "modelKind": "SstKOmega",
+      "iterations": 4,
+      "expected": {
+        "modelId": "menter-2003-sst-k-omega",
+        "warningCodes": [
+          "FLOW_MACH_LIMIT_EXCEEDED_WARNING"
+        ],
+        "usesDocumentedDefaultInitialization": true
+      }
+    }
+  ]
+}
