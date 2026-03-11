@@ -184,17 +184,42 @@ public sealed class ValidationBenchmarkBenchTests
             Assert.Equal(
                 artifact.PointCount,
                 jsonRoot.GetProperty("points").GetArrayLength());
+            Assert.True(jsonRoot.TryGetProperty("gateMode", out _));
             Assert.False(string.IsNullOrWhiteSpace(jsonRoot.GetProperty("referenceSource").GetProperty("sourceId").GetString()));
             Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("sourceReference", out _));
             Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("tolerances", out _));
             Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("toleranceMargins", out _));
+            Assert.Contains("Gate Mode", markdown, StringComparison.Ordinal);
             Assert.Contains("Remaining Margin", markdown, StringComparison.Ordinal);
             Assert.Contains("Expected Status", markdown, StringComparison.Ordinal);
+            Assert.Contains("non-blocking", markdown, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("gateMode", csv, StringComparison.Ordinal);
             Assert.Contains("sourceId", csv, StringComparison.Ordinal);
             Assert.Contains("liftRemainingMargin", csv, StringComparison.Ordinal);
             Assert.Contains("Source:", svg, StringComparison.Ordinal);
             Assert.Contains("Expected -> Actual", svg, StringComparison.Ordinal);
         });
+    }
+
+    [Fact]
+    public void Declared_blocking_cases_must_pass_while_report_only_cases_remain_diagnostic()
+    {
+        var manifest = ValidationBenchmarkHarness.LoadManifest();
+        var harness = new ValidationBenchmarkHarness();
+        var blockingResults = manifest.Cases
+            .Where(candidate => candidate.IsBlockingGate)
+            .Select(harness.RunCase)
+            .ToArray();
+        var reportOnlyResults = manifest.Cases
+            .Where(candidate => candidate.IsReportOnly)
+            .Select(harness.RunCase)
+            .ToArray();
+
+        Assert.NotEmpty(reportOnlyResults);
+        Assert.All(blockingResults, result => Assert.True(result.Passed, $"Blocking benchmark case '{result.BenchmarkCase.CaseId}' must pass its declared gate."));
+        Assert.Contains(
+            reportOnlyResults.SelectMany(result => result.Points),
+            point => point.Status != ValidationComparisonStatus.Passed);
     }
 
     private static string RepoRoot()
