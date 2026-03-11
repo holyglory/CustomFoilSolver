@@ -214,6 +214,7 @@ public sealed class TurbulentFlowSolver
             snapshot,
             turbulenceSnapshot,
             wallDistance,
+            options.IterationCount,
             historySnapshot,
             warningSnapshot);
 
@@ -226,6 +227,7 @@ public sealed class TurbulentFlowSolver
             flowModel,
             freestreamBoundary,
             model.ModelId,
+            options.IterationCount,
             historySnapshot,
             restartHandle,
             warningSnapshot);

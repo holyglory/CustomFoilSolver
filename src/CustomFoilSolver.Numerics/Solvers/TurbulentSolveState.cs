@@ -64,6 +64,7 @@ public sealed record TurbulentRestartHandle(
     FlowFieldState Fields,
     TurbulenceFieldState TurbulenceFields,
     WallDistanceField WallDistance,
+    int IterationLimit,
     IReadOnlyList<TurbulentIterationSample> IterationHistory,
     IReadOnlyList<CaseValidationDiagnostic> Warnings)
 {
@@ -81,6 +82,10 @@ public sealed record TurbulentRestartHandle(
 
     public WallDistanceField WallDistance { get; } = WallDistance ?? throw new ArgumentNullException(nameof(WallDistance));
 
+    public int IterationLimit { get; } = IterationLimit > 0
+        ? IterationLimit
+        : throw new ArgumentOutOfRangeException(nameof(IterationLimit), "Iteration limit must be positive.");
+
     public IReadOnlyList<TurbulentIterationSample> IterationHistory { get; } = IterationHistory ?? throw new ArgumentNullException(nameof(IterationHistory));
 
     public IReadOnlyList<CaseValidationDiagnostic> Warnings { get; } = Warnings ?? throw new ArgumentNullException(nameof(Warnings));
@@ -97,6 +102,7 @@ public sealed record TurbulentSolveState(
     LowMachFlowModel FlowModel,
     FreestreamBoundaryCondition FreestreamBoundary,
     string ModelId,
+    int IterationLimit,
     IReadOnlyList<TurbulentIterationSample> IterationHistory,
     TurbulentRestartHandle RestartHandle,
     IReadOnlyList<CaseValidationDiagnostic> Warnings)
@@ -122,6 +128,10 @@ public sealed record TurbulentSolveState(
     public string ModelId { get; } = string.IsNullOrWhiteSpace(ModelId)
         ? throw new ArgumentException("Model id is required.", nameof(ModelId))
         : ModelId;
+
+    public int IterationLimit { get; } = IterationLimit > 0
+        ? IterationLimit
+        : throw new ArgumentOutOfRangeException(nameof(IterationLimit), "Iteration limit must be positive.");
 
     public IReadOnlyList<TurbulentIterationSample> IterationHistory { get; } = IterationHistory ?? throw new ArgumentNullException(nameof(IterationHistory));
 

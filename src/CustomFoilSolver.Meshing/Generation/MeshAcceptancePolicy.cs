@@ -35,7 +35,9 @@ public sealed class MeshAcceptancePolicy
             wallSpacing,
             surfaces.SectionReferenceChord,
             warningsIssued: false,
-            overrideSummary: BuildOverrideSummary(request.Overrides));
+            overrideSummary: BuildOverrideSummary(request.Overrides),
+            referenceConventions: MeshReferenceConventions.FromGeometryReference(
+                request.Section.ReferenceMetadata ?? throw new InvalidOperationException("Mesh generation requires section reference metadata.")));
 
         return new MeshGenerationResult(
             Accepted: false,

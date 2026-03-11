@@ -219,13 +219,54 @@ public sealed record MeshRefinementRecipe(
         : DeterministicSignature;
 }
 
+public sealed record MeshReferenceConventions(
+    double ReferenceArea,
+    double UnitSpan,
+    string ChordSource,
+    string AreaConvention,
+    string AxisConvention)
+{
+    public double ReferenceArea { get; } = ReferenceArea > 0.0
+        ? ReferenceArea
+        : throw new ArgumentOutOfRangeException(nameof(ReferenceArea), "Reference area must be positive.");
+
+    public double UnitSpan { get; } = UnitSpan > 0.0
+        ? UnitSpan
+        : throw new ArgumentOutOfRangeException(nameof(UnitSpan), "Unit span must be positive.");
+
+    public string ChordSource { get; } = string.IsNullOrWhiteSpace(ChordSource)
+        ? throw new ArgumentException("Chord source is required.", nameof(ChordSource))
+        : ChordSource;
+
+    public string AreaConvention { get; } = string.IsNullOrWhiteSpace(AreaConvention)
+        ? throw new ArgumentException("Area convention is required.", nameof(AreaConvention))
+        : AreaConvention;
+
+    public string AxisConvention { get; } = string.IsNullOrWhiteSpace(AxisConvention)
+        ? throw new ArgumentException("Axis convention is required.", nameof(AxisConvention))
+        : AxisConvention;
+
+    public static MeshReferenceConventions FromGeometryReference(GeometryReferenceMetadata referenceMetadata)
+    {
+        ArgumentNullException.ThrowIfNull(referenceMetadata);
+
+        return new MeshReferenceConventions(
+            referenceMetadata.ReferenceArea,
+            referenceMetadata.UnitSpan,
+            referenceMetadata.ChordSource,
+            referenceMetadata.AreaConvention,
+            referenceMetadata.AxisConvention);
+    }
+}
+
 public sealed record MeshRecipeMetadata(
     MeshGenerationPreset Preset,
     MeshWallSpacingAssumption WallSpacing,
     double ReferenceChord,
     bool WarningsIssued,
     string OverrideSummary,
-    MeshRefinementRecipe Refinement)
+    MeshRefinementRecipe Refinement,
+    MeshReferenceConventions ReferenceConventions)
 {
     public MeshGenerationPreset Preset { get; } = Enum.IsDefined(Preset)
         ? Preset
@@ -243,13 +284,16 @@ public sealed record MeshRecipeMetadata(
 
     public MeshRefinementRecipe Refinement { get; } = Refinement ?? throw new ArgumentNullException(nameof(Refinement));
 
+    public MeshReferenceConventions ReferenceConventions { get; } = ReferenceConventions ?? throw new ArgumentNullException(nameof(ReferenceConventions));
+
     public static MeshRecipeMetadata ForAcceptedMesh(
         MeshGenerationPreset preset,
         MeshWallSpacingAssumption wallSpacing,
         double referenceChord,
         bool warningsIssued,
         string overrideSummary,
-        MeshRefinementRecipe? refinement = null)
+        MeshRefinementRecipe? refinement = null,
+        MeshReferenceConventions? referenceConventions = null)
     {
         return new MeshRecipeMetadata(
             preset,
@@ -257,7 +301,8 @@ public sealed record MeshRecipeMetadata(
             referenceChord,
             warningsIssued,
             overrideSummary,
-            refinement ?? MeshRefinementRecipe.Empty);
+            refinement ?? MeshRefinementRecipe.Empty,
+            referenceConventions ?? throw new ArgumentNullException(nameof(referenceConventions), "Reference conventions are required."));
     }
 }
 

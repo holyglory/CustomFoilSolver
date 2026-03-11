@@ -44,7 +44,9 @@ public sealed class SectionMesher
             sizing.Recipe.ReferenceChord,
             diagnostics.HasEvents,
             sizing.Recipe.OverrideSummary,
-            CreateRefinementRecipe(wakePlan, gapPlan));
+            CreateRefinementRecipe(wakePlan, gapPlan),
+            MeshReferenceConventions.FromGeometryReference(
+                request.Section.ReferenceMetadata ?? throw new InvalidOperationException("Accepted mesh generation requires section reference metadata.")));
 
         var mesh = new SolverMesh(
             clipped.Cells,

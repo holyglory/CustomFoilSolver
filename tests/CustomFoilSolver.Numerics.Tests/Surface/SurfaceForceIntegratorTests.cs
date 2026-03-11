@@ -111,6 +111,7 @@ public sealed class SurfaceForceIntegratorTests
             fields.Clone(),
             turbulence.Clone(),
             wallDistance,
+            1,
             [],
             warnings);
 
@@ -125,6 +126,7 @@ public sealed class SurfaceForceIntegratorTests
             modelKind == TurbulenceModelKind.SstKOmega
                 ? "menter-2003-sst-k-omega"
                 : "wilcox-2006-standard-k-omega",
+            1,
             [],
             restartHandle,
             warnings);

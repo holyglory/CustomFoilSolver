@@ -65,7 +65,13 @@ internal static class NumericsTestCaseFactory
                 Notes: "Phase 4 wall-aware unit test mesh"),
             referenceChord: 1.0,
             warningsIssued: targetWallYPlus > 1.0,
-            overrideSummary: "Test support mesh");
+            overrideSummary: "Test support mesh",
+            referenceConventions: new MeshReferenceConventions(
+                ReferenceArea: 1.0,
+                UnitSpan: 1.0,
+                ChordSource: "ExplicitPhysicalChord",
+                AreaConvention: "ReferenceChordTimesUnitSpan",
+                AxisConvention: "CanonicalFreestreamPositiveX"));
 
         var mesh = new SolverMesh(
             Cells: [new SolverCell(0, [0, 1, 2], SolverCellType.CutCell)],
