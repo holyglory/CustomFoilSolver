@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-10T23:35:09Z"
+last_updated: "2026-03-11T00:07:31Z"
 progress:
   total_phases: 4
   completed_phases: 3
   total_plans: 20
-  completed_plans: 17
+  completed_plans: 18
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 4 is planned; executing turbulence models and single-case outputs is next
+**Current focus:** Phase 4 is in execution; the SST model-selection wave is next
 
 ## Current Position
 
 Phase: 4 of 7 (Turbulence Solvers and Single-Case Outputs)
-Plan: 3 planned in current phase
-Status: Ready for execution
-Last activity: 2026-03-11 - Planned Phase 4 into three execution waves covering turbulence infrastructure, SST model selection, and single-run outputs
+Plan: 1 of 3 completed in current phase
+Status: In progress
+Last activity: 2026-03-11 - Completed 04-01 with turbulence contracts, wall-distance support, and the standard k-omega raw solve surface
 
-Progress: [#######---] 75%
+Progress: [#########-] 90%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 17
+- Total plans completed: 18
 - Average duration: 8 min
-- Total execution time: 3.3 hours
+- Total execution time: 3.8 hours
 
 **By Phase:**
 
@@ -44,7 +44,7 @@ Progress: [#######---] 75%
 | 02-airfoil-aware-meshing | 7 | 103 min | 15 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-05 (33 min), 02-06 (17 min), 02-07 (19 min), 03-01 (7 min), 03-02 (14 min)
+- Last 5 plans: 02-06 (17 min), 02-07 (19 min), 03-01 (7 min), 03-02 (14 min), 04-01 (29 min)
 - Trend: Stable
 - Phase 01-geometry-foundations P01 | 11 min | 2 tasks | 9 files |
 | Phase 01-geometry-foundations P02 | 4 min | 2 tasks | 8 files |
@@ -130,6 +130,8 @@ Recent decisions affecting current work:
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: The hot numerics path now consumes an immutable ControlVolumeMesh with compact cell-face offsets, face metrics, and boundary-zone indices instead of carrying SolverMesh records into operator loops.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: Phase 3 field storage uses mutable double-precision structure-of-arrays buffers for conservative variables, residuals, and face work arrays sized directly from the compact topology.
 - [Phase 03-core-flow-setup-and-low-mach-numerics]: Baseline operator coverage locks uniform-state mass-flux and residual invariants first, leaving turbulence equations and richer physics work for later plans.
+- [Phase 04-turbulence-solvers-and-single-case-outputs]: Turbulent runs warm-start from SteadyFlowSolver instead of duplicating the Phase 3 freestream and restart path.
+- [Phase 04-turbulence-solvers-and-single-case-outputs]: ControlVolumeMesh now preserves face endpoints and body references so wall distance and later surface outputs share one compact topology source.
 
 ### Pending Todos
 
@@ -137,10 +139,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- None currently. Phase 4 is planned and can execute against a verified Phase 3 baseline flow core.
+- None currently. Phase 4 can continue directly into 04-02 on top of a verified standard k-omega baseline.
 
 ## Session Continuity
 
-Last session: 2026-03-11 01:35 +02:00
-Stopped at: Planned Phase 4
-Resume file: .planning/phases/04-turbulence-solvers-and-single-case-outputs/04-01-PLAN.md
+Last session: 2026-03-11 02:07 +02:00
+Stopped at: Completed 04-01
+Resume file: .planning/phases/04-turbulence-solvers-and-single-case-outputs/04-02-PLAN.md

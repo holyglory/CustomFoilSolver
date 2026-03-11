@@ -80,7 +80,7 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 04-01-PLAN.md - Add the explicit turbulence-run contract, wall-distance infrastructure, and wall-resolved standard k-omega path
+- [x] 04-01-PLAN.md - Add the explicit turbulence-run contract, wall-distance infrastructure, and wall-resolved standard k-omega path
 - [ ] 04-02-PLAN.md - Add SST k-omega and explicit shared model-selection plumbing on the common turbulence surface
 - [ ] 04-03-PLAN.md - Add aerodynamic result extraction, body-grouped Cp, and the shared single-run result contract
 
@@ -136,7 +136,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 1. Geometry Foundations | 7/7 | Complete | 2026-03-10 |
 | 2. Airfoil-Aware Meshing | 7/7 | Complete | 2026-03-10 |
 | 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
-| 4. Turbulence Solvers and Single-Case Outputs | 0/3 | Planned | - |
+| 4. Turbulence Solvers and Single-Case Outputs | 1/3 | In Progress | - |
 | 5. Validation and Result Trust | 0/2 | Not started | - |
 | 6. .NET Library API and Async Integration | 0/2 | Not started | - |
 | 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |
