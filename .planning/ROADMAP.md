@@ -92,13 +92,14 @@ Plans:
 1. Every run ends with an explicit terminal state such as converged, stalled, diverged, or iteration-limit reached.
 2. Result objects include residual history, force-stabilization evidence, conventions, and operating-condition provenance.
 3. Benchmark and regression checks can detect numerical drift before users consume misleading coefficients.
-**Plans**: 4 plans
+**Plans**: 5 plans
 
 Plans:
 - [x] 05-01-PLAN.md - Add explicit terminal-status classification, runtime trust evidence, and provenance plumbing
 - [x] 05-02-PLAN.md - Build the source-backed benchmark corpus, validation harness, and drift gates
 - [x] 05-03-PLAN.md - Wire invalid-state divergence through the live runtime solver path
 - [x] 05-04-PLAN.md - Replace placeholder benchmark fixtures with traceable public references and real drift gates
+- [ ] 05-05-PLAN.md - Turn declared benchmark gates into true blocking automation
 
 ### Phase 6: .NET Library API and Async Integration
 **Goal**: Expose the solver as a clean host-ready .NET library with async execution and cancellation.
@@ -139,6 +140,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 2. Airfoil-Aware Meshing | 7/7 | Complete | 2026-03-10 |
 | 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
 | 4. Turbulence Solvers and Single-Case Outputs | 3/3 | Complete | 2026-03-11 |
-| 5. Validation and Result Trust | 4/4 | Gaps found | - |
+| 5. Validation and Result Trust | 4/5 | Gap closure planned | - |
 | 6. .NET Library API and Async Integration | 0/2 | Not started | - |
 | 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |

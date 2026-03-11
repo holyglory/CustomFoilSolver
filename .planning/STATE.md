@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T15:17:08.9306347Z"
+last_updated: "2026-03-11T20:29:44.5868434Z"
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 24
+  total_plans: 25
   completed_plans: 24
 ---
 
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 5 runtime trust work is complete, but benchmark gating still needs one more closure pass before Phase 6 can start
+**Current focus:** Execute the final Phase 5 benchmark-gate closure so declared gating cases become true blocking automation before Phase 6 can start
 
 ## Current Position
 
 Phase: 5 of 7 (Validation and Result Trust)
-Plan: Gap execution complete; verification found one remaining benchmark-gate issue
-Status: Needs one more gap-closure plan
-Last activity: 2026-03-11 - Verification cleared the runtime requirements but found the benchmark gate is still report-only instead of failing declared gating cases
+Plan: 05-05 planned
+Status: Ready for gap execution
+Last activity: 2026-03-11 - Planned the final Phase 5 closure to split gating versus report-only benchmark cases and make declared gating cases fail automation when they do not pass
 
 Progress: [########--] 80%
 
@@ -169,10 +169,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- The benchmark lane now uses traceable public-reference data and realistic tolerances, but the xUnit coverage still passes by asserting `ToleranceExceeded` was reported instead of making the declared gating cases fail when `ValidationBenchmarkCaseResult.Passed` is false.
+- Phase 5 still cannot close until the final benchmark-gate plan is executed and verified; declared gating cases must become actual failing automation rather than report-only checks.
 
 ## Session Continuity
 
-Last session: 2026-03-11 17:17 +02:00
-Stopped at: Phase 5 verification reported one remaining benchmark-gate gap
-Resume file: .planning/phases/05-validation-and-result-trust/05-VERIFICATION.md
+Last session: 2026-03-11 22:29 +02:00
+Stopped at: Final Phase 5 gap closure planned
+Resume file: .planning/phases/05-validation-and-result-trust/05-05-PLAN.md
