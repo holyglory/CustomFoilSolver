@@ -147,7 +147,13 @@ public sealed class MeshQualityEvaluatorTests
             new MeshWallSpacingAssumption("wall-default", 1_000_000.0, 1.0, 0.001, "Conservative"),
             1.0,
             warningsIssued: false,
-            overrideSummary: "Preset only");
+            overrideSummary: "Preset only",
+            referenceConventions: new MeshReferenceConventions(
+                1.0,
+                1.0,
+                "ExplicitPhysicalChord",
+                "ReferenceChordTimesUnitSpan",
+                "CanonicalFreestreamPositiveX"));
 
         return new SolverMesh(
             Cells:

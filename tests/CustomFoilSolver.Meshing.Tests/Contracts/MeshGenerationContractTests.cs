@@ -63,7 +63,13 @@ public sealed class MeshGenerationContractTests
             BoundaryLayerDefaults.ConservativeEnvelope,
             referenceChord: 1.5,
             warningsIssued: false,
-            overrideSummary: "Preset only");
+            overrideSummary: "Preset only",
+            referenceConventions: new MeshReferenceConventions(
+                1.5,
+                1.0,
+                "ExplicitPhysicalChord",
+                "ReferenceChordTimesUnitSpan",
+                "CanonicalFreestreamPositiveX"));
         var mesh = new SolverMesh(
             Cells: [new SolverCell(0, [0, 1, 2], SolverCellType.Fluid)],
             Faces:
