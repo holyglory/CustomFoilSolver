@@ -9,13 +9,7 @@ public sealed class WallDistanceFieldTests
     [Fact]
     public void Build_tracks_the_nearest_wall_zone_for_each_cell()
     {
-        var simulationCase = NumericsTestCaseFactory.CreateSimulationCase(
-            geometryCase: "synthetic-noisy-single",
-            preset: Meshing.Contracts.MeshGenerationPreset.SolverDefault,
-            mediumPreset: WorkingMediumPreset.Air,
-            speedMetersPerSecond: 42.0,
-            angleOfAttackDegrees: 5.0,
-            out var topology);
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
 
         var wallDistance = WallDistanceField.Build(topology);
 

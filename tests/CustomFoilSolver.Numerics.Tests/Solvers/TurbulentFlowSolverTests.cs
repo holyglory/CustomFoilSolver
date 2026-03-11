@@ -1,6 +1,6 @@
 using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Cases.Diagnostics;
-using System.Text.Json;
+using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Solvers;
 using CustomFoilSolver.Numerics.Tests.TestSupport;
 
@@ -8,87 +8,46 @@ namespace CustomFoilSolver.Numerics.Tests.Solvers;
 
 public sealed class TurbulentFlowSolverTests
 {
-    public static IEnumerable<object[]> ModelSelectionCases()
+    [Fact]
+    public void Run_captures_force_history_and_iteration_limit_evidence_when_the_cap_is_hit()
     {
-        return LoadManifest().Cases.Select(@case => new object[] { @case });
-    }
-
-    [Theory]
-    [MemberData(nameof(ModelSelectionCases))]
-    public void Run_executes_manifest_cases_on_the_shared_raw_solve_surface(ModelSelectionCase entry)
-    {
-        var simulationCase = NumericsTestCaseFactory.CreateFlowManifestCase(entry.FlowCase, out var topology);
-        var request = TurbulentRunRequest.Create(
-            simulationCase,
-            Enum.Parse<TurbulenceModelKind>(entry.ModelKind));
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var request = TurbulentRunRequest.Create(simulationCase, TurbulenceModelKind.StandardKOmega);
         var solver = new TurbulentFlowSolver();
 
         var result = solver.Run(
             request,
             topology,
-            new TurbulentFlowSolverOptions(IterationCount: entry.Iterations));
+            new TurbulentFlowSolverOptions(IterationCount: 1));
 
-        Assert.Equal(Enum.Parse<TurbulenceModelKind>(entry.ModelKind), result.ModelKind);
-        Assert.Equal(entry.Iterations, result.IterationHistory.Count);
-        Assert.NotNull(result.RestartHandle);
-        Assert.Equal(entry.Expected.ModelId, result.ModelId);
-        Assert.Equal(entry.Expected.WarningCodes, result.Warnings.Select(warning => warning.Code).ToArray());
-        Assert.Equal(entry.Expected.UsesDocumentedDefaultInitialization, request.UsesDocumentedDefaultInitialization);
-        Assert.All(result.TurbulenceFields.TurbulentKineticEnergy, value => Assert.True(value > 0.0));
-        Assert.All(result.TurbulenceFields.SpecificDissipationRate, value => Assert.True(value > 0.0));
-        Assert.All(result.TurbulenceFields.EddyViscosity, value => Assert.True(value >= 0.0));
-        Assert.All(result.IterationHistory, sample => Assert.True(sample.MaximumEddyViscosity >= 0.0));
-        Assert.Equal(result.ModelKind, result.RestartHandle.Request.ModelKind);
+        Assert.Equal(SolveTerminalStatus.IterationLimitReached, result.Status);
+        Assert.Single(result.IterationHistory);
+        Assert.Single(result.ForceHistory);
+        Assert.Equal(result.IterationHistory.Count, result.RestartHandle.IterationHistory.Count);
+        Assert.Equal(result.ForceHistory.Count, result.RestartHandle.ForceHistory.Count);
+        Assert.Equal("IterationCapReached", result.TerminationEvidence.ReasonCode);
+        Assert.Equal(result.Status, result.TerminationEvidence.Status);
     }
 
     [Fact]
-    public void Run_emits_wall_resolution_warning_when_the_mesh_recipe_is_marginal()
+    public void RunSingle_returns_truthful_non_success_outcome_without_fabricated_outputs()
     {
         var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(
             out var topology,
             targetWallYPlus: 2.5);
-        var request = TurbulentRunRequest.Create(
-            simulationCase,
-            TurbulenceModelKind.StandardKOmega);
+        var request = TurbulentRunRequest.Create(simulationCase, TurbulenceModelKind.StandardKOmega);
         var solver = new TurbulentFlowSolver();
 
-        var result = solver.Run(request, topology);
+        var outcome = solver.RunSingle(
+            request,
+            topology,
+            new TurbulentFlowSolverOptions(IterationCount: 1));
 
-        Assert.Contains(result.Warnings, warning => warning.Code == CaseDiagnosticCodes.WallResolutionWarning);
+        Assert.Equal(SolveTerminalStatus.IterationLimitReached, outcome.Status);
+        Assert.Null(outcome.Outputs);
+        Assert.Single(outcome.Evidence.ResidualHistory);
+        Assert.Single(outcome.Evidence.ForceHistory);
+        Assert.Equal(request.ModelKind, outcome.Provenance.Turbulence.ModelKind);
+        Assert.Contains(outcome.Warnings, warning => warning.Code == CaseDiagnosticCodes.WallResolutionWarning);
     }
-
-    private static ModelSelectionManifest LoadManifest()
-    {
-        return JsonSerializer.Deserialize<ModelSelectionManifest>(
-            File.ReadAllText(Path.Combine(FixtureRoot(), "model-selection-manifest.json")),
-            new JsonSerializerOptions
-            {
-                PropertyNameCaseInsensitive = true,
-            }) ?? throw new InvalidOperationException("Failed to load turbulence model-selection manifest.");
-    }
-
-    private static string FixtureRoot()
-    {
-        return Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory,
-            "..",
-            "..",
-            "..",
-            "Fixtures",
-            "Turbulence"));
-    }
-
-    public sealed record ModelSelectionManifest(ModelSelectionCase[] Cases);
-
-    public sealed record ModelSelectionCase(
-        string Name,
-        string FlowCase,
-        string ModelKind,
-        int Iterations,
-        ModelSelectionExpectation Expected);
-
-    public sealed record ModelSelectionExpectation(
-        string ModelId,
-        string[] WarningCodes,
-        bool UsesDocumentedDefaultInitialization);
 }

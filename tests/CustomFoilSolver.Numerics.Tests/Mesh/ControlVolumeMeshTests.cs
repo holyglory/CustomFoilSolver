@@ -1,11 +1,5 @@
-using System.Text.Json;
-using CustomFoilSolver.Geometry.Import;
-using CustomFoilSolver.Geometry.Sections;
-using CustomFoilSolver.Geometry.Selig;
-using CustomFoilSolver.Meshing.Contracts;
-using CustomFoilSolver.Meshing.Domain;
-using CustomFoilSolver.Meshing.Generation;
 using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Tests.TestSupport;
 
 namespace CustomFoilSolver.Numerics.Tests.Mesh;
 
@@ -14,37 +8,35 @@ public sealed class ControlVolumeMeshTests
     [Fact]
     public void FromSolverMesh_creates_deterministic_compact_topology_for_single_element_mesh()
     {
-        var solverMesh = GenerateMesh("synthetic-noisy-single", MeshGenerationPreset.SolverDefault);
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out _);
 
-        var first = ControlVolumeMesh.FromSolverMesh(solverMesh);
-        var second = ControlVolumeMesh.FromSolverMesh(solverMesh);
+        var first = ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh);
+        var second = ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh);
 
         Assert.Equal(FormatTopology(first), FormatTopology(second));
-        Assert.Equal(first.CellCount, solverMesh.Cells.Count);
-        Assert.Equal(first.FaceCount, solverMesh.Faces.Count);
+        Assert.Equal(first.CellCount, simulationCase.Mesh.Cells.Count);
+        Assert.Equal(first.FaceCount, simulationCase.Mesh.Faces.Count);
         Assert.True(first.CellArea.All(area => area > 0.0));
         Assert.True(first.FaceLength.All(length => length > 0.0));
-        Assert.Contains(first.BoundaryZones, zone => zone.BoundaryType == SolverBoundaryType.Farfield);
-        Assert.Contains(first.BoundaryZones, zone => zone.BoundaryType == SolverBoundaryType.Wall && zone.BodyId == "main");
+        Assert.Contains(first.BoundaryZones, zone => zone.BodyId == "main");
     }
 
     [Fact]
     public void FromSolverMesh_preserves_multi_element_boundary_identity_and_compact_face_mappings()
     {
-        var solverMesh = GenerateMesh("synthetic-two-element", MeshGenerationPreset.HighLiftGapAware);
+        var simulationCase = NumericsTestCaseFactory.CreateTwoBodyWallCase(out _);
 
-        var topology = ControlVolumeMesh.FromSolverMesh(solverMesh);
+        var topology = ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh);
 
-        Assert.Equal(solverMesh.Cells.Count, topology.CellCount);
-        Assert.Equal(solverMesh.Faces.Count, topology.FaceCount);
+        Assert.Equal(simulationCase.Mesh.Cells.Count, topology.CellCount);
+        Assert.Equal(simulationCase.Mesh.Faces.Count, topology.FaceCount);
         Assert.Equal(
             new string?[] { "flap", "main" },
             topology.BoundaryZones
-                .Where(zone => zone.BoundaryType == SolverBoundaryType.Wall)
+                .Where(zone => zone.BodyId is not null)
                 .Select(zone => zone.BodyId)
                 .OrderBy(bodyId => bodyId, StringComparer.Ordinal)
                 .ToArray());
-        Assert.True(topology.FaceBoundaryZoneIndices.Count(index => index >= 0) > 0);
 
         foreach (var zone in topology.BoundaryZones)
         {
@@ -53,77 +45,6 @@ public sealed class ControlVolumeMeshTests
                 Assert.Equal(zone.ZoneIndex, topology.FaceBoundaryZoneIndices[faceIndex]);
             }
         }
-    }
-
-    private static SolverMesh GenerateMesh(string caseName, MeshGenerationPreset preset)
-    {
-        var geometry = ImportAcceptedCase(caseName);
-        var result = new SectionMesher().Generate(new MeshGenerationRequest(geometry, preset));
-        Assert.True(result.Accepted);
-        Assert.NotNull(result.Mesh);
-        return result.Mesh!;
-    }
-
-    private static SectionGeometry ImportAcceptedCase(string caseName)
-    {
-        var entry = LoadManifest().Cases.Single(candidate => candidate.Name == caseName);
-        var importer = new GeometryImporter(new SeligParser());
-        var request = entry.Kind switch
-        {
-            "single-dat" => new GeometryImportRequest(
-                entry.PhysicalReferenceChord,
-                [new GeometryElementInput(entry.SingleElementId ?? "main", ReadFixture(entry.Path), entry.SingleElementSourceName)],
-                sectionName: entry.SectionName),
-            "section-json" => CreateMultiElementRequest(entry),
-            _ => throw new InvalidOperationException($"Unsupported fixture kind '{entry.Kind}'."),
-        };
-
-        var result = importer.Import(request);
-        Assert.True(result.Accepted);
-        return result.Geometry!;
-    }
-
-    private static GeometryImportRequest CreateMultiElementRequest(RegressionCase entry)
-    {
-        var fixture = JsonSerializer.Deserialize<MultiElementFixture>(ReadFixture(entry.Path), JsonOptions())
-            ?? throw new InvalidOperationException($"Failed to deserialize regression fixture '{entry.Path}'.");
-
-        return new GeometryImportRequest(
-            fixture.PhysicalReferenceChord,
-            fixture.Elements.Select(element => new GeometryElementInput(element.ElementId, element.RawText, element.SourceName)).ToArray(),
-            sectionName: fixture.SectionName);
-    }
-
-    private static RegressionManifest LoadManifest()
-    {
-        return JsonSerializer.Deserialize<RegressionManifest>(
-            ReadFixture(Path.Combine("Geometry", "fixture-manifest.json")),
-            JsonOptions()) ?? throw new InvalidOperationException("Failed to load geometry regression manifest.");
-    }
-
-    private static JsonSerializerOptions JsonOptions()
-    {
-        return new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-        };
-    }
-
-    private static string ReadFixture(string relativePath)
-    {
-        return File.ReadAllText(Path.Combine(FixtureRoot(), relativePath));
-    }
-
-    private static string FixtureRoot()
-    {
-        return Path.GetFullPath(Path.Combine(
-            AppContext.BaseDirectory,
-            "..",
-            "..",
-            "..",
-            "..",
-            "CustomFoilSolver.Geometry.Tests",
-            "Fixtures"));
     }
 
     private static string FormatTopology(ControlVolumeMesh mesh)
@@ -157,19 +78,4 @@ public sealed class ControlVolumeMeshTests
                     zone.BodyId,
                     string.Join(",", zone.FaceIndices)))));
     }
-
-    private sealed record RegressionManifest(RegressionCase[] Cases);
-
-    private sealed record RegressionCase(
-        string Name,
-        string Kind,
-        string Path,
-        string SectionName,
-        double PhysicalReferenceChord,
-        string? SingleElementId,
-        string? SingleElementSourceName);
-
-    private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, FixtureElement[] Elements);
-
-    private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
 }

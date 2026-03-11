@@ -3,6 +3,7 @@ using CustomFoilSolver.Numerics.BoundaryConditions;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Physics;
+using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Solvers;
 using CustomFoilSolver.Numerics.Surface;
 using CustomFoilSolver.Numerics.Tests.TestSupport;
@@ -113,6 +114,7 @@ public sealed class SurfaceForceIntegratorTests
             wallDistance,
             1,
             [],
+            [],
             warnings);
 
         return new TurbulentSolveState(
@@ -128,6 +130,18 @@ public sealed class SurfaceForceIntegratorTests
                 : "wilcox-2006-standard-k-omega",
             1,
             [],
+            [],
+            SolveTerminalStatus.IterationLimitReached,
+            new SingleRunTerminationEvidence(
+                SolveTerminalStatus.IterationLimitReached,
+                "IterationCapReached",
+                ResidualWindow: 0,
+                ForceWindow: 0,
+                MinimumIterationsSatisfied: false,
+                ResidualImprovementRatio: null,
+                MaximumRecentForceDelta: null,
+                RunawayGrowthRatio: null,
+                TriggerIteration: 1),
             restartHandle,
             warnings);
     }

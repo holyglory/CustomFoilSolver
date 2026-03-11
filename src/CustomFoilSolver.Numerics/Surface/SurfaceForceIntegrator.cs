@@ -1,4 +1,10 @@
+using CustomFoilSolver.Cases.Contracts;
+using CustomFoilSolver.Numerics.BoundaryConditions;
+using CustomFoilSolver.Numerics.Fields;
+using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Physics;
 using CustomFoilSolver.Numerics.Solvers;
+using CustomFoilSolver.Numerics.Turbulence;
 
 namespace CustomFoilSolver.Numerics.Surface;
 
@@ -46,47 +52,74 @@ public sealed class SurfaceForceIntegrator
     {
         ArgumentNullException.ThrowIfNull(solveState);
 
+        return Integrate(
+            solveState.Case,
+            solveState.Mesh,
+            solveState.Fields,
+            solveState.TurbulenceFields,
+            solveState.WallDistance,
+            solveState.FlowModel,
+            solveState.FreestreamBoundary);
+    }
+
+    public SurfaceForceSummary Integrate(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        TurbulenceFieldState turbulenceFields,
+        WallDistanceField wallDistance,
+        LowMachFlowModel flowModel,
+        FreestreamBoundaryCondition freestreamBoundary)
+    {
+        ArgumentNullException.ThrowIfNull(simulationCase);
+        ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(fields);
+        ArgumentNullException.ThrowIfNull(turbulenceFields);
+        ArgumentNullException.ThrowIfNull(wallDistance);
+        ArgumentNullException.ThrowIfNull(flowModel);
+        ArgumentNullException.ThrowIfNull(freestreamBoundary);
+
         var totalForceX = 0.0;
         var totalForceY = 0.0;
-        var dynamicPressure = ComputeDynamicPressure(solveState);
-        var referenceArea = ComputeReferenceArea(solveState);
+        var dynamicPressure = ComputeDynamicPressure(freestreamBoundary);
+        var referenceArea = ComputeReferenceArea(simulationCase);
 
-        foreach (var surface in solveState.Mesh.GetWallSurfaces())
+        foreach (var surface in mesh.GetWallSurfaces())
         {
             foreach (var faceIndex in surface.OrderedFaceIndices)
             {
-                var cellIndex = solveState.Mesh.FaceLeftCellIndices[faceIndex];
+                var cellIndex = mesh.FaceLeftCellIndices[faceIndex];
                 var staticPressure = SurfaceFieldSampling.ComputeStaticPressure(
-                    solveState.Fields,
+                    fields,
                     cellIndex,
-                    solveState.FlowModel.HeatCapacityRatio);
-                var pressureForce = staticPressure * solveState.Mesh.FaceLength[faceIndex];
-                totalForceX += pressureForce * solveState.Mesh.FaceNormalX[faceIndex];
-                totalForceY += pressureForce * solveState.Mesh.FaceNormalY[faceIndex];
+                    flowModel.HeatCapacityRatio);
+                var pressureForce = staticPressure * mesh.FaceLength[faceIndex];
+                totalForceX += pressureForce * mesh.FaceNormalX[faceIndex];
+                totalForceY += pressureForce * mesh.FaceNormalY[faceIndex];
 
-                var velocityX = solveState.Fields.GetVelocityX(cellIndex);
-                var velocityY = solveState.Fields.GetVelocityY(cellIndex);
-                var normalVelocity = (velocityX * solveState.Mesh.FaceNormalX[faceIndex])
-                    + (velocityY * solveState.Mesh.FaceNormalY[faceIndex]);
-                var tangentVelocityX = velocityX - (normalVelocity * solveState.Mesh.FaceNormalX[faceIndex]);
-                var tangentVelocityY = velocityY - (normalVelocity * solveState.Mesh.FaceNormalY[faceIndex]);
+                var velocityX = fields.GetVelocityX(cellIndex);
+                var velocityY = fields.GetVelocityY(cellIndex);
+                var normalVelocity = (velocityX * mesh.FaceNormalX[faceIndex])
+                    + (velocityY * mesh.FaceNormalY[faceIndex]);
+                var tangentVelocityX = velocityX - (normalVelocity * mesh.FaceNormalX[faceIndex]);
+                var tangentVelocityY = velocityY - (normalVelocity * mesh.FaceNormalY[faceIndex]);
                 var tangentSpeed = Math.Sqrt((tangentVelocityX * tangentVelocityX) + (tangentVelocityY * tangentVelocityY));
                 if (tangentSpeed <= 1.0e-12)
                 {
                     continue;
                 }
 
-                var effectiveViscosity = solveState.Case.Medium.DynamicViscosityPascalSeconds
-                    + solveState.TurbulenceFields.EddyViscosity[cellIndex];
-                var wallDistance = Math.Max(solveState.WallDistance.DistanceToWall[cellIndex], 1.0e-6);
-                var shearStress = effectiveViscosity * tangentSpeed / wallDistance;
-                var scale = shearStress * solveState.Mesh.FaceLength[faceIndex] / tangentSpeed;
+                var effectiveViscosity = simulationCase.Medium.DynamicViscosityPascalSeconds
+                    + turbulenceFields.EddyViscosity[cellIndex];
+                var distanceToWall = Math.Max(wallDistance.DistanceToWall[cellIndex], 1.0e-6);
+                var shearStress = effectiveViscosity * tangentSpeed / distanceToWall;
+                var scale = shearStress * mesh.FaceLength[faceIndex] / tangentSpeed;
                 totalForceX += scale * tangentVelocityX;
                 totalForceY += scale * tangentVelocityY;
             }
         }
 
-        var dragAxis = solveState.Case.Freestream.Direction;
+        var dragAxis = simulationCase.Freestream.Direction;
         var liftAxisX = -dragAxis.Y;
         var liftAxisY = dragAxis.X;
         var drag = (totalForceX * dragAxis.X) + (totalForceY * dragAxis.Y);
@@ -105,13 +138,31 @@ public sealed class SurfaceForceIntegrator
 
     internal static double ComputeReferenceArea(TurbulentSolveState solveState)
     {
-        return solveState.Case.Mesh.Recipe.ReferenceChord;
+        ArgumentNullException.ThrowIfNull(solveState);
+
+        return ComputeReferenceArea(solveState.Case);
+    }
+
+    internal static double ComputeReferenceArea(SimulationCase simulationCase)
+    {
+        ArgumentNullException.ThrowIfNull(simulationCase);
+
+        return simulationCase.Mesh.Recipe.ReferenceChord;
     }
 
     internal static double ComputeDynamicPressure(TurbulentSolveState solveState)
     {
-        var speed = solveState.FreestreamBoundary.SpeedMetersPerSecond;
-        return 0.5 * solveState.FreestreamBoundary.Density * speed * speed;
+        ArgumentNullException.ThrowIfNull(solveState);
+
+        return ComputeDynamicPressure(solveState.FreestreamBoundary);
+    }
+
+    internal static double ComputeDynamicPressure(FreestreamBoundaryCondition freestreamBoundary)
+    {
+        ArgumentNullException.ThrowIfNull(freestreamBoundary);
+
+        var speed = freestreamBoundary.SpeedMetersPerSecond;
+        return 0.5 * freestreamBoundary.Density * speed * speed;
     }
 }
 

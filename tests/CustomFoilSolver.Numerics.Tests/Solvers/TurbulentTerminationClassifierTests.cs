@@ -1,0 +1,120 @@
+using CustomFoilSolver.Numerics.Results;
+using CustomFoilSolver.Numerics.Solvers;
+
+namespace CustomFoilSolver.Numerics.Tests.Solvers;
+
+public sealed class TurbulentTerminationClassifierTests
+{
+    [Fact]
+    public void Evaluate_returns_converged_when_residuals_improve_and_forces_stabilize()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0),
+            Residual(2, 0.4),
+            Residual(3, 0.08),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.1000, 0.5000),
+            Force(2, 0.1004, 0.5003),
+            Force(3, 0.1005, 0.5004),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.True(result.ShouldStop);
+        Assert.Equal(SolveTerminalStatus.Converged, result.TerminalStatus);
+        Assert.Equal("ResidualAndForceWindowSatisfied", result.Evidence.ReasonCode);
+        Assert.True(result.Evidence.MinimumIterationsSatisfied);
+    }
+
+    [Fact]
+    public void Evaluate_returns_stalled_when_residuals_plateau_without_runaway_growth()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0),
+            Residual(2, 0.96),
+            Residual(3, 0.95),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+            Force(2, 0.11, 0.52),
+            Force(3, 0.12, 0.54),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.True(result.ShouldStop);
+        Assert.Equal(SolveTerminalStatus.Stalled, result.TerminalStatus);
+        Assert.Equal("ResidualPlateauDetected", result.Evidence.ReasonCode);
+    }
+
+    [Fact]
+    public void Evaluate_returns_diverged_for_invalid_or_runaway_state()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0),
+            Residual(2, 4.0),
+            Residual(3, 25.0),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+            Force(2, 0.20, 0.90),
+            Force(3, 0.70, 2.00),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.True(result.ShouldStop);
+        Assert.Equal(SolveTerminalStatus.Diverged, result.TerminalStatus);
+        Assert.Equal("RunawayResidualGrowth", result.Evidence.ReasonCode);
+        Assert.NotNull(result.Evidence.RunawayGrowthRatio);
+    }
+
+    [Fact]
+    public void Evaluate_returns_iteration_limit_reached_when_cap_is_hit_without_other_terminal_signal()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0),
+            Residual(2, 0.7),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+            Force(2, 0.11, 0.51),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 2);
+
+        Assert.True(result.ShouldStop);
+        Assert.Equal(SolveTerminalStatus.IterationLimitReached, result.TerminalStatus);
+        Assert.Equal("IterationCapReached", result.Evidence.ReasonCode);
+    }
+
+    private static TurbulentIterationSample Residual(int iteration, double maxResidual)
+    {
+        return new TurbulentIterationSample(iteration, maxResidual, maxResidual * 0.5, 0.0, maxResidual * 0.2, maxResidual * 0.3, 1.0, 1.0, 1.1);
+    }
+
+    private static SingleRunForceSample Force(int iteration, double cx, double cy)
+    {
+        return new SingleRunForceSample(
+            iteration,
+            ForceX: cx * 10.0,
+            ForceY: cy * 10.0,
+            Lift: cy * 10.0,
+            Drag: cx * 10.0,
+            Cx: cx,
+            Cy: cy);
+    }
+}

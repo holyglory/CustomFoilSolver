@@ -36,13 +36,16 @@ public sealed class TurbulentFlowSolver
 {
     private readonly LowMachFlowModel flowModel;
     private readonly SteadyFlowSolver steadyWarmStartSolver;
+    private readonly TurbulentTerminationClassifier terminationClassifier;
 
     public TurbulentFlowSolver(
         LowMachFlowModel? flowModel = null,
-        SteadyFlowSolver? steadyWarmStartSolver = null)
+        SteadyFlowSolver? steadyWarmStartSolver = null,
+        TurbulentTerminationClassifier? terminationClassifier = null)
     {
         this.flowModel = flowModel ?? LowMachFlowModel.Phase3Baseline;
         this.steadyWarmStartSolver = steadyWarmStartSolver ?? new SteadyFlowSolver(this.flowModel);
+        this.terminationClassifier = terminationClassifier ?? new TurbulentTerminationClassifier();
     }
 
     public TurbulentSolveState Run(
@@ -57,7 +60,7 @@ public sealed class TurbulentFlowSolver
             options);
     }
 
-    public SingleRunResult RunSingle(
+    public SingleRunOutcome RunSingle(
         TurbulentRunRequest request,
         TurbulentFlowSolverOptions? options = null)
     {
@@ -108,17 +111,18 @@ public sealed class TurbulentFlowSolver
             wallDistance,
             baseline.FreestreamBoundary,
             [],
+            [],
             effectiveOptions,
             warnings,
             model);
     }
 
-    public SingleRunResult RunSingle(
+    public SingleRunOutcome RunSingle(
         TurbulentRunRequest request,
         ControlVolumeMesh mesh,
         TurbulentFlowSolverOptions? options = null)
     {
-        return CreateSingleRunResult(Run(request, mesh, options));
+        return CreateSingleRunOutcome(Run(request, mesh, options));
     }
 
     public TurbulentSolveState Restart(
@@ -136,6 +140,7 @@ public sealed class TurbulentFlowSolver
             restartHandle.WallDistance,
             restartHandle.FreestreamBoundary,
             restartHandle.IterationHistory.ToArray(),
+            restartHandle.ForceHistory.ToArray(),
             new TurbulentFlowSolverOptions(
                 IterationCount: additionalIterations,
                 RelaxationFactor: model.DefaultRelaxationFactor,
@@ -161,6 +166,42 @@ public sealed class TurbulentFlowSolver
             new SingleRunMetadata(solveState.ModelKind, solveState.ModelId));
     }
 
+    public SingleRunOutcome CreateSingleRunOutcome(TurbulentSolveState solveState)
+    {
+        ArgumentNullException.ThrowIfNull(solveState);
+
+        SingleRunResult? outputs = null;
+        if (solveState.Status == SolveTerminalStatus.Converged)
+        {
+            outputs = CreateSingleRunResult(solveState);
+        }
+
+        return new SingleRunOutcome(
+            solveState.Status,
+            outputs,
+            new SingleRunEvidence(
+                solveState.IterationHistory
+                    .Select(sample => new SingleRunResidualSample(
+                        sample.Iteration,
+                        sample.MaximumMassResidual,
+                        sample.L2MassResidual,
+                        sample.BoundaryMassImbalance,
+                        sample.MaximumKResidual,
+                        sample.MaximumOmegaResidual,
+                        sample.MaximumEddyViscosity,
+                        sample.MinimumDensity,
+                        sample.MaximumDensity))
+                    .ToArray(),
+                solveState.ForceHistory.ToArray(),
+                solveState.TerminationEvidence),
+            SingleRunProvenance.FromSimulationCase(
+                solveState.Case,
+                solveState.ModelKind,
+                solveState.ModelId,
+                solveState.IterationLimit),
+            solveState.Warnings.ToArray());
+    }
+
     private TurbulentSolveState RunCore(
         TurbulentRunRequest request,
         ControlVolumeMesh mesh,
@@ -169,14 +210,19 @@ public sealed class TurbulentFlowSolver
         WallDistanceField wallDistance,
         FreestreamBoundaryCondition freestreamBoundary,
         IReadOnlyList<TurbulentIterationSample> historySeed,
+        IReadOnlyList<SingleRunForceSample> forceHistorySeed,
         TurbulentFlowSolverOptions options,
         IReadOnlyList<CaseValidationDiagnostic> warnings,
         StandardKOmegaModel model)
     {
         var history = historySeed.ToList();
+        var forceHistory = forceHistorySeed.ToList();
         var boundaryZoneMassFluxes = new double[mesh.BoundaryZoneCount];
         var relaxationFactor = options.RelaxationFactor ?? model.DefaultRelaxationFactor;
         var freestreamState = freestreamBoundary.PrimitiveState;
+        var forceIntegrator = new SurfaceForceIntegrator();
+        var effectiveIterationLimit = historySeed.Count + options.IterationCount;
+        TurbulentTerminationDecision? terminalDecision = null;
 
         for (var iteration = 0; iteration < options.IterationCount; iteration++)
         {
@@ -196,6 +242,28 @@ public sealed class TurbulentFlowSolver
                 freestreamBoundary,
                 relaxationFactor);
             history.Add(CreateIterationSample(history.Count + 1, fields, turbulenceMetrics, boundaryZoneMassFluxes));
+            var forceSummary = forceIntegrator.Integrate(
+                request.Case,
+                mesh,
+                fields,
+                turbulence,
+                wallDistance,
+                flowModel,
+                freestreamBoundary);
+            forceHistory.Add(new SingleRunForceSample(
+                history[^1].Iteration,
+                forceSummary.ForceX,
+                forceSummary.ForceY,
+                forceSummary.Lift,
+                forceSummary.Drag,
+                forceSummary.Cx,
+                forceSummary.Cy));
+
+            terminalDecision = terminationClassifier.Evaluate(history, forceHistory, effectiveIterationLimit);
+            if (terminalDecision.ShouldStop)
+            {
+                break;
+            }
         }
 
         FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
@@ -205,7 +273,12 @@ public sealed class TurbulentFlowSolver
         var snapshot = fields.Clone();
         var turbulenceSnapshot = turbulence.Clone();
         var historySnapshot = history.ToArray();
+        var forceHistorySnapshot = forceHistory.ToArray();
         var warningSnapshot = warnings.ToArray();
+        var resolvedDecision = terminalDecision ?? terminationClassifier.Evaluate(
+            historySnapshot,
+            forceHistorySnapshot,
+            effectiveIterationLimit);
         var restartHandle = new TurbulentRestartHandle(
             request,
             mesh,
@@ -214,8 +287,9 @@ public sealed class TurbulentFlowSolver
             snapshot,
             turbulenceSnapshot,
             wallDistance,
-            options.IterationCount,
+            effectiveIterationLimit,
             historySnapshot,
+            forceHistorySnapshot,
             warningSnapshot);
 
         return new TurbulentSolveState(
@@ -227,8 +301,11 @@ public sealed class TurbulentFlowSolver
             flowModel,
             freestreamBoundary,
             model.ModelId,
-            options.IterationCount,
+            effectiveIterationLimit,
             historySnapshot,
+            forceHistorySnapshot,
+            resolvedDecision.TerminalStatus,
+            resolvedDecision.Evidence,
             restartHandle,
             warningSnapshot);
     }

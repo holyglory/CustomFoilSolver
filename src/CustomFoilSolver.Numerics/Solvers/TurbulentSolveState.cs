@@ -4,6 +4,7 @@ using CustomFoilSolver.Numerics.BoundaryConditions;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Physics;
+using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Turbulence;
 
 namespace CustomFoilSolver.Numerics.Solvers;
@@ -66,6 +67,7 @@ public sealed record TurbulentRestartHandle(
     WallDistanceField WallDistance,
     int IterationLimit,
     IReadOnlyList<TurbulentIterationSample> IterationHistory,
+    IReadOnlyList<SingleRunForceSample> ForceHistory,
     IReadOnlyList<CaseValidationDiagnostic> Warnings)
 {
     public TurbulentRunRequest Request { get; } = Request ?? throw new ArgumentNullException(nameof(Request));
@@ -88,6 +90,8 @@ public sealed record TurbulentRestartHandle(
 
     public IReadOnlyList<TurbulentIterationSample> IterationHistory { get; } = IterationHistory ?? throw new ArgumentNullException(nameof(IterationHistory));
 
+    public IReadOnlyList<SingleRunForceSample> ForceHistory { get; } = ForceHistory ?? throw new ArgumentNullException(nameof(ForceHistory));
+
     public IReadOnlyList<CaseValidationDiagnostic> Warnings { get; } = Warnings ?? throw new ArgumentNullException(nameof(Warnings));
 
     public int CompletedIterations => IterationHistory.Count;
@@ -104,6 +108,9 @@ public sealed record TurbulentSolveState(
     string ModelId,
     int IterationLimit,
     IReadOnlyList<TurbulentIterationSample> IterationHistory,
+    IReadOnlyList<SingleRunForceSample> ForceHistory,
+    SolveTerminalStatus Status,
+    SingleRunTerminationEvidence TerminationEvidence,
     TurbulentRestartHandle RestartHandle,
     IReadOnlyList<CaseValidationDiagnostic> Warnings)
 {
@@ -134,6 +141,14 @@ public sealed record TurbulentSolveState(
         : throw new ArgumentOutOfRangeException(nameof(IterationLimit), "Iteration limit must be positive.");
 
     public IReadOnlyList<TurbulentIterationSample> IterationHistory { get; } = IterationHistory ?? throw new ArgumentNullException(nameof(IterationHistory));
+
+    public IReadOnlyList<SingleRunForceSample> ForceHistory { get; } = ForceHistory ?? throw new ArgumentNullException(nameof(ForceHistory));
+
+    public SolveTerminalStatus Status { get; } = Enum.IsDefined(Status)
+        ? Status
+        : throw new ArgumentOutOfRangeException(nameof(Status), "Terminal status must be a known enum value.");
+
+    public SingleRunTerminationEvidence TerminationEvidence { get; } = TerminationEvidence ?? throw new ArgumentNullException(nameof(TerminationEvidence));
 
     public TurbulentRestartHandle RestartHandle { get; } = RestartHandle ?? throw new ArgumentNullException(nameof(RestartHandle));
 
