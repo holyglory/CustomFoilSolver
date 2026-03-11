@@ -14,6 +14,7 @@ Phase 5 keeps benchmark trust in an offline validation lane. The runtime `Single
 - Each public reference point may lock an expected runtime terminal status when the current trusted baseline is not `Converged`. This keeps status drift reviewable without flattening it into the coefficient error lane.
 - Tolerances are metric-specific and case-specific. Drag and `Cx` gates stay tighter than lift and `Cy` gates because the public uncertainty bands and the current solver drift envelope are materially smaller in the streamwise metrics.
 - When a public source is only available as a plotted curve, the fixture must say so explicitly and record whether a point was directly digitized or linearly interpolated from neighboring published anchors.
+- Generated JSON, Markdown, CSV, and SVG artifacts must echo the same point-level `sourceReference`, expected versus actual runtime status, measured absolute error, declared tolerance, and remaining tolerance margin that the gate evaluated.
 - Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
 - Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.
 - Each gating run emits four sibling artifacts from the same comparison payload: JSON summary, Markdown report, CSV table, and paired-polar SVG.

@@ -48,6 +48,8 @@ internal sealed class ValidationBenchmarkPlotWriter
         builder.AppendLine("  <rect x=\"50\" y=\"40\" width=\"700\" height=\"420\" fill=\"#fffdf7\" stroke=\"#d4cab2\" stroke-width=\"1.5\" rx=\"12\" />");
         builder.AppendLine("  <text x=\"70\" y=\"78\" font-family=\"Consolas, monospace\" font-size=\"20\" fill=\"#2f3a2f\">Paired Polar</text>");
         builder.AppendLine($"  <text x=\"70\" y=\"102\" font-family=\"Consolas, monospace\" font-size=\"12\" fill=\"#5c665c\">{Escape(result.BenchmarkCase.DisplayName)}</text>");
+        builder.AppendLine($"  <text x=\"70\" y=\"120\" font-family=\"Consolas, monospace\" font-size=\"11\" fill=\"#5c665c\">Source: {Escape(result.BenchmarkCase.ReferenceSource.SourceId)}</text>");
+        builder.AppendLine("  <text x=\"70\" y=\"138\" font-family=\"Consolas, monospace\" font-size=\"11\" fill=\"#5c665c\">Expected -> Actual with error / tolerance</text>");
         builder.AppendLine($"  <line x1=\"{padding.ToString("G", CultureInfo.InvariantCulture)}\" y1=\"{(height - padding).ToString("G", CultureInfo.InvariantCulture)}\" x2=\"{(width - padding).ToString("G", CultureInfo.InvariantCulture)}\" y2=\"{(height - padding).ToString("G", CultureInfo.InvariantCulture)}\" stroke=\"#6d7a6d\" stroke-width=\"1.5\" />");
         builder.AppendLine($"  <line x1=\"{padding.ToString("G", CultureInfo.InvariantCulture)}\" y1=\"{padding.ToString("G", CultureInfo.InvariantCulture)}\" x2=\"{padding.ToString("G", CultureInfo.InvariantCulture)}\" y2=\"{(height - padding).ToString("G", CultureInfo.InvariantCulture)}\" stroke=\"#6d7a6d\" stroke-width=\"1.5\" />");
         builder.AppendLine($"  <text x=\"{(width / 2.0).ToString("G", CultureInfo.InvariantCulture)}\" y=\"492\" text-anchor=\"middle\" font-family=\"Consolas, monospace\" font-size=\"12\" fill=\"#3d483d\">Cx</text>");
@@ -73,6 +75,20 @@ internal sealed class ValidationBenchmarkPlotWriter
         builder.AppendLine("  <text x=\"630\" y=\"86\" font-family=\"Consolas, monospace\" font-size=\"12\" fill=\"#2f3a2f\">Reference</text>");
         builder.AppendLine("  <line x1=\"578\" y1=\"100\" x2=\"618\" y2=\"100\" stroke=\"#c84c09\" stroke-width=\"3\" />");
         builder.AppendLine("  <text x=\"630\" y=\"104\" font-family=\"Consolas, monospace\" font-size=\"12\" fill=\"#2f3a2f\">Runtime</text>");
+        builder.AppendLine("  <rect x=\"520\" y=\"130\" width=\"210\" height=\"132\" fill=\"#fffdf7\" stroke=\"#d4cab2\" stroke-width=\"1\" rx=\"10\" />");
+
+        var summaryY = 150;
+        foreach (var point in result.Points)
+        {
+            var liftError = point.Metrics?.LiftAbsError ?? double.NaN;
+            var dragError = point.Metrics?.DragAbsError ?? double.NaN;
+            builder.AppendLine(
+                $"  <text x=\"532\" y=\"{summaryY}\" font-family=\"Consolas, monospace\" font-size=\"10\" fill=\"#2f3a2f\">a={point.AngleOfAttackDegrees.ToString("G", CultureInfo.InvariantCulture)} {Escape(point.Reference.ExpectedRuntimeStatus.ToString())} -&gt; {Escape(point.Outcome.Status.ToString())}</text>");
+            builder.AppendLine(
+                $"  <text x=\"532\" y=\"{summaryY + 14}\" font-family=\"Consolas, monospace\" font-size=\"10\" fill=\"#5c665c\">dL {FormatMetric(liftError)} / {FormatMetric(point.Tolerances.LiftAbs)}  dD {FormatMetric(dragError)} / {FormatMetric(point.Tolerances.DragAbs)}</text>");
+            summaryY += 36;
+        }
+
         builder.AppendLine("</svg>");
 
         var path = Path.Combine(outputDirectory, $"{result.BenchmarkCase.CaseId}-paired-polar.svg");
@@ -112,5 +128,12 @@ internal sealed class ValidationBenchmarkPlotWriter
             .Replace("&", "&amp;", StringComparison.Ordinal)
             .Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace(">", "&gt;", StringComparison.Ordinal);
+    }
+
+    private static string FormatMetric(double value)
+    {
+        return double.IsFinite(value)
+            ? value.ToString("G4", CultureInfo.InvariantCulture)
+            : "n/a";
     }
 }

@@ -252,6 +252,18 @@ internal sealed record ValidationPointMetrics(
     double CxAbsError,
     double CyAbsError);
 
+internal sealed record ValidationToleranceMargin(
+    double AllowedAbs,
+    double ActualAbsError,
+    double RemainingAbs,
+    bool Exceeded);
+
+internal sealed record ValidationPointToleranceMargins(
+    ValidationToleranceMargin Lift,
+    ValidationToleranceMargin Drag,
+    ValidationToleranceMargin Cx,
+    ValidationToleranceMargin Cy);
+
 internal sealed record ValidationBenchmarkPointResult(
     double AngleOfAttackDegrees,
     ValidationReferencePoint Reference,
@@ -259,6 +271,8 @@ internal sealed record ValidationBenchmarkPointResult(
     SingleRunOutcome Outcome,
     SingleRunResult? ComparisonOutputs,
     ValidationPointMetrics? Metrics,
+    ValidationBenchmarkTolerances Tolerances,
+    ValidationPointToleranceMargins? ToleranceMargins,
     ValidationComparisonStatus Status,
     string StatusDetail);
 
@@ -374,6 +388,8 @@ internal sealed class ValidationBenchmarkHarness
                 outcome,
                 comparisonOutputs,
                 Metrics: null,
+                tolerances,
+                ToleranceMargins: null,
                 ValidationComparisonStatus.RuntimeStatusProblem,
                 $"Runtime terminated as {outcome.Status} but the benchmark expects {reference.ExpectedRuntimeStatus}.");
         }
@@ -387,6 +403,8 @@ internal sealed class ValidationBenchmarkHarness
                 outcome,
                 comparisonOutputs,
                 Metrics: null,
+                tolerances,
+                ToleranceMargins: null,
                 ValidationComparisonStatus.RuntimeStatusProblem,
                 "Runtime status matched the benchmark expectation, but no finite comparison outputs were available.");
         }
@@ -396,11 +414,12 @@ internal sealed class ValidationBenchmarkHarness
             Math.Abs(comparisonOutputs.Drag - reference.Drag),
             Math.Abs(comparisonOutputs.Cx - reference.Cx),
             Math.Abs(comparisonOutputs.Cy - reference.Cy));
+        var toleranceMargins = CreateToleranceMargins(metrics, tolerances);
         var exceedsTolerance =
-            metrics.LiftAbsError > tolerances.LiftAbs
-            || metrics.DragAbsError > tolerances.DragAbs
-            || metrics.CxAbsError > tolerances.CxAbs
-            || metrics.CyAbsError > tolerances.CyAbs;
+            toleranceMargins.Lift.Exceeded
+            || toleranceMargins.Drag.Exceeded
+            || toleranceMargins.Cx.Exceeded
+            || toleranceMargins.Cy.Exceeded;
 
         return new ValidationBenchmarkPointResult(
             reference.AngleOfAttackDegrees,
@@ -409,10 +428,35 @@ internal sealed class ValidationBenchmarkHarness
             outcome,
             comparisonOutputs,
             metrics,
+            tolerances,
+            toleranceMargins,
             exceedsTolerance ? ValidationComparisonStatus.ToleranceExceeded : ValidationComparisonStatus.Passed,
             exceedsTolerance
                 ? $"Benchmark drift exceeded tolerance at alpha={reference.AngleOfAttackDegrees}."
                 : "Runtime status matched the benchmark expectation and outputs stayed within the declared tolerances.");
+    }
+
+    private static ValidationPointToleranceMargins CreateToleranceMargins(
+        ValidationPointMetrics metrics,
+        ValidationBenchmarkTolerances tolerances)
+    {
+        ArgumentNullException.ThrowIfNull(metrics);
+        ArgumentNullException.ThrowIfNull(tolerances);
+
+        return new ValidationPointToleranceMargins(
+            CreateToleranceMargin(tolerances.LiftAbs, metrics.LiftAbsError),
+            CreateToleranceMargin(tolerances.DragAbs, metrics.DragAbsError),
+            CreateToleranceMargin(tolerances.CxAbs, metrics.CxAbsError),
+            CreateToleranceMargin(tolerances.CyAbs, metrics.CyAbsError));
+    }
+
+    private static ValidationToleranceMargin CreateToleranceMargin(double allowedAbs, double actualAbsError)
+    {
+        return new ValidationToleranceMargin(
+            allowedAbs,
+            actualAbsError,
+            allowedAbs - actualAbsError,
+            actualAbsError > allowedAbs);
     }
 
     private static string ValidationFixtureRoot()
