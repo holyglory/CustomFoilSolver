@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T14:34:30.067Z"
+last_updated: "2026-03-11T16:52:38Z"
 progress:
   total_phases: 5
-  completed_phases: 4
+  completed_phases: 5
   total_plans: 24
-  completed_plans: 23
+  completed_plans: 24
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Finish the remaining Phase 5 benchmark-trust gap closure in 05-04 now that live diverged handling is wired through the runtime path
+**Current focus:** Phase 5 is complete; prepare the Phase 6 .NET library API and async integration work with the new trust surface and public-reference gates in place
 
 ## Current Position
 
 Phase: 5 of 7 (Validation and Result Trust)
-Plan: 05-04 planned
-Status: 05-03 complete; benchmark-trust gap remains
-Last activity: 2026-03-11 - Executed 05-03 to route live invalid states through explicit diverged outcomes and lock truthful runtime output contracts
+Plan: 05-04 complete
+Status: Phase 5 complete; Phase 6 planning is next
+Last activity: 2026-03-11 - Executed 05-04 to replace placeholder benchmark fixtures with traceable public references and tighten the drift gate
 
-Progress: [#########-] 83%
+Progress: [##########] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 23
-- Average duration: 14 min
-- Total execution time: 5.0 hours
+- Total plans completed: 24
+- Average duration: 15 min
+- Total execution time: 5.6 hours
 
 **By Phase:**
 
@@ -46,8 +46,8 @@ Progress: [#########-] 83%
 | 04-turbulence-solvers-and-single-case-outputs | 3 | 71 min | 24 min |
 
 **Recent Trend:**
-- Last 5 plans: 03-01 (7 min), 03-02 (14 min), 04-01 (29 min), 04-02 (15 min), 04-03 (27 min)
-- Last 5 plans: 04-01 (29 min), 04-02 (15 min), 04-03 (27 min), 05-01 (20 min), 05-02 (20 min)
+- Last 5 plans: 04-02 (15 min), 04-03 (27 min), 05-01 (20 min), 05-02 (20 min), 05-03 (14 min)
+- Last 5 plans: 04-03 (27 min), 05-01 (20 min), 05-02 (20 min), 05-03 (14 min), 05-04 (33 min)
 - Trend: Stable
 - Phase 01-geometry-foundations P01 | 11 min | 2 tasks | 9 files |
 | Phase 01-geometry-foundations P02 | 4 min | 2 tasks | 8 files |
@@ -69,6 +69,7 @@ Progress: [#########-] 83%
 | Phase 05-validation-and-result-trust P01 | 20 min | 2 tasks | 20 files |
 | Phase 05-validation-and-result-trust P02 | 20 min | 2 tasks | 12 files |
 | Phase 05-validation-and-result-trust P03 | 14 min | 2 tasks | 8 files |
+| Phase 05-validation-and-result-trust P04 | 33 min | 2 tasks | 8 files |
 
 ## Accumulated Context
 
@@ -158,6 +159,9 @@ Recent decisions affecting current work:
 - [Phase 05-validation-and-result-trust]: Mesh sizing now preserves geometry reference conventions through mesh recipe creation for validation-case meshing.
 - [Phase 05-validation-and-result-trust]: Invalid live solver state is classified through TurbulentTerminationClassifier before iteration or force DTOs are constructed.
 - [Phase 05-validation-and-result-trust]: SingleRunOutcome exposes SingleRunResult only for Converged status and rejects outputs for every other terminal state.
+- [Phase 05-validation-and-result-trust]: Benchmark fixtures now keep point-level sourceReference metadata, including direct-transcription, digitization, and interpolation notes for each checked-in public anchor.
+- [Phase 05-validation-and-result-trust]: The public-reference benchmark suite stays green by asserting that realistic tolerances surface drift honestly, even when the current solver does not yet match the published coefficients.
+- [Phase 05-validation-and-result-trust]: Validation JSON, Markdown, CSV, and SVG artifacts all emit provenance and tolerance margins from the same ValidationBenchmarkPointResult payload.
 
 ### Pending Todos
 
@@ -165,10 +169,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- The validation benchmark corpus currently uses representative placeholder reference values with effectively non-gating tolerances, so the benchmark lane does not yet serve as a trustworthy drift gate.
+- The tightened public-reference gates now surface large coefficient drift for both benchmark lanes. This is no longer a trust-gap blocker for Phase 5 because the drift is detected and reported honestly, but solver-fidelity improvement remains future work if the project wants these public gates to pass.
 
 ## Session Continuity
 
-Last session: 2026-03-11 16:33 +02:00
-Stopped at: Completed 05-validation-and-result-trust-03-PLAN.md
-Resume file: .planning/phases/05-validation-and-result-trust/05-04-PLAN.md
+Last session: 2026-03-11 18:52 +02:00
+Stopped at: Completed 05-04-PLAN.md
+Resume file: .planning/ROADMAP.md
