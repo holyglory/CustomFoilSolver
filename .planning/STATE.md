@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T01:11:01Z"
+last_updated: "2026-03-11T02:07:47.6635368Z"
 progress:
   total_phases: 5
   completed_phases: 4
-  total_plans: 20
+  total_plans: 22
   completed_plans: 20
 ---
 
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 5 context is gathered; validation and result-trust planning is next
+**Current focus:** Phase 5 is planned and verified; execute the runtime trust and validation-bench plans next
 
 ## Current Position
 
 Phase: 5 of 7 (Validation and Result Trust)
-Plan: Context gathered, planning not started
-Status: Ready for planning
-Last activity: 2026-03-11 - Captured Phase 5 context for status classification, trust evidence, and benchmark policy
+Plan: 05-01 and 05-02 planned
+Status: Ready for execution
+Last activity: 2026-03-11 - Planned and verified Phase 5 runtime trust plumbing and benchmark validation work
 
 Progress: [########--] 80%
 
@@ -143,6 +143,9 @@ Recent decisions affecting current work:
 - [Phase 05-validation-and-result-trust]: Diverged should cover both invalid state and sustained runaway growth, while IterationLimitReached remains distinct from Stalled.
 - [Phase 05-validation-and-result-trust]: Trusted runtime results should add a dedicated evidence block with full run fingerprint, full residual history, and full force-history plus stabilization summary.
 - [Phase 05-validation-and-result-trust]: Benchmark trust should prefer wind-tunnel data, fall back to XFoil, include multi-element cases from the start, and fail validation on drift while downgrading trust.
+- [Phase 05-validation-and-result-trust]: Preserve `SingleRunResult` as the finite aerodynamic output leaf and introduce a broader `SingleRunOutcome` runtime envelope for explicit status, evidence, and provenance.
+- [Phase 05-validation-and-result-trust]: `TurbulentFlowSolverOptions.IterationCount` becomes a maximum iteration cap with early-stop classification instead of a guaranteed fixed loop count.
+- [Phase 05-validation-and-result-trust]: Benchmark trust remains in a source-backed validation bench with internal sweep helpers and external artifacts, not in a public Phase 5 sweep API or bloated runtime DTOs.
 
 ### Pending Todos
 
@@ -154,6 +157,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11 03:03 +02:00
-Stopped at: Phase 5 context gathered
-Resume file: .planning/phases/05-validation-and-result-trust/05-CONTEXT.md
+Last session: 2026-03-11 04:08 +02:00
+Stopped at: Phase 5 planned and verified
+Resume file: .planning/phases/05-validation-and-result-trust/05-01-PLAN.md
