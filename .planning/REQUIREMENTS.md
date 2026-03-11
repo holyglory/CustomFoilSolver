@@ -126,4 +126,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-10*
-*Last updated: 2026-03-11 after 05-01 runtime trust outcomes and provenance plumbing*
+*Last updated: 2026-03-11 after 05-02 benchmark validation corpus and trust gates*

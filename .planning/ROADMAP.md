@@ -10,7 +10,7 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 - [x] **Phase 2: Airfoil-Aware Meshing** - Generate repeatable 2D external-flow meshes with boundary-layer and wake treatment.
 - [x] **Phase 3: Core Flow Setup and Low-Mach Numerics** - Build the case model, operating-condition handling, and steady low-Mach solver foundation.
 - [x] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
-- [ ] **Phase 5: Validation and Result Trust** - Add convergence credibility, provenance, and benchmark-backed result confidence.
+- [x] **Phase 5: Validation and Result Trust** - Add convergence credibility, provenance, and benchmark-backed result confidence.
 - [ ] **Phase 6: .NET Library API and Async Integration** - Expose the solver cleanly inside a .NET 10 host with cancellation and typed results.
 - [ ] **Phase 7: Polar Sweeps and Robust Batch Execution** - Turn single-case execution into a reliable angle-sweep and polar workflow.
 
@@ -96,7 +96,7 @@ Plans:
 
 Plans:
 - [x] 05-01-PLAN.md - Add explicit terminal-status classification, runtime trust evidence, and provenance plumbing
-- [ ] 05-02-PLAN.md - Build the source-backed benchmark corpus, validation harness, and drift gates
+- [x] 05-02-PLAN.md - Build the source-backed benchmark corpus, validation harness, and drift gates
 
 ### Phase 6: .NET Library API and Async Integration
 **Goal**: Expose the solver as a clean host-ready .NET library with async execution and cancellation.
@@ -137,6 +137,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 2. Airfoil-Aware Meshing | 7/7 | Complete | 2026-03-10 |
 | 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
 | 4. Turbulence Solvers and Single-Case Outputs | 3/3 | Complete | 2026-03-11 |
-| 5. Validation and Result Trust | 1/2 | In Progress | - |
+| 5. Validation and Result Trust | 2/2 | Complete | 2026-03-11 |
 | 6. .NET Library API and Async Integration | 0/2 | Not started | - |
 | 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |
