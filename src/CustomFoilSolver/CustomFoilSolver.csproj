@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CustomFoilSolver.Geometry\CustomFoilSolver.Geometry.csproj" />
+    <ProjectReference Include="..\CustomFoilSolver.Meshing\CustomFoilSolver.Meshing.csproj" />
+    <ProjectReference Include="..\CustomFoilSolver.Cases\CustomFoilSolver.Cases.csproj" />
+    <ProjectReference Include="..\CustomFoilSolver.Numerics\CustomFoilSolver.Numerics.csproj" />
+  </ItemGroup>
+
+</Project>
