@@ -15,6 +15,7 @@ public static class CaseDiagnosticCodes
     public const string FreestreamSpeedInvalid = "FLOW_FREESTREAM_SPEED_INVALID";
     public const string AngleOfAttackInvalid = "FLOW_ANGLE_OF_ATTACK_INVALID";
     public const string MachLimitExceededWarning = "FLOW_MACH_LIMIT_EXCEEDED_WARNING";
+    public const string WallResolutionWarning = "SOLV_WALL_RESOLUTION_WARNING";
 }
 
 public sealed record CaseValidationDiagnostic(

@@ -16,12 +16,17 @@ public sealed class ControlVolumeMesh
         int[] faceLeftCellIndices,
         int[] faceRightCellIndices,
         int[] faceBoundaryZoneIndices,
+        double[] faceStartX,
+        double[] faceStartY,
+        double[] faceEndX,
+        double[] faceEndY,
         double[] faceCenterX,
         double[] faceCenterY,
         double[] faceNormalX,
         double[] faceNormalY,
         double[] faceLength,
-        BoundaryZone[] boundaryZones)
+        BoundaryZone[] boundaryZones,
+        BodyReference[] bodyReferences)
     {
         OriginalCellIds = originalCellIds;
         CellTypes = cellTypes;
@@ -34,12 +39,17 @@ public sealed class ControlVolumeMesh
         FaceLeftCellIndices = faceLeftCellIndices;
         FaceRightCellIndices = faceRightCellIndices;
         FaceBoundaryZoneIndices = faceBoundaryZoneIndices;
+        FaceStartX = faceStartX;
+        FaceStartY = faceStartY;
+        FaceEndX = faceEndX;
+        FaceEndY = faceEndY;
         FaceCenterX = faceCenterX;
         FaceCenterY = faceCenterY;
         FaceNormalX = faceNormalX;
         FaceNormalY = faceNormalY;
         FaceLength = faceLength;
         BoundaryZones = boundaryZones;
+        BodyReferences = bodyReferences;
     }
 
     public int CellCount => OriginalCellIds.Count;
@@ -70,6 +80,14 @@ public sealed class ControlVolumeMesh
 
     public IReadOnlyList<int> FaceBoundaryZoneIndices { get; }
 
+    public IReadOnlyList<double> FaceStartX { get; }
+
+    public IReadOnlyList<double> FaceStartY { get; }
+
+    public IReadOnlyList<double> FaceEndX { get; }
+
+    public IReadOnlyList<double> FaceEndY { get; }
+
     public IReadOnlyList<double> FaceCenterX { get; }
 
     public IReadOnlyList<double> FaceCenterY { get; }
@@ -81,6 +99,8 @@ public sealed class ControlVolumeMesh
     public IReadOnlyList<double> FaceLength { get; }
 
     public IReadOnlyList<BoundaryZone> BoundaryZones { get; }
+
+    public IReadOnlyList<BodyReference> BodyReferences { get; }
 
     public static ControlVolumeMesh FromSolverMesh(SolverMesh solverMesh)
     {
@@ -105,6 +125,11 @@ public sealed class ControlVolumeMesh
         var orderedBoundaries = solverMesh.Boundaries
             .OrderBy(boundary => boundary.FaceIds.Min(faceId => faceIndexById[faceId]))
             .ThenBy(boundary => boundary.SegmentId, StringComparer.Ordinal)
+            .ToArray();
+        var bodyReferences = solverMesh.BodyIdentities
+            .OrderBy(body => body.InputOrder)
+            .ThenBy(body => body.BodyId, StringComparer.Ordinal)
+            .Select(body => new BodyReference(body.BodyId, body.DisplayName, body.InputOrder))
             .ToArray();
 
         var boundaryZones = new BoundaryZone[orderedBoundaries.Length];
@@ -168,6 +193,10 @@ public sealed class ControlVolumeMesh
         var originalFaceIds = new int[orderedFaces.Length];
         var faceLeftCellIndices = new int[orderedFaces.Length];
         var faceRightCellIndices = new int[orderedFaces.Length];
+        var faceStartX = new double[orderedFaces.Length];
+        var faceStartY = new double[orderedFaces.Length];
+        var faceEndX = new double[orderedFaces.Length];
+        var faceEndY = new double[orderedFaces.Length];
         var faceCenterX = new double[orderedFaces.Length];
         var faceCenterY = new double[orderedFaces.Length];
         var faceNormalX = new double[orderedFaces.Length];
@@ -182,6 +211,10 @@ public sealed class ControlVolumeMesh
             faceRightCellIndices[faceIndex] = face.RightCellId is int rightCellId
                 ? cellIndexById[rightCellId]
                 : -1;
+            faceStartX[faceIndex] = face.Start.X;
+            faceStartY[faceIndex] = face.Start.Y;
+            faceEndX[faceIndex] = face.End.X;
+            faceEndY[faceIndex] = face.End.Y;
             faceCenterX[faceIndex] = 0.5 * (face.Start.X + face.End.X);
             faceCenterY[faceIndex] = 0.5 * (face.Start.Y + face.End.Y);
 
@@ -226,12 +259,17 @@ public sealed class ControlVolumeMesh
             faceLeftCellIndices,
             faceRightCellIndices,
             faceBoundaryZoneIndices,
+            faceStartX,
+            faceStartY,
+            faceEndX,
+            faceEndY,
             faceCenterX,
             faceCenterY,
             faceNormalX,
             faceNormalY,
             faceLength,
-            boundaryZones);
+            boundaryZones,
+            bodyReferences);
     }
 
     public ReadOnlySpan<int> GetCellFaces(int cellIndex)
@@ -321,5 +359,20 @@ public sealed class ControlVolumeMesh
         public IReadOnlyList<int> FaceIndices { get; } = FaceIndices is { Count: > 0 }
             ? FaceIndices
             : throw new ArgumentException("Boundary zone must reference at least one face.", nameof(FaceIndices));
+    }
+
+    public sealed record BodyReference(string BodyId, string DisplayName, int InputOrder)
+    {
+        public string BodyId { get; } = string.IsNullOrWhiteSpace(BodyId)
+            ? throw new ArgumentException("Body id is required.", nameof(BodyId))
+            : BodyId;
+
+        public string DisplayName { get; } = string.IsNullOrWhiteSpace(DisplayName)
+            ? throw new ArgumentException("Body display name is required.", nameof(DisplayName))
+            : DisplayName;
+
+        public int InputOrder { get; } = InputOrder >= 0
+            ? InputOrder
+            : throw new ArgumentOutOfRangeException(nameof(InputOrder), "Body input order must be zero or greater.");
     }
 }
