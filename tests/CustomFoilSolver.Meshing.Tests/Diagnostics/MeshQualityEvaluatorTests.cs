@@ -105,7 +105,8 @@ public sealed class MeshQualityEvaluatorTests
                     new MeshWakeRecipeEntry("main", 0, 0.9, 0.0, 0.5, 0.2, 0.1, 0.1)
                 ],
                 GapRegions: [],
-                DeterministicSignature: "WAKE"));
+                DeterministicSignature: "WAKE"),
+            new MeshReferenceConventions(1.0, 1.0, "ExplicitPhysicalChord", "ReferenceChordTimesUnitSpan", "CanonicalFreestreamPositiveX"));
 
         return new SolverMesh(
             Cells:
@@ -186,7 +187,8 @@ public sealed class MeshQualityEvaluatorTests
                     new MeshWakeRecipeEntry("main", 0, 0.95, 0.25, 0.10, 0.10, 0.05, 0.05)
                 ],
                 GapRegions: [],
-                DeterministicSignature: "WAKE-OVERLAP"));
+                DeterministicSignature: "WAKE-OVERLAP"),
+            new MeshReferenceConventions(1.0, 1.0, "ExplicitPhysicalChord", "ReferenceChordTimesUnitSpan", "CanonicalFreestreamPositiveX"));
 
         return new SolverMesh(
             Cells:
