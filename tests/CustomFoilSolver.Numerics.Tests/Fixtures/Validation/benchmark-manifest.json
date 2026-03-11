@@ -22,20 +22,20 @@
         "speedPolicy": "MatchMach",
         "explicitSpeedMetersPerSecond": null,
         "meshPresetRationale": "SolverDefault is currently the accepted preset for the checked-in single-element benchmark fixture.",
-        "notes": "The runtime locks Mach against the Air preset and preserves the published Reynolds number as pedigree instead of inferring a hidden chord-speed remap."
+        "notes": "The runtime locks Mach against the Air preset and preserves the published Reynolds number as pedigree instead of inferring a hidden chord-speed remap. The checked-in coefficient anchors are transcribed from the NASA TMR Ladson experimental dataset and keep the published alpha values."
       },
       "anglesOfAttackDegrees": [
-        0.0,
-        4.0,
-        8.0
+        0.04,
+        4.06,
+        8.09
       ],
       "iterationCap": 12,
       "gating": true,
       "tolerances": {
-        "liftAbs": 1000000.0,
-        "dragAbs": 1000000.0,
-        "cxAbs": 10.0,
-        "cyAbs": 10.0
+        "liftAbs": 0.12,
+        "dragAbs": 0.01,
+        "cxAbs": 0.04,
+        "cyAbs": 0.12
       }
     },
     {
@@ -60,7 +60,7 @@
         "speedPolicy": "MatchMach",
         "explicitSpeedMetersPerSecond": null,
         "meshPresetRationale": "HighLiftGapAware is the accepted preset for the checked-in multi-element benchmark fixture.",
-        "notes": "The benchmark reuses the public three-element geometry fixture and pins the runtime chord explicitly instead of relying on hidden defaults."
+        "notes": "The benchmark reuses the public three-element geometry fixture and pins the runtime chord explicitly instead of relying on hidden defaults. The current three-point internal lane keeps alpha 12 degrees by interpolating between the published 8 and 16 degree anchors from NASA TM-112858 Figure 3."
       },
       "anglesOfAttackDegrees": [
         8.0,
@@ -70,10 +70,10 @@
       "iterationCap": 12,
       "gating": true,
       "tolerances": {
-        "liftAbs": 1000000.0,
-        "dragAbs": 1000000.0,
-        "cxAbs": 10.0,
-        "cyAbs": 10.0
+        "liftAbs": 0.35,
+        "dragAbs": 0.015,
+        "cxAbs": 0.08,
+        "cyAbs": 0.35
       }
     }
   ]

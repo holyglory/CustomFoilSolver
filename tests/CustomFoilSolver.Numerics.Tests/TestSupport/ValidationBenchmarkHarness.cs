@@ -198,7 +198,41 @@ internal sealed record ValidationReferencePoint(
     double Drag,
     double Cx,
     double Cy,
-    string Notes);
+    string Notes,
+    ValidationReferenceSource SourceReference);
+
+internal sealed record ValidationReferenceSource(
+    string SourceId,
+    string Citation,
+    string SourceUrl,
+    string ExtractedFrom,
+    string ExtractionMethod,
+    string Notes)
+{
+    public string SourceId { get; } = string.IsNullOrWhiteSpace(SourceId)
+        ? throw new ArgumentException("Reference source id is required.", nameof(SourceId))
+        : SourceId;
+
+    public string Citation { get; } = string.IsNullOrWhiteSpace(Citation)
+        ? throw new ArgumentException("Reference citation is required.", nameof(Citation))
+        : Citation;
+
+    public string SourceUrl { get; } = string.IsNullOrWhiteSpace(SourceUrl)
+        ? throw new ArgumentException("Reference source URL is required.", nameof(SourceUrl))
+        : SourceUrl;
+
+    public string ExtractedFrom { get; } = string.IsNullOrWhiteSpace(ExtractedFrom)
+        ? throw new ArgumentException("Reference extraction origin is required.", nameof(ExtractedFrom))
+        : ExtractedFrom;
+
+    public string ExtractionMethod { get; } = string.IsNullOrWhiteSpace(ExtractionMethod)
+        ? throw new ArgumentException("Reference extraction method is required.", nameof(ExtractionMethod))
+        : ExtractionMethod;
+
+    public string Notes { get; } = string.IsNullOrWhiteSpace(Notes)
+        ? throw new ArgumentException("Reference extraction notes are required.", nameof(Notes))
+        : Notes;
+}
 
 internal sealed record ValidationReferenceData(
     string CaseId,
@@ -279,6 +313,18 @@ internal sealed class ValidationBenchmarkHarness
         ArgumentNullException.ThrowIfNull(benchmarkCase);
 
         var referenceData = LoadReferenceData(benchmarkCase);
+        if (!string.Equals(referenceData.CaseId, benchmarkCase.CaseId, StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Reference data case id '{referenceData.CaseId}' does not match benchmark case '{benchmarkCase.CaseId}'.");
+        }
+
+        if (referenceData.SelectedSourceKind != benchmarkCase.ReferenceSource.Kind)
+        {
+            throw new InvalidOperationException(
+                $"Reference data source kind '{referenceData.SelectedSourceKind}' does not match benchmark case '{benchmarkCase.ReferenceSource.Kind}'.");
+        }
+
         var medium = WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset);
         var resolvedConditions = benchmarkCase.ConditionMapping.Resolve(medium);
         var referenceByAngle = referenceData.Points.ToDictionary(point => point.AngleOfAttackDegrees);
