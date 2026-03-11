@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T02:07:47.6635368Z"
+last_updated: "2026-03-11T02:32:27.914Z"
 progress:
   total_phases: 5
   completed_phases: 4
   total_plans: 22
-  completed_plans: 20
+  completed_plans: 21
 ---
 
 # Project State
@@ -18,21 +18,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 5 is planned and verified; execute the runtime trust and validation-bench plans next
+**Current focus:** Phase 5 runtime trust plumbing is complete; execute the benchmark validation plan next
 
 ## Current Position
 
 Phase: 5 of 7 (Validation and Result Trust)
-Plan: 05-01 and 05-02 planned
-Status: Ready for execution
-Last activity: 2026-03-11 - Planned and verified Phase 5 runtime trust plumbing and benchmark validation work
+Plan: 05-02 ready; 05-01 completed
+Status: In progress
+Last activity: 2026-03-11 - Completed 05-01 runtime trust outcomes, classifier plumbing, and provenance propagation
 
-Progress: [########--] 80%
+Progress: [#########-] 86%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 20
+- Total plans completed: 21
 - Average duration: 14 min
 - Total execution time: 4.7 hours
 
@@ -65,6 +65,7 @@ Progress: [########--] 80%
 | Phase 03-core-flow-setup-and-low-mach-numerics P01 | 7 min | 2 tasks | 7 files |
 | Phase 03-core-flow-setup-and-low-mach-numerics P02 | 14 min | 2 tasks | 8 files |
 | Phase 03-core-flow-setup-and-low-mach-numerics P03 | 22 min | 2 tasks | 9 files |
+| Phase 05-validation-and-result-trust P01 | 20 min | 2 tasks | 20 files |
 
 ## Accumulated Context
 
@@ -146,6 +147,9 @@ Recent decisions affecting current work:
 - [Phase 05-validation-and-result-trust]: Preserve `SingleRunResult` as the finite aerodynamic output leaf and introduce a broader `SingleRunOutcome` runtime envelope for explicit status, evidence, and provenance.
 - [Phase 05-validation-and-result-trust]: `TurbulentFlowSolverOptions.IterationCount` becomes a maximum iteration cap with early-stop classification instead of a guaranteed fixed loop count.
 - [Phase 05-validation-and-result-trust]: Benchmark trust remains in a source-backed validation bench with internal sweep helpers and external artifacts, not in a public Phase 5 sweep API or bloated runtime DTOs.
+- [Phase 05-validation-and-result-trust]: RunSingle now returns SingleRunOutcome while SingleRunResult remains the finite aerodynamic leaf.
+- [Phase 05-validation-and-result-trust]: Non-success terminal states keep evidence and provenance but do not expose fabricated aerodynamic outputs.
+- [Phase 05-validation-and-result-trust]: Numerics verification prefers deterministic in-memory meshes when the test target is solver behavior rather than meshing acceptance.
 
 ### Pending Todos
 
@@ -153,10 +157,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- None currently. Phase 5 can start directly on top of a verified single-run output surface.
+- None currently. Phase 05-02 can build benchmark validation on top of the new outcome and evidence surface.
 
 ## Session Continuity
 
-Last session: 2026-03-11 04:08 +02:00
-Stopped at: Phase 5 planned and verified
+Last session: 2026-03-11 06:31 +02:00
+Stopped at: Completed 05-validation-and-result-trust-01-PLAN.md
 Resume file: .planning/phases/05-validation-and-result-trust/05-01-PLAN.md

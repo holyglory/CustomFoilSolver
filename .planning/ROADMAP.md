@@ -95,7 +95,7 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 05-01-PLAN.md - Add explicit terminal-status classification, runtime trust evidence, and provenance plumbing
+- [x] 05-01-PLAN.md - Add explicit terminal-status classification, runtime trust evidence, and provenance plumbing
 - [ ] 05-02-PLAN.md - Build the source-backed benchmark corpus, validation harness, and drift gates
 
 ### Phase 6: .NET Library API and Async Integration
@@ -137,6 +137,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 2. Airfoil-Aware Meshing | 7/7 | Complete | 2026-03-10 |
 | 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
 | 4. Turbulence Solvers and Single-Case Outputs | 3/3 | Complete | 2026-03-11 |
-| 5. Validation and Result Trust | 0/2 | Planned | - |
+| 5. Validation and Result Trust | 1/2 | In Progress | - |
 | 6. .NET Library API and Async Integration | 0/2 | Not started | - |
 | 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |

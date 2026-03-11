@@ -30,8 +30,8 @@
 
 - [x] **SOLV-01**: User can run a steady 2D RANS solve using the standard k-omega turbulence model
 - [x] **SOLV-02**: User can run a steady 2D RANS solve using the SST k-omega turbulence model
-- [ ] **SOLV-03**: User receives explicit solve status for each run, including converged, stalled, diverged, or iteration-limit reached
-- [ ] **SOLV-04**: User can retrieve solver diagnostics that include residual history and force-stabilization evidence for a run
+- [x] **SOLV-03**: User receives explicit solve status for each run, including converged, stalled, diverged, or iteration-limit reached
+- [x] **SOLV-04**: User can retrieve solver diagnostics that include residual history and force-stabilization evidence for a run
 
 ### Results
 
@@ -39,7 +39,7 @@
 - [x] **RESU-02**: User can retrieve Cx and Cy for a completed case
 - [x] **RESU-03**: User can retrieve the reference area used for the reported coefficients
 - [x] **RESU-04**: User can retrieve surface pressure coefficient data for a completed case
-- [ ] **RESU-05**: User receives result metadata that makes the coefficient axis conventions and operating conditions unambiguous
+- [x] **RESU-05**: User receives result metadata that makes the coefficient axis conventions and operating conditions unambiguous
 
 ### Sweeps
 
@@ -108,9 +108,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | RESU-02 | Phase 4 | Complete |
 | RESU-03 | Phase 4 | Complete |
 | RESU-04 | Phase 4 | Complete |
-| SOLV-03 | Phase 5 | Pending |
-| SOLV-04 | Phase 5 | Pending |
-| RESU-05 | Phase 5 | Pending |
+| SOLV-03 | Phase 5 | Complete |
+| SOLV-04 | Phase 5 | Complete |
+| RESU-05 | Phase 5 | Complete |
 | API-01 | Phase 6 | Pending |
 | API-02 | Phase 6 | Pending |
 | API-03 | Phase 6 | Pending |
@@ -126,4 +126,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-10*
-*Last updated: 2026-03-11 after 04-03 single-run outputs and Phase 4 verification closeout*
+*Last updated: 2026-03-11 after 05-01 runtime trust outcomes and provenance plumbing*
