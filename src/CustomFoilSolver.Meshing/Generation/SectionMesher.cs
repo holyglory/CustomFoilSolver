@@ -14,9 +14,12 @@ namespace CustomFoilSolver.Meshing.Generation;
 
 public sealed class SectionMesher
 {
-    public MeshGenerationResult Generate(MeshGenerationRequest request)
+    public MeshGenerationResult Generate(
+        MeshGenerationRequest request,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var acceptancePolicy = new MeshAcceptancePolicy();
         var surfaces = new SectionSurfaceDiscretizer().Discretize(request.Section, request.Preset, request.Overrides);
@@ -35,7 +38,8 @@ public sealed class SectionMesher
         var gapPlan = new GapRefinementPlanner().Plan(collarPlan, sizing);
         var domain = new FarfieldDomainBuilder().Build(surfaces, sizing);
         var backgroundGrid = new CartesianBackgroundGridBuilder().Build(surfaces, sizing, domain);
-        var refinedGrid = ApplyRefinement(backgroundGrid, domain, surfaces, wakePlan, gapPlan);
+        var refinedGrid = ApplyRefinement(backgroundGrid, domain, surfaces, wakePlan, gapPlan, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var clipped = new CutCellClipper().Clip(refinedGrid, surfaces);
         var diagnostics = CreateDiagnostics(collarPlan, gapPlan);
         var recipe = new MeshRecipeMetadata(
@@ -64,7 +68,8 @@ public sealed class SectionMesher
         FarfieldDomain domain,
         SectionSurfaceDiscretization surfaces,
         WakeStripPlan wakePlan,
-        GapRefinementPlan gapPlan)
+        GapRefinementPlan gapPlan,
+        CancellationToken cancellationToken)
     {
         var bodyBounds = surfaces.Chains.ToDictionary(
             chain => chain.BodyId,
@@ -84,6 +89,7 @@ public sealed class SectionMesher
         var provisionalCells = new List<ProvisionalCell>(backgroundGrid.Cells.Count);
         foreach (var cell in backgroundGrid.Cells)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var targetCellSize = refinementRegions
                 .Where(region => region.Intersects(cell.MinX, cell.MaxX, cell.MinY, cell.MaxY))
                 .Select(region => region.TargetCellSize)
@@ -97,7 +103,8 @@ public sealed class SectionMesher
                 targetCellSize,
                 domain,
                 provisionalCells,
-                depth: 0);
+                depth: 0,
+                cancellationToken);
         }
 
         var orderedCells = provisionalCells
@@ -125,8 +132,11 @@ public sealed class SectionMesher
         double targetCellSize,
         FarfieldDomain domain,
         ICollection<ProvisionalCell> output,
-        int depth)
+        int depth,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var width = maxX - minX;
         var height = maxY - minY;
         if ((Math.Max(width, height) <= targetCellSize * 1.05) || depth >= 4)
@@ -137,10 +147,10 @@ public sealed class SectionMesher
 
         var midX = 0.5 * (minX + maxX);
         var midY = 0.5 * (minY + maxY);
-        Subdivide(minX, midX, minY, midY, targetCellSize, domain, output, depth + 1);
-        Subdivide(midX, maxX, minY, midY, targetCellSize, domain, output, depth + 1);
-        Subdivide(minX, midX, midY, maxY, targetCellSize, domain, output, depth + 1);
-        Subdivide(midX, maxX, midY, maxY, targetCellSize, domain, output, depth + 1);
+        Subdivide(minX, midX, minY, midY, targetCellSize, domain, output, depth + 1, cancellationToken);
+        Subdivide(midX, maxX, minY, midY, targetCellSize, domain, output, depth + 1, cancellationToken);
+        Subdivide(minX, midX, midY, maxY, targetCellSize, domain, output, depth + 1, cancellationToken);
+        Subdivide(midX, maxX, midY, maxY, targetCellSize, domain, output, depth + 1, cancellationToken);
     }
 
     private static MeshGenerationDiagnostics CreateDiagnostics(BoundaryLayerCollarPlan collarPlan, GapRefinementPlan gapPlan)

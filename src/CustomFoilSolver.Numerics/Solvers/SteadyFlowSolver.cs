@@ -35,23 +35,28 @@ public sealed class SteadyFlowSolver
 
     public SteadySolveState Run(
         SimulationCase simulationCase,
-        SteadyFlowSolverOptions? options = null)
+        SteadyFlowSolverOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(simulationCase);
+        cancellationToken.ThrowIfCancellationRequested();
 
         return Run(
             simulationCase,
-            ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh),
-            options);
+            ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh, cancellationToken),
+            options,
+            cancellationToken);
     }
 
     public SteadySolveState Run(
         SimulationCase simulationCase,
         ControlVolumeMesh mesh,
-        SteadyFlowSolverOptions? options = null)
+        SteadyFlowSolverOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(simulationCase);
         ArgumentNullException.ThrowIfNull(mesh);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var effectiveOptions = options ?? new SteadyFlowSolverOptions(
             IterationCount: 6,
@@ -68,7 +73,8 @@ public sealed class SteadyFlowSolver
             mesh,
             fields,
             freestreamBoundary.PrimitiveState,
-            simulationCase.Mesh.Recipe.ReferenceChord);
+            simulationCase.Mesh.Recipe.ReferenceChord,
+            cancellationToken);
 
         return RunCore(
             simulationCase,
@@ -77,14 +83,17 @@ public sealed class SteadyFlowSolver
             freestreamBoundary,
             [],
             effectiveOptions,
-            flowModel.CreateSolveWarnings(simulationCase));
+            flowModel.CreateSolveWarnings(simulationCase),
+            cancellationToken);
     }
 
     public SteadySolveState Restart(
         SteadyRestartHandle restartHandle,
-        int additionalIterations)
+        int additionalIterations,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(restartHandle);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var options = new SteadyFlowSolverOptions(
             additionalIterations,
@@ -97,7 +106,8 @@ public sealed class SteadyFlowSolver
             restartHandle.FreestreamBoundary,
             restartHandle.IterationHistory.ToArray(),
             options,
-            restartHandle.Warnings);
+            restartHandle.Warnings,
+            cancellationToken);
     }
 
     private SteadySolveState RunCore(
@@ -107,7 +117,8 @@ public sealed class SteadyFlowSolver
         FreestreamBoundaryCondition freestreamBoundary,
         IReadOnlyList<IterationSample> historySeed,
         SteadyFlowSolverOptions options,
-        IReadOnlyList<CaseValidationDiagnostic> warnings)
+        IReadOnlyList<CaseValidationDiagnostic> warnings,
+        CancellationToken cancellationToken)
     {
         var history = historySeed.ToList();
         var boundaryZoneMassFluxes = new double[mesh.BoundaryZoneCount];
@@ -115,6 +126,7 @@ public sealed class SteadyFlowSolver
 
         for (var iteration = 0; iteration < options.IterationCount; iteration++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
             ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
             FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
@@ -123,6 +135,7 @@ public sealed class SteadyFlowSolver
             RelaxTowardFreestream(fields, freestreamState, options.RelaxationFactor);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
         ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
         FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
@@ -154,12 +167,14 @@ public sealed class SteadyFlowSolver
         ControlVolumeMesh mesh,
         FlowFieldState fields,
         LowMachPrimitiveState freestreamState,
-        double referenceChord)
+        double referenceChord,
+        CancellationToken cancellationToken)
     {
         var lengthScale = Math.Max(referenceChord, 1.0e-9);
 
         for (var cellIndex = 0; cellIndex < mesh.CellCount; cellIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var phase = ((mesh.CellCenterX[cellIndex] + (0.5 * mesh.CellCenterY[cellIndex])) / lengthScale)
                 + (0.25 * (cellIndex + 1));
             var densityFactor = 1.0 + (flowModel.InitializationPerturbationFraction * Math.Sin(phase));

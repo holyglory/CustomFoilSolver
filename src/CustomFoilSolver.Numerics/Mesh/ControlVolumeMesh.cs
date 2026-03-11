@@ -103,9 +103,12 @@ public sealed class ControlVolumeMesh
 
     public IReadOnlyList<BodyReference> BodyReferences { get; }
 
-    public static ControlVolumeMesh FromSolverMesh(SolverMesh solverMesh)
+    public static ControlVolumeMesh FromSolverMesh(
+        SolverMesh solverMesh,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(solverMesh);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var orderedCells = solverMesh.Cells
             .OrderBy(cell => cell.Id)
@@ -137,6 +140,7 @@ public sealed class ControlVolumeMesh
         var faceBoundaryZoneIndices = Enumerable.Repeat(-1, orderedFaces.Length).ToArray();
         for (var zoneIndex = 0; zoneIndex < orderedBoundaries.Length; zoneIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var boundary = orderedBoundaries[zoneIndex];
             var orderedBoundaryFaceIndices = boundary.FaceIds
                 .Select(faceId => faceIndexById[faceId])
@@ -166,6 +170,7 @@ public sealed class ControlVolumeMesh
 
         for (var cellIndex = 0; cellIndex < orderedCells.Length; cellIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var cell = orderedCells[cellIndex];
             originalCellIds[cellIndex] = cell.Id;
             cellTypes[cellIndex] = cell.CellType;
@@ -206,6 +211,7 @@ public sealed class ControlVolumeMesh
 
         for (var faceIndex = 0; faceIndex < orderedFaces.Length; faceIndex++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var face = orderedFaces[faceIndex];
             originalFaceIds[faceIndex] = face.Id;
             faceLeftCellIndices[faceIndex] = cellIndexById[face.LeftCellId];

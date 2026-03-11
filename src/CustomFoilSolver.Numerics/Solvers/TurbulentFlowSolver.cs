@@ -50,35 +50,43 @@ public sealed class TurbulentFlowSolver
 
     public TurbulentSolveState Run(
         TurbulentRunRequest request,
-        TurbulentFlowSolverOptions? options = null)
+        TurbulentFlowSolverOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
 
         return Run(
             request,
-            ControlVolumeMesh.FromSolverMesh(request.Case.Mesh),
-            options);
+            ControlVolumeMesh.FromSolverMesh(request.Case.Mesh, cancellationToken),
+            options,
+            cancellationToken);
     }
 
     public SingleRunOutcome RunSingle(
         TurbulentRunRequest request,
-        TurbulentFlowSolverOptions? options = null)
+        TurbulentFlowSolverOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
 
         return RunSingle(
             request,
-            ControlVolumeMesh.FromSolverMesh(request.Case.Mesh),
-            options);
+            ControlVolumeMesh.FromSolverMesh(request.Case.Mesh, cancellationToken),
+            options,
+            cancellationToken);
     }
 
     public TurbulentSolveState Run(
         TurbulentRunRequest request,
         ControlVolumeMesh mesh,
-        TurbulentFlowSolverOptions? options = null)
+        TurbulentFlowSolverOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(mesh);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var model = CreateModel(request.ModelKind);
         var effectiveOptions = options ?? new TurbulentFlowSolverOptions(
@@ -90,7 +98,8 @@ public sealed class TurbulentFlowSolver
             mesh,
             new SteadyFlowSolverOptions(
                 IterationCount: Math.Max(effectiveOptions.WarmStartIterations, 1),
-                RelaxationFactor: flowModel.DefaultRelaxationFactor));
+                RelaxationFactor: flowModel.DefaultRelaxationFactor),
+            cancellationToken);
         var wallDistance = WallDistanceField.Build(mesh);
         var turbulence = model.Initialize(
             request.Case,
@@ -114,22 +123,26 @@ public sealed class TurbulentFlowSolver
             [],
             effectiveOptions,
             warnings,
-            model);
+            model,
+            cancellationToken);
     }
 
     public SingleRunOutcome RunSingle(
         TurbulentRunRequest request,
         ControlVolumeMesh mesh,
-        TurbulentFlowSolverOptions? options = null)
+        TurbulentFlowSolverOptions? options = null,
+        CancellationToken cancellationToken = default)
     {
-        return CreateSingleRunOutcome(Run(request, mesh, options));
+        return CreateSingleRunOutcome(Run(request, mesh, options, cancellationToken));
     }
 
     public TurbulentSolveState Restart(
         TurbulentRestartHandle restartHandle,
-        int additionalIterations)
+        int additionalIterations,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(restartHandle);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var model = CreateModel(restartHandle.Request.ModelKind);
         return RunCore(
@@ -146,7 +159,8 @@ public sealed class TurbulentFlowSolver
                 RelaxationFactor: model.DefaultRelaxationFactor,
                 WarmStartIterations: 0),
             restartHandle.Warnings,
-            model);
+            model,
+            cancellationToken);
     }
 
     public SingleRunResult CreateSingleRunResult(TurbulentSolveState solveState)
@@ -213,7 +227,8 @@ public sealed class TurbulentFlowSolver
         IReadOnlyList<SingleRunForceSample> forceHistorySeed,
         TurbulentFlowSolverOptions options,
         IReadOnlyList<CaseValidationDiagnostic> warnings,
-        StandardKOmegaModel model)
+        StandardKOmegaModel model,
+        CancellationToken cancellationToken)
     {
         var history = historySeed.ToList();
         var forceHistory = forceHistorySeed.ToList();
@@ -226,6 +241,7 @@ public sealed class TurbulentFlowSolver
 
         for (var iteration = 0; iteration < options.IterationCount; iteration++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (TryCreateInvalidStateDecision(
                 history,
                 forceHistory,
@@ -347,6 +363,7 @@ public sealed class TurbulentFlowSolver
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
         ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
         FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
