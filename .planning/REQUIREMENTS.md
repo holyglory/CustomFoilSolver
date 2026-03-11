@@ -35,10 +35,10 @@
 
 ### Results
 
-- [ ] **RESU-01**: User can retrieve lift and drag for a completed case
-- [ ] **RESU-02**: User can retrieve Cx and Cy for a completed case
-- [ ] **RESU-03**: User can retrieve the reference area used for the reported coefficients
-- [ ] **RESU-04**: User can retrieve surface pressure coefficient data for a completed case
+- [x] **RESU-01**: User can retrieve lift and drag for a completed case
+- [x] **RESU-02**: User can retrieve Cx and Cy for a completed case
+- [x] **RESU-03**: User can retrieve the reference area used for the reported coefficients
+- [x] **RESU-04**: User can retrieve surface pressure coefficient data for a completed case
 - [ ] **RESU-05**: User receives result metadata that makes the coefficient axis conventions and operating conditions unambiguous
 
 ### Sweeps
@@ -104,10 +104,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | FLOW-04 | Phase 3 | Complete |
 | SOLV-01 | Phase 4 | Complete |
 | SOLV-02 | Phase 4 | Complete |
-| RESU-01 | Phase 4 | Pending |
-| RESU-02 | Phase 4 | Pending |
-| RESU-03 | Phase 4 | Pending |
-| RESU-04 | Phase 4 | Pending |
+| RESU-01 | Phase 4 | Complete |
+| RESU-02 | Phase 4 | Complete |
+| RESU-03 | Phase 4 | Complete |
+| RESU-04 | Phase 4 | Complete |
 | SOLV-03 | Phase 5 | Pending |
 | SOLV-04 | Phase 5 | Pending |
 | RESU-05 | Phase 5 | Pending |
@@ -126,4 +126,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-10*
-*Last updated: 2026-03-11 after 04-02 SST k-omega and model-selection closeout*
+*Last updated: 2026-03-11 after 04-03 single-run outputs and Phase 4 verification closeout*

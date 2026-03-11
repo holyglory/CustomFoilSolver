@@ -9,7 +9,7 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 - [x] **Phase 1: Geometry Foundations** - Import and normalize single- and multi-element SELIG geometries with stable reference conventions.
 - [x] **Phase 2: Airfoil-Aware Meshing** - Generate repeatable 2D external-flow meshes with boundary-layer and wake treatment.
 - [x] **Phase 3: Core Flow Setup and Low-Mach Numerics** - Build the case model, operating-condition handling, and steady low-Mach solver foundation.
-- [ ] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
+- [x] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
 - [ ] **Phase 5: Validation and Result Trust** - Add convergence credibility, provenance, and benchmark-backed result confidence.
 - [ ] **Phase 6: .NET Library API and Async Integration** - Expose the solver cleanly inside a .NET 10 host with cancellation and typed results.
 - [ ] **Phase 7: Polar Sweeps and Robust Batch Execution** - Turn single-case execution into a reliable angle-sweep and polar workflow.
@@ -82,7 +82,7 @@ Plans:
 Plans:
 - [x] 04-01-PLAN.md - Add the explicit turbulence-run contract, wall-distance infrastructure, and wall-resolved standard k-omega path
 - [x] 04-02-PLAN.md - Add SST k-omega and explicit shared model-selection plumbing on the common turbulence surface
-- [ ] 04-03-PLAN.md - Add aerodynamic result extraction, body-grouped Cp, and the shared single-run result contract
+- [x] 04-03-PLAN.md - Add aerodynamic result extraction, body-grouped Cp, and the shared single-run result contract
 
 ### Phase 5: Validation and Result Trust
 **Goal**: Make solver outcomes trustworthy by classifying convergence, exposing provenance, and wiring in benchmark-backed checks.
@@ -136,7 +136,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 1. Geometry Foundations | 7/7 | Complete | 2026-03-10 |
 | 2. Airfoil-Aware Meshing | 7/7 | Complete | 2026-03-10 |
 | 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
-| 4. Turbulence Solvers and Single-Case Outputs | 2/3 | In Progress | - |
+| 4. Turbulence Solvers and Single-Case Outputs | 3/3 | Complete | 2026-03-11 |
 | 5. Validation and Result Trust | 0/2 | Not started | - |
 | 6. .NET Library API and Async Integration | 0/2 | Not started | - |
 | 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |

@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T00:22:39Z"
+last_updated: "2026-03-11T00:49:34Z"
 progress:
   total_phases: 4
-  completed_phases: 3
+  completed_phases: 4
   total_plans: 20
-  completed_plans: 19
+  completed_plans: 20
 ---
 
 # Project State
@@ -18,23 +18,23 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 4 is in execution; the single-run output extraction wave is next
+**Current focus:** Phase 4 is complete; Phase 5 validation and result-trust planning is next
 
 ## Current Position
 
 Phase: 4 of 7 (Turbulence Solvers and Single-Case Outputs)
-Plan: 2 of 3 completed in current phase
-Status: In progress
-Last activity: 2026-03-11 - Completed 04-02 with SST k-omega model selection and shared turbulence-surface parity
+Plan: 3 of 3 completed in current phase
+Status: Ready for next phase
+Last activity: 2026-03-11 - Completed 04-03 and verified Phase 4 with shared single-run aerodynamic outputs
 
-Progress: [#########-] 95%
+Progress: [##########] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 19
-- Average duration: 8 min
-- Total execution time: 3.8 hours
+- Total plans completed: 20
+- Average duration: 14 min
+- Total execution time: 4.7 hours
 
 **By Phase:**
 
@@ -42,9 +42,11 @@ Progress: [#########-] 95%
 |-------|-------|-------|----------|
 | 01-geometry-foundations | 7 | 64 min | 9 min |
 | 02-airfoil-aware-meshing | 7 | 103 min | 15 min |
+| 03-core-flow-setup-and-low-mach-numerics | 3 | 43 min | 14 min |
+| 04-turbulence-solvers-and-single-case-outputs | 3 | 71 min | 24 min |
 
 **Recent Trend:**
-- Last 5 plans: 02-07 (19 min), 03-01 (7 min), 03-02 (14 min), 04-01 (29 min), 04-02 (15 min)
+- Last 5 plans: 03-01 (7 min), 03-02 (14 min), 04-01 (29 min), 04-02 (15 min), 04-03 (27 min)
 - Trend: Stable
 - Phase 01-geometry-foundations P01 | 11 min | 2 tasks | 9 files |
 | Phase 01-geometry-foundations P02 | 4 min | 2 tasks | 8 files |
@@ -134,6 +136,9 @@ Recent decisions affecting current work:
 - [Phase 04-turbulence-solvers-and-single-case-outputs]: ControlVolumeMesh now preserves face endpoints and body references so wall distance and later surface outputs share one compact topology source.
 - [Phase 04-turbulence-solvers-and-single-case-outputs]: Standard and SST k-omega both execute through one explicit TurbulenceModelKind switch on TurbulentFlowSolver; the library never hides a default turbulence model.
 - [Phase 04-turbulence-solvers-and-single-case-outputs]: Model-selection regressions are manifest-driven and lock ModelId plus warning parity across both turbulence branches.
+- [Phase 04-turbulence-solvers-and-single-case-outputs]: Host-facing aerodynamic outputs land through RunSingle(...) so the raw turbulent solve surface remains available for lower-level numerics work.
+- [Phase 04-turbulence-solvers-and-single-case-outputs]: Cp ordering now comes from explicit wall-surface traversal in ControlVolumeMesh rather than raw boundary face id order.
+- [Phase 04-turbulence-solvers-and-single-case-outputs]: Single-run regression fixtures lock deterministic output bands for both turbulence models without claiming full trust semantics before Phase 5.
 
 ### Pending Todos
 
@@ -141,10 +146,10 @@ None yet.
 
 ### Blockers/Concerns
 
-- None currently. Phase 4 can continue directly into 04-03 on top of a verified shared turbulence-model selection surface.
+- None currently. Phase 5 can start directly on top of a verified single-run output surface.
 
 ## Session Continuity
 
-Last session: 2026-03-11 02:22 +02:00
-Stopped at: Completed 04-02
-Resume file: .planning/phases/04-turbulence-solvers-and-single-case-outputs/04-03-PLAN.md
+Last session: 2026-03-11 02:49 +02:00
+Stopped at: Completed Phase 4
+Resume file: .planning/phases/04-turbulence-solvers-and-single-case-outputs/04-VERIFICATION.md
