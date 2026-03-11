@@ -26,7 +26,7 @@ public sealed class TurbulentTerminationClassifier
         ArgumentNullException.ThrowIfNull(iterationHistory);
         ArgumentNullException.ThrowIfNull(forceHistory);
 
-        if (iterationHistory.Count == 0)
+        if (iterationHistory.Count == 0 && !invalidStateDetected)
         {
             throw new ArgumentException("Iteration history must contain at least one sample.", nameof(iterationHistory));
         }
@@ -41,7 +41,10 @@ public sealed class TurbulentTerminationClassifier
             throw new ArgumentOutOfRangeException(nameof(iterationLimit), "Iteration limit must be positive.");
         }
 
-        var triggerIteration = iterationHistory[^1].Iteration;
+        var triggerIteration = iterationHistory.Count > 0
+            ? iterationHistory[^1].Iteration
+            : 1;
+
         if (invalidStateDetected)
         {
             return Stop(

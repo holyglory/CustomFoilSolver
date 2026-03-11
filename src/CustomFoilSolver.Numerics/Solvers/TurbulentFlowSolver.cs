@@ -226,12 +226,58 @@ public sealed class TurbulentFlowSolver
 
         for (var iteration = 0; iteration < options.IterationCount; iteration++)
         {
+            if (TryCreateInvalidStateDecision(
+                history,
+                forceHistory,
+                boundaryZoneMassFluxes,
+                effectiveIterationLimit,
+                fields,
+                turbulence,
+                out terminalDecision))
+            {
+                break;
+            }
+
             RelaxTowardFreestream(fields, freestreamState, relaxationFactor * 0.5);
+            if (TryCreateInvalidStateDecision(
+                history,
+                forceHistory,
+                boundaryZoneMassFluxes,
+                effectiveIterationLimit,
+                fields,
+                turbulence,
+                out terminalDecision))
+            {
+                break;
+            }
+
             ApplyTurbulenceBackCoupling(request.Case, mesh, fields, turbulence, wallDistance, freestreamBoundary);
+            if (TryCreateInvalidStateDecision(
+                history,
+                forceHistory,
+                boundaryZoneMassFluxes,
+                effectiveIterationLimit,
+                fields,
+                turbulence,
+                out terminalDecision))
+            {
+                break;
+            }
 
             FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
             ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
             FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
+            if (TryCreateInvalidStateDecision(
+                history,
+                forceHistory,
+                boundaryZoneMassFluxes,
+                effectiveIterationLimit,
+                fields,
+                turbulence,
+                out terminalDecision))
+            {
+                break;
+            }
 
             var turbulenceMetrics = model.Advance(
                 request.Case,
@@ -241,23 +287,58 @@ public sealed class TurbulentFlowSolver
                 wallDistance,
                 freestreamBoundary,
                 relaxationFactor);
-            history.Add(CreateIterationSample(history.Count + 1, fields, turbulenceMetrics, boundaryZoneMassFluxes));
-            var forceSummary = forceIntegrator.Integrate(
+            if (TryCreateInvalidStateDecision(
+                history,
+                forceHistory,
+                boundaryZoneMassFluxes,
+                effectiveIterationLimit,
+                fields,
+                turbulence,
+                turbulenceMetrics,
+                out terminalDecision))
+            {
+                break;
+            }
+
+            if (!TryCreateIterationSample(history.Count + 1, fields, turbulenceMetrics, boundaryZoneMassFluxes, out var iterationSample))
+            {
+                terminalDecision = terminationClassifier.Evaluate(
+                    history,
+                    forceHistory,
+                    effectiveIterationLimit,
+                    invalidStateDetected: true);
+                break;
+            }
+
+            if (!forceIntegrator.TryIntegrate(
                 request.Case,
                 mesh,
                 fields,
                 turbulence,
                 wallDistance,
                 flowModel,
-                freestreamBoundary);
+                freestreamBoundary,
+                out var forceSummary))
+            {
+                terminalDecision = terminationClassifier.Evaluate(
+                    history,
+                    forceHistory,
+                    effectiveIterationLimit,
+                    invalidStateDetected: true);
+                break;
+            }
+
+            var validIterationSample = iterationSample!;
+            history.Add(validIterationSample);
+            var validForceSummary = forceSummary!;
             forceHistory.Add(new SingleRunForceSample(
-                history[^1].Iteration,
-                forceSummary.ForceX,
-                forceSummary.ForceY,
-                forceSummary.Lift,
-                forceSummary.Drag,
-                forceSummary.Cx,
-                forceSummary.Cy));
+                validIterationSample.Iteration,
+                validForceSummary.ForceX,
+                validForceSummary.ForceY,
+                validForceSummary.Lift,
+                validForceSummary.Drag,
+                validForceSummary.Cx,
+                validForceSummary.Cy));
 
             terminalDecision = terminationClassifier.Evaluate(history, forceHistory, effectiveIterationLimit);
             if (terminalDecision.ShouldStop)
@@ -370,22 +451,80 @@ public sealed class TurbulentFlowSolver
         TurbulenceStepMetrics turbulenceMetrics,
         IReadOnlyList<double> boundaryZoneMassFluxes)
     {
-        var maximumMassResidual = fields.MassResidual.Max(residual => Math.Abs(residual));
-        var l2MassResidual = Math.Sqrt(fields.MassResidual.Average(residual => residual * residual));
-        var boundaryMassImbalance = Math.Abs(boundaryZoneMassFluxes.Sum());
-        var minimumDensity = fields.Density.Min();
-        var maximumDensity = fields.Density.Max();
+        return TryCreateIterationSample(iteration, fields, turbulenceMetrics, boundaryZoneMassFluxes, out var sample)
+            ? sample!
+            : throw new InvalidOperationException("Iteration sample encountered an invalid non-finite state.");
+    }
 
-        return new TurbulentIterationSample(
+    private static bool TryCreateIterationSample(
+        int iteration,
+        FlowFieldState fields,
+        TurbulenceStepMetrics turbulenceMetrics,
+        IReadOnlyList<double> boundaryZoneMassFluxes,
+        out TurbulentIterationSample? sample)
+    {
+        var maximumMassResidual = 0.0;
+        var squaredMassResidualSum = 0.0;
+        for (var index = 0; index < fields.MassResidual.Length; index++)
+        {
+            var residual = fields.MassResidual[index];
+            if (!double.IsFinite(residual))
+            {
+                sample = null;
+                return false;
+            }
+
+            var absoluteResidual = Math.Abs(residual);
+            maximumMassResidual = Math.Max(maximumMassResidual, absoluteResidual);
+            squaredMassResidualSum += residual * residual;
+        }
+
+        var boundaryMassImbalance = 0.0;
+        foreach (var boundaryZoneMassFlux in boundaryZoneMassFluxes)
+        {
+            if (!double.IsFinite(boundaryZoneMassFlux))
+            {
+                sample = null;
+                return false;
+            }
+
+            boundaryMassImbalance += boundaryZoneMassFlux;
+        }
+
+        var minimumDensity = double.PositiveInfinity;
+        var maximumDensity = double.NegativeInfinity;
+        foreach (var density in fields.Density)
+        {
+            if (!double.IsFinite(density))
+            {
+                sample = null;
+                return false;
+            }
+
+            minimumDensity = Math.Min(minimumDensity, density);
+            maximumDensity = Math.Max(maximumDensity, density);
+        }
+
+        if (!double.IsFinite(turbulenceMetrics.MaximumKResidual)
+            || !double.IsFinite(turbulenceMetrics.MaximumOmegaResidual)
+            || !double.IsFinite(turbulenceMetrics.MaximumEddyViscosity)
+            || minimumDensity <= 0.0)
+        {
+            sample = null;
+            return false;
+        }
+
+        sample = new TurbulentIterationSample(
             iteration,
             maximumMassResidual,
-            l2MassResidual,
-            boundaryMassImbalance,
+            Math.Sqrt(squaredMassResidualSum / Math.Max(fields.MassResidual.Length, 1)),
+            Math.Abs(boundaryMassImbalance),
             turbulenceMetrics.MaximumKResidual,
             turbulenceMetrics.MaximumOmegaResidual,
             turbulenceMetrics.MaximumEddyViscosity,
             minimumDensity,
             maximumDensity);
+        return true;
     }
 
     private static IReadOnlyList<CaseValidationDiagnostic> CreateTurbulenceWarnings(
@@ -453,6 +592,133 @@ public sealed class TurbulentFlowSolver
     private static double Lerp(double current, double target, double relaxationFactor)
     {
         return current + (relaxationFactor * (target - current));
+    }
+
+    private TurbulentTerminationDecision CreateInvalidStateDecision(
+        IReadOnlyList<TurbulentIterationSample> history,
+        IReadOnlyList<SingleRunForceSample> forceHistory,
+        int effectiveIterationLimit)
+    {
+        return terminationClassifier.Evaluate(
+            history,
+            forceHistory,
+            effectiveIterationLimit,
+            invalidStateDetected: true);
+    }
+
+    private bool TryCreateInvalidStateDecision(
+        IReadOnlyList<TurbulentIterationSample> history,
+        IReadOnlyList<SingleRunForceSample> forceHistory,
+        IReadOnlyList<double> boundaryZoneMassFluxes,
+        int effectiveIterationLimit,
+        FlowFieldState fields,
+        TurbulenceFieldState turbulence,
+        out TurbulentTerminationDecision? terminalDecision)
+    {
+        return TryCreateInvalidStateDecision(
+            history,
+            forceHistory,
+            boundaryZoneMassFluxes,
+            effectiveIterationLimit,
+            fields,
+            turbulence,
+            turbulenceMetrics: null,
+            out terminalDecision);
+    }
+
+    private bool TryCreateInvalidStateDecision(
+        IReadOnlyList<TurbulentIterationSample> history,
+        IReadOnlyList<SingleRunForceSample> forceHistory,
+        IReadOnlyList<double> boundaryZoneMassFluxes,
+        int effectiveIterationLimit,
+        FlowFieldState fields,
+        TurbulenceFieldState turbulence,
+        TurbulenceStepMetrics? turbulenceMetrics,
+        out TurbulentTerminationDecision? terminalDecision)
+    {
+        if (HasInvalidFlowState(fields)
+            || HasInvalidTurbulenceState(turbulence)
+            || HasInvalidBoundaryMassFluxState(boundaryZoneMassFluxes)
+            || HasInvalidTurbulenceMetrics(turbulenceMetrics))
+        {
+            terminalDecision = CreateInvalidStateDecision(history, forceHistory, effectiveIterationLimit);
+            return true;
+        }
+
+        terminalDecision = null;
+        return false;
+    }
+
+    private static bool HasInvalidFlowState(FlowFieldState fields)
+    {
+        return HasInvalidFiniteArrayState(fields.Density, requirePositive: true)
+            || HasInvalidFiniteArrayState(fields.MomentumX)
+            || HasInvalidFiniteArrayState(fields.MomentumY)
+            || HasInvalidFiniteArrayState(fields.TotalEnergy)
+            || HasInvalidFiniteArrayState(fields.MassResidual)
+            || HasInvalidFiniteArrayState(fields.MomentumXResidual)
+            || HasInvalidFiniteArrayState(fields.MomentumYResidual)
+            || HasInvalidFiniteArrayState(fields.EnergyResidual)
+            || HasInvalidFiniteArrayState(fields.FaceMassFlux);
+    }
+
+    private static bool HasInvalidTurbulenceState(TurbulenceFieldState turbulence)
+    {
+        return HasInvalidFiniteArrayState(turbulence.TurbulentKineticEnergy, requireNonNegative: true)
+            || HasInvalidFiniteArrayState(turbulence.SpecificDissipationRate, requireNonNegative: true)
+            || HasInvalidFiniteArrayState(turbulence.EddyViscosity, requireNonNegative: true)
+            || HasInvalidFiniteArrayState(turbulence.TurbulentKineticEnergyResidual, requireNonNegative: true)
+            || HasInvalidFiniteArrayState(turbulence.SpecificDissipationRateResidual, requireNonNegative: true);
+    }
+
+    private static bool HasInvalidBoundaryMassFluxState(IReadOnlyList<double> boundaryZoneMassFluxes)
+    {
+        foreach (var boundaryZoneMassFlux in boundaryZoneMassFluxes)
+        {
+            if (!double.IsFinite(boundaryZoneMassFlux))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasInvalidTurbulenceMetrics(TurbulenceStepMetrics? turbulenceMetrics)
+    {
+        return turbulenceMetrics is not null
+            && (!double.IsFinite(turbulenceMetrics.MaximumKResidual)
+                || !double.IsFinite(turbulenceMetrics.MaximumOmegaResidual)
+                || !double.IsFinite(turbulenceMetrics.MaximumEddyViscosity)
+                || turbulenceMetrics.MaximumKResidual < 0.0
+                || turbulenceMetrics.MaximumOmegaResidual < 0.0
+                || turbulenceMetrics.MaximumEddyViscosity < 0.0);
+    }
+
+    private static bool HasInvalidFiniteArrayState(
+        IReadOnlyList<double> values,
+        bool requirePositive = false,
+        bool requireNonNegative = false)
+    {
+        foreach (var value in values)
+        {
+            if (!double.IsFinite(value))
+            {
+                return true;
+            }
+
+            if (requirePositive && value <= 0.0)
+            {
+                return true;
+            }
+
+            if (requireNonNegative && value < 0.0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static StandardKOmegaModel CreateModel(TurbulenceModelKind modelKind)

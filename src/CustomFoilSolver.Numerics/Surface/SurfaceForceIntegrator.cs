@@ -71,6 +71,29 @@ public sealed class SurfaceForceIntegrator
         LowMachFlowModel flowModel,
         FreestreamBoundaryCondition freestreamBoundary)
     {
+        return TryIntegrate(
+            simulationCase,
+            mesh,
+            fields,
+            turbulenceFields,
+            wallDistance,
+            flowModel,
+            freestreamBoundary,
+            out var summary)
+            ? summary!
+            : throw new InvalidOperationException("Surface force integration encountered an invalid non-finite state.");
+    }
+
+    internal bool TryIntegrate(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        TurbulenceFieldState turbulenceFields,
+        WallDistanceField wallDistance,
+        LowMachFlowModel flowModel,
+        FreestreamBoundaryCondition freestreamBoundary,
+        out SurfaceForceSummary? summary)
+    {
         ArgumentNullException.ThrowIfNull(simulationCase);
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(fields);
@@ -125,15 +148,30 @@ public sealed class SurfaceForceIntegrator
         var drag = (totalForceX * dragAxis.X) + (totalForceY * dragAxis.Y);
         var lift = (totalForceX * liftAxisX) + (totalForceY * liftAxisY);
         var denominator = dynamicPressure * referenceArea;
+        var cx = drag / denominator;
+        var cy = lift / denominator;
+        if (!double.IsFinite(totalForceX)
+            || !double.IsFinite(totalForceY)
+            || !double.IsFinite(lift)
+            || !double.IsFinite(drag)
+            || !double.IsFinite(cx)
+            || !double.IsFinite(cy)
+            || !double.IsFinite(referenceArea)
+            || referenceArea <= 0.0)
+        {
+            summary = null;
+            return false;
+        }
 
-        return new SurfaceForceSummary(
+        summary = new SurfaceForceSummary(
             totalForceX,
             totalForceY,
             lift,
             drag,
-            drag / denominator,
-            lift / denominator,
+            cx,
+            cy,
             referenceArea);
+        return true;
     }
 
     internal static double ComputeReferenceArea(TurbulentSolveState solveState)
