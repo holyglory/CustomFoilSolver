@@ -134,13 +134,28 @@ public sealed class ValidationBenchmarkBenchTests
             point => point.Status == ValidationComparisonStatus.ToleranceExceeded);
         Assert.All(artifacts, artifact =>
         {
+            var jsonRoot = JsonDocument.Parse(File.ReadAllText(artifact.JsonSummaryPath)).RootElement;
+            var markdown = File.ReadAllText(artifact.MarkdownReportPath);
+            var csv = File.ReadAllText(artifact.CsvPath);
+            var svg = File.ReadAllText(artifact.PairedPolarPlotPath);
+
             Assert.True(File.Exists(artifact.JsonSummaryPath));
             Assert.True(File.Exists(artifact.MarkdownReportPath));
             Assert.True(File.Exists(artifact.CsvPath));
             Assert.True(File.Exists(artifact.PairedPolarPlotPath));
             Assert.Equal(
                 artifact.PointCount,
-                JsonDocument.Parse(File.ReadAllText(artifact.JsonSummaryPath)).RootElement.GetProperty("points").GetArrayLength());
+                jsonRoot.GetProperty("points").GetArrayLength());
+            Assert.False(string.IsNullOrWhiteSpace(jsonRoot.GetProperty("referenceSource").GetProperty("sourceId").GetString()));
+            Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("sourceReference", out _));
+            Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("tolerances", out _));
+            Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("toleranceMargins", out _));
+            Assert.Contains("Remaining Margin", markdown, StringComparison.Ordinal);
+            Assert.Contains("Expected Status", markdown, StringComparison.Ordinal);
+            Assert.Contains("sourceId", csv, StringComparison.Ordinal);
+            Assert.Contains("liftRemainingMargin", csv, StringComparison.Ordinal);
+            Assert.Contains("Source:", svg, StringComparison.Ordinal);
+            Assert.Contains("Expected -> Actual", svg, StringComparison.Ordinal);
         });
     }
 
