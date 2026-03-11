@@ -87,6 +87,49 @@ public sealed class SingleCaseSolveAsyncTests
     }
 
     [Fact]
+    public async Task RunSingleAsync_throws_operation_canceled_exception_when_meshing_is_canceled()
+    {
+        var solver = new CustomFoilSolverFacade();
+        using var cancellationSource = new CancellationTokenSource();
+        var request = CreateBaselineRequest(
+            LoadGeometryFixture(Path.Combine("Geometry", "Corpus", "uiuc-clarky.dat")));
+        var progress = new CallbackProgress<SolverProgress>(update =>
+        {
+            if (update.Stage == SolverProgressStage.GeneratingMesh)
+            {
+                cancellationSource.Cancel();
+            }
+        });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => solver.RunSingleAsync(
+            request,
+            progress,
+            cancellationSource.Token));
+    }
+
+    [Fact]
+    public async Task RunSingleAsync_throws_operation_canceled_exception_when_solving_is_canceled()
+    {
+        var solver = new CustomFoilSolverFacade();
+        using var cancellationSource = new CancellationTokenSource();
+        var request = CreateBaselineRequest(
+            LoadGeometryFixture(Path.Combine("Geometry", "Corpus", "uiuc-clarky.dat")),
+            solverOptions: new TurbulentFlowSolverOptions(IterationCount: 8, WarmStartIterations: 4));
+        var progress = new CallbackProgress<SolverProgress>(update =>
+        {
+            if (update.Stage == SolverProgressStage.Solving)
+            {
+                cancellationSource.Cancel();
+            }
+        });
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => solver.RunSingleAsync(
+            request,
+            progress,
+            cancellationSource.Token));
+    }
+
+    [Fact]
     public void SingleCaseSolveRequest_composes_existing_leaf_contracts_and_freezes_host_signature()
     {
         var geometry = new GeometryImportRequest(
@@ -191,5 +234,15 @@ public sealed class SingleCaseSolveAsyncTests
             "..",
             "CustomFoilSolver.Geometry.Tests",
             "Fixtures"));
+    }
+
+    private sealed class CallbackProgress<T>(Action<T> callback) : IProgress<T>
+    {
+        private readonly Action<T> callback = callback ?? throw new ArgumentNullException(nameof(callback));
+
+        public void Report(T value)
+        {
+            callback(value);
+        }
     }
 }

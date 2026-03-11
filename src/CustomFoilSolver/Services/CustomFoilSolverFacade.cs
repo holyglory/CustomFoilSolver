@@ -68,7 +68,7 @@ public sealed class CustomFoilSolverFacade : ICustomFoilSolver
             request.MeshPreset,
             request.MeshOverrides,
             request.MeshOperatingPointHint);
-        var mesh = sectionMesher.Generate(meshRequest);
+        var mesh = sectionMesher.Generate(meshRequest, cancellationToken);
         if (!mesh.Accepted || mesh.Mesh is null)
         {
             rejectedResult = new SingleCaseSolveResult.MeshRejected(geometry, mesh);
@@ -88,7 +88,7 @@ public sealed class CustomFoilSolverFacade : ICustomFoilSolver
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var topology = ControlVolumeMesh.FromSolverMesh(preflight.Case.Mesh);
+        var topology = ControlVolumeMesh.FromSolverMesh(preflight.Case.Mesh, cancellationToken);
         var runRequest = TurbulentRunRequest.Create(
             preflight.Case,
             request.ModelKind,
@@ -114,7 +114,8 @@ public sealed class CustomFoilSolverFacade : ICustomFoilSolver
         var outcome = turbulentFlowSolver.RunSingle(
             prepared.RunRequest,
             prepared.Topology,
-            request.SolverOptions);
+            request.SolverOptions,
+            cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
         Report(progress, SolverProgressStage.AssemblingResult, 5, "Assembling result.");
