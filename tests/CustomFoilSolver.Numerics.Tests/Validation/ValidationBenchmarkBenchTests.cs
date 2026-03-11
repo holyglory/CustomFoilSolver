@@ -51,6 +51,38 @@ public sealed class ValidationBenchmarkBenchTests
         Assert.True(File.Exists(Path.Combine(RepoRoot(), "tests", "CustomFoilSolver.Numerics.Tests", "TestSupport", "ValidationBenchmarkHarness.cs")));
     }
 
+    [Fact]
+    public void Gating_cases_emit_machine_and_human_artifacts_from_the_same_comparison_data()
+    {
+        var manifest = ValidationBenchmarkHarness.LoadManifest();
+        var harness = new ValidationBenchmarkHarness();
+        var results = manifest.Cases
+            .Where(candidate => candidate.Gating)
+            .Select(harness.RunCase)
+            .ToArray();
+        var outputRoot = Path.Combine(
+            Path.GetTempPath(),
+            "CustomFoilSolver.ValidationBench",
+            Guid.NewGuid().ToString("N"));
+        var writer = new ValidationBenchmarkReportWriter(new ValidationBenchmarkPlotWriter());
+        var artifacts = results
+            .Select(result => writer.WriteCaseArtifacts(result, outputRoot))
+            .ToArray();
+
+        Assert.NotEmpty(artifacts);
+        Assert.All(results, result => Assert.All(result.Points, point => Assert.Equal(ValidationComparisonStatus.Passed, point.Status)));
+        Assert.All(artifacts, artifact =>
+        {
+            Assert.True(File.Exists(artifact.JsonSummaryPath));
+            Assert.True(File.Exists(artifact.MarkdownReportPath));
+            Assert.True(File.Exists(artifact.CsvPath));
+            Assert.True(File.Exists(artifact.PairedPolarPlotPath));
+            Assert.Equal(
+                artifact.PointCount,
+                JsonDocument.Parse(File.ReadAllText(artifact.JsonSummaryPath)).RootElement.GetProperty("points").GetArrayLength());
+        });
+    }
+
     private static string RepoRoot()
     {
         return Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."));
