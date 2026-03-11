@@ -70,6 +70,7 @@ internal sealed class ValidationBenchmarkReportWriter
                 sourceUrl = result.BenchmarkCase.ReferenceSource.SourceUrl,
             },
             gateMode = result.BenchmarkCase.GateMode,
+            blocksAutomation = result.BenchmarkCase.IsBlockingGate,
             passed = result.Passed,
             points = result.Points.Select(point => new
             {
@@ -130,6 +131,7 @@ internal sealed class ValidationBenchmarkReportWriter
         builder.AppendLine($"- Citation: {result.BenchmarkCase.ReferenceSource.Citation}");
         builder.AppendLine($"- URL: {result.BenchmarkCase.ReferenceSource.SourceUrl}");
         builder.AppendLine($"- Gate Mode: `{result.BenchmarkCase.GateMode}`");
+        builder.AppendLine($"- Gate Effect: {(result.BenchmarkCase.IsBlockingGate ? "Blocking automation when this case fails." : "Report-only, non-blocking diagnostic output.")}");
         builder.AppendLine($"- Gate Result: `{(result.Passed ? "Passed" : "Failed")}`");
         builder.AppendLine($"- Paired Polar Plot: `{plotPath}`");
         builder.AppendLine();
