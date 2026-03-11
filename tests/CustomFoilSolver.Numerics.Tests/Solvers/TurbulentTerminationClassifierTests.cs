@@ -80,6 +80,28 @@ public sealed class TurbulentTerminationClassifierTests
     }
 
     [Fact]
+    public void Evaluate_returns_diverged_for_invalid_state_signal_without_requiring_finite_samples()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10, invalidStateDetected: true);
+
+        Assert.True(result.ShouldStop);
+        Assert.Equal(SolveTerminalStatus.Diverged, result.TerminalStatus);
+        Assert.Equal("InvalidState", result.Evidence.ReasonCode);
+        Assert.Null(result.Evidence.ResidualImprovementRatio);
+        Assert.Null(result.Evidence.MaximumRecentForceDelta);
+    }
+
+    [Fact]
     public void Evaluate_returns_iteration_limit_reached_when_cap_is_hit_without_other_terminal_signal()
     {
         var classifier = new TurbulentTerminationClassifier();

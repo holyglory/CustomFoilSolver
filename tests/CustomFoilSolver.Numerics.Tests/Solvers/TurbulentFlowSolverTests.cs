@@ -50,4 +50,50 @@ public sealed class TurbulentFlowSolverTests
         Assert.Equal(request.ModelKind, outcome.Provenance.Turbulence.ModelKind);
         Assert.Contains(outcome.Warnings, warning => warning.Code == CaseDiagnosticCodes.WallResolutionWarning);
     }
+
+    [Fact]
+    public void Restart_returns_diverged_when_live_fields_are_non_finite_before_sample_materialization()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var request = TurbulentRunRequest.Create(simulationCase, TurbulenceModelKind.StandardKOmega);
+        var solver = new TurbulentFlowSolver();
+
+        var baseline = solver.Run(
+            request,
+            topology,
+            new TurbulentFlowSolverOptions(IterationCount: 1));
+        baseline.RestartHandle.Fields.Density[0] = double.NaN;
+
+        var result = solver.Restart(baseline.RestartHandle, additionalIterations: 1);
+
+        Assert.Equal(SolveTerminalStatus.Diverged, result.Status);
+        Assert.Equal("InvalidState", result.TerminationEvidence.ReasonCode);
+        Assert.Single(result.IterationHistory);
+        Assert.Single(result.ForceHistory);
+        Assert.Equal(result.IterationHistory.Count, result.RestartHandle.IterationHistory.Count);
+        Assert.Equal(result.ForceHistory.Count, result.RestartHandle.ForceHistory.Count);
+    }
+
+    [Fact]
+    public void RunSingle_returns_diverged_outcome_with_evidence_and_without_outputs_for_invalid_live_state()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var request = TurbulentRunRequest.Create(simulationCase, TurbulenceModelKind.StandardKOmega);
+        var solver = new TurbulentFlowSolver();
+
+        var baseline = solver.Run(
+            request,
+            topology,
+            new TurbulentFlowSolverOptions(IterationCount: 1));
+        baseline.RestartHandle.Fields.Density[0] = double.PositiveInfinity;
+
+        var outcome = solver.CreateSingleRunOutcome(solver.Restart(baseline.RestartHandle, additionalIterations: 1));
+
+        Assert.Equal(SolveTerminalStatus.Diverged, outcome.Status);
+        Assert.Null(outcome.Outputs);
+        Assert.Equal("InvalidState", outcome.Evidence.Termination.ReasonCode);
+        Assert.Single(outcome.Evidence.ResidualHistory);
+        Assert.Single(outcome.Evidence.ForceHistory);
+        Assert.Equal(request.ModelKind, outcome.Provenance.Turbulence.ModelKind);
+    }
 }
