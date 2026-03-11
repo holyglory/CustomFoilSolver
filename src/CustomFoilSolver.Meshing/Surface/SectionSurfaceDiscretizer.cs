@@ -80,6 +80,7 @@ public sealed record SectionSurfaceChain(
 public sealed record SectionSurfaceDiscretization(
     MeshGenerationPreset Preset,
     double SectionReferenceChord,
+    MeshReferenceConventions ReferenceConventions,
     string AxisConvention,
     IReadOnlyList<SectionSurfaceChain> Chains,
     string DeterministicSignature)
@@ -91,6 +92,8 @@ public sealed record SectionSurfaceDiscretization(
     public double SectionReferenceChord { get; } = SectionReferenceChord > 0.0
         ? SectionReferenceChord
         : throw new ArgumentOutOfRangeException(nameof(SectionReferenceChord), "Section reference chord must be positive.");
+
+    public MeshReferenceConventions ReferenceConventions { get; } = ReferenceConventions ?? throw new ArgumentNullException(nameof(ReferenceConventions));
 
     public string AxisConvention { get; } = string.IsNullOrWhiteSpace(AxisConvention)
         ? throw new ArgumentException("Axis convention is required.", nameof(AxisConvention))
@@ -129,6 +132,7 @@ public sealed class SectionSurfaceDiscretizer
         return new SectionSurfaceDiscretization(
             preset,
             referenceMetadata.ReferenceChord,
+            MeshReferenceConventions.FromGeometryReference(referenceMetadata),
             referenceMetadata.AxisConvention,
             chains,
             CreateSignature(chains.Select(chain => chain.DeterministicSignature)));

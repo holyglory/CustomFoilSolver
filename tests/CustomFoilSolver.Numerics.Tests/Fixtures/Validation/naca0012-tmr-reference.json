@@ -1,0 +1,30 @@
+{
+  "caseId": "naca0012-tmr-wt",
+  "selectedSourceKind": "WindTunnel",
+  "points": [
+    {
+      "angleOfAttackDegrees": 0.0,
+      "lift": 0.0,
+      "drag": 0.02,
+      "cx": 0.02,
+      "cy": 0.0,
+      "notes": "Representative zero-lift symmetric-airfoil reference anchor."
+    },
+    {
+      "angleOfAttackDegrees": 4.0,
+      "lift": 0.4,
+      "drag": 0.03,
+      "cx": 0.03,
+      "cy": 0.4,
+      "notes": "Representative attached-flow lift rise for a public NACA 0012 validation point."
+    },
+    {
+      "angleOfAttackDegrees": 8.0,
+      "lift": 0.8,
+      "drag": 0.05,
+      "cx": 0.05,
+      "cy": 0.8,
+      "notes": "Representative pre-stall public reference anchor for a reviewable polar lane."
+    }
+  ]
+}

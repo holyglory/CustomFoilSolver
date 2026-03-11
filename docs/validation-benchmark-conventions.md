@@ -1,0 +1,14 @@
+# Validation Benchmark Conventions
+
+Phase 5 keeps benchmark trust in an offline validation lane. The runtime `SingleRunOutcome` stays compact, while the benchmark bench reuses that same outcome surface to detect drift and produce review artifacts.
+
+- Wind-tunnel or other public experimental references are preferred whenever they exist for a benchmark lane.
+- XFoil-style fallbacks are allowed only when experimental data is absent, and the chosen source kind must stay explicit in the manifest, reference fixture, and generated reports.
+- Benchmark manifests are semantic. Each case declares its source pedigree, geometry fixture, mesh preset, turbulence model, angle list, tolerance bands, and the published operating conditions it is trying to represent.
+- Published `Mach`, `Re`, and `alpha` inputs must be mapped explicitly into the runtime case surface. The manifest records the chosen speed-lock policy, runtime reference chord, and notes explaining which published quantity was preserved exactly.
+- Benchmark cases reuse the existing test-side geometry import, meshing, and `SimulationCase` creation path. Phase 5 does not add a public sweep API.
+- `ValidationFarfield` is the default benchmark preset because coefficient trust is more sensitive to farfield and wake treatment than the short regression lanes used earlier in the roadmap.
+- Numeric per-point summaries are the pass or fail oracle. Human-facing markdown, CSV, and plot artifacts must be derived from those same comparison metrics.
+- Validation failures must distinguish runtime terminal-status problems from coefficient-drift problems. A case that never reaches a trustworthy runtime state is not the same failure mode as a converged run that drifts outside the public tolerance band.
+- Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
+- Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.

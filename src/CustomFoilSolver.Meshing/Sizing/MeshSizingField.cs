@@ -199,7 +199,8 @@ public sealed record MeshSizingField(
             wallSpacing,
             sectionReferenceChord,
             warningsIssued: false,
-            overrideSummary);
+            overrideSummary,
+            referenceConventions: surfaces.ReferenceConventions);
 
         return new MeshSizingField(
             preset,

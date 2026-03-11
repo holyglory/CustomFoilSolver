@@ -32,9 +32,30 @@ internal static class NumericsTestCaseFactory
         double angleOfAttackDegrees,
         out ControlVolumeMesh topology)
     {
-        var geometry = ImportAcceptedCase(geometryCase);
+        return CreateSimulationCase(
+            geometryCase,
+            preset,
+            mediumPreset,
+            speedMetersPerSecond,
+            angleOfAttackDegrees,
+            physicalReferenceChordOverride: null,
+            out topology);
+    }
+
+    public static SimulationCase CreateSimulationCase(
+        string geometryCase,
+        MeshGenerationPreset preset,
+        WorkingMediumPreset mediumPreset,
+        double speedMetersPerSecond,
+        double angleOfAttackDegrees,
+        double? physicalReferenceChordOverride,
+        out ControlVolumeMesh topology)
+    {
+        var geometry = ImportAcceptedCase(geometryCase, physicalReferenceChordOverride);
         var meshResult = new SectionMesher().Generate(new MeshGenerationRequest(geometry, preset));
-        Assert.NotNull(meshResult.Mesh);
+        Assert.True(
+            meshResult.Accepted && meshResult.Mesh is not null,
+            $"Expected accepted mesh for geometry '{geometryCase}' with preset '{preset}', but got diagnostics: errors=[{string.Join(", ", meshResult.Diagnostics.Errors.Select(error => error.Code))}] events=[{string.Join(", ", meshResult.Diagnostics.Events.Select(evt => evt.Code))}]");
 
         var preflight = SimulationCase.TryCreate(
             meshResult.Mesh!,
@@ -168,14 +189,15 @@ internal static class NumericsTestCaseFactory
         return preflight.Case!;
     }
 
-    private static SectionGeometry ImportAcceptedCase(string caseName)
+    private static SectionGeometry ImportAcceptedCase(string caseName, double? physicalReferenceChordOverride = null)
     {
         var entry = LoadGeometryManifest().Cases.Single(candidate => candidate.Name == caseName);
         var importer = new GeometryImporter(new SeligParser());
+        var physicalReferenceChord = physicalReferenceChordOverride ?? entry.PhysicalReferenceChord;
         var request = entry.Kind switch
         {
             "single-dat" => new GeometryImportRequest(
-                entry.PhysicalReferenceChord,
+                physicalReferenceChord,
                 [new GeometryElementInput(entry.SingleElementId ?? "main", ReadGeometryFixture(entry.Path), entry.SingleElementSourceName)],
                 sectionName: entry.SectionName),
             "section-json" => CreateMultiElementRequest(entry),
@@ -194,7 +216,7 @@ internal static class NumericsTestCaseFactory
             ?? throw new InvalidOperationException($"Failed to deserialize regression fixture '{entry.Path}'.");
 
         return new GeometryImportRequest(
-            fixture.PhysicalReferenceChord,
+            entry.PhysicalReferenceChord,
             fixture.Elements.Select(element => new GeometryElementInput(element.ElementId, element.RawText, element.SourceName)).ToArray(),
             sectionName: fixture.SectionName);
     }

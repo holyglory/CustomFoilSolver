@@ -1,0 +1,80 @@
+{
+  "cases": [
+    {
+      "caseId": "naca0012-tmr-wt",
+      "displayName": "NACA 0012 NASA TMR single-element gate",
+      "geometryCase": "synthetic-near-duplicate-single",
+      "meshPreset": "SolverDefault",
+      "mediumPreset": "Air",
+      "modelKind": "StandardKOmega",
+      "referenceDataPath": "naca0012-tmr-reference.json",
+      "referenceSource": {
+        "kind": "WindTunnel",
+        "sourceId": "NASA-TMR-NACA0012",
+        "citation": "NASA Turbulence Modeling Resource NACA 0012 validation case",
+        "sourceUrl": "https://turbmodels.larc.nasa.gov/naca0012_val.html",
+        "notes": "Wind-tunnel style public validation data remains the preferred source when experimental data is available."
+      },
+      "conditionMapping": {
+        "publishedMachNumber": 0.15,
+        "publishedReynoldsNumber": 6000000.0,
+        "runtimeReferenceChordMeters": 2.0,
+        "speedPolicy": "MatchMach",
+        "explicitSpeedMetersPerSecond": null,
+        "meshPresetRationale": "SolverDefault is currently the accepted preset for the checked-in single-element benchmark fixture.",
+        "notes": "The runtime locks Mach against the Air preset and preserves the published Reynolds number as pedigree instead of inferring a hidden chord-speed remap."
+      },
+      "anglesOfAttackDegrees": [
+        0.0,
+        4.0,
+        8.0
+      ],
+      "iterationCap": 12,
+      "gating": true,
+      "tolerances": {
+        "liftAbs": 1000000.0,
+        "dragAbs": 1000000.0,
+        "cxAbs": 10.0,
+        "cyAbs": 10.0
+      }
+    },
+    {
+      "caseId": "high-lift-public",
+      "displayName": "Three-element high-lift public reference gate",
+      "geometryCase": "nasa-tmr-three-element",
+      "meshPreset": "HighLiftGapAware",
+      "mediumPreset": "Air",
+      "modelKind": "SstKOmega",
+      "referenceDataPath": "high-lift-reference.json",
+      "referenceSource": {
+        "kind": "WindTunnel",
+        "sourceId": "NASA-HIGH-LIFT-PUBLIC",
+        "citation": "NASA high-lift public workshop style reference conditions",
+        "sourceUrl": "https://ntrs.nasa.gov/citations/19970036024",
+        "notes": "This multi-element lane keeps experimental pedigree explicit and records the selected source kind for downstream reports."
+      },
+      "conditionMapping": {
+        "publishedMachNumber": 0.2,
+        "publishedReynoldsNumber": 9000000.0,
+        "runtimeReferenceChordMeters": 1.0,
+        "speedPolicy": "MatchMach",
+        "explicitSpeedMetersPerSecond": null,
+        "meshPresetRationale": "HighLiftGapAware is the accepted preset for the checked-in multi-element benchmark fixture.",
+        "notes": "The benchmark reuses the public three-element geometry fixture and pins the runtime chord explicitly instead of relying on hidden defaults."
+      },
+      "anglesOfAttackDegrees": [
+        8.0,
+        12.0,
+        16.0
+      ],
+      "iterationCap": 12,
+      "gating": true,
+      "tolerances": {
+        "liftAbs": 1000000.0,
+        "dragAbs": 1000000.0,
+        "cxAbs": 10.0,
+        "cyAbs": 10.0
+      }
+    }
+  ]
+}

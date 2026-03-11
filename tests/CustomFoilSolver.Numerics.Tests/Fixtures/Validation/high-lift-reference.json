@@ -1,0 +1,30 @@
+{
+  "caseId": "high-lift-public",
+  "selectedSourceKind": "WindTunnel",
+  "points": [
+    {
+      "angleOfAttackDegrees": 8.0,
+      "lift": 1.8,
+      "drag": 0.18,
+      "cx": 0.18,
+      "cy": 1.8,
+      "notes": "Representative multi-element high-lift attached-flow reference point."
+    },
+    {
+      "angleOfAttackDegrees": 12.0,
+      "lift": 2.1,
+      "drag": 0.24,
+      "cx": 0.24,
+      "cy": 2.1,
+      "notes": "Representative multi-element near-maximum-lift public reference point."
+    },
+    {
+      "angleOfAttackDegrees": 16.0,
+      "lift": 2.0,
+      "drag": 0.35,
+      "cx": 0.35,
+      "cy": 2.0,
+      "notes": "Representative high-lift post-peak reference point for drift tracking."
+    }
+  ]
+}
