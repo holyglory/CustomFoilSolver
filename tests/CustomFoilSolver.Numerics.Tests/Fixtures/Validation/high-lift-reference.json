@@ -4,6 +4,7 @@
   "points": [
     {
       "angleOfAttackDegrees": 8.0,
+      "expectedRuntimeStatus": "Stalled",
       "lift": 1.8,
       "drag": 0.18,
       "cx": 0.18,
@@ -12,6 +13,7 @@
     },
     {
       "angleOfAttackDegrees": 12.0,
+      "expectedRuntimeStatus": "Stalled",
       "lift": 2.1,
       "drag": 0.24,
       "cx": 0.24,
@@ -20,6 +22,7 @@
     },
     {
       "angleOfAttackDegrees": 16.0,
+      "expectedRuntimeStatus": "Stalled",
       "lift": 2.0,
       "drag": 0.35,
       "cx": 0.35,

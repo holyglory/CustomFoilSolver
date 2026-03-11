@@ -193,6 +193,7 @@ internal sealed record ValidationBenchmarkManifest(IReadOnlyList<ValidationBench
 
 internal sealed record ValidationReferencePoint(
     double AngleOfAttackDegrees,
+    SolveTerminalStatus ExpectedRuntimeStatus,
     double Lift,
     double Drag,
     double Cx,
@@ -222,6 +223,7 @@ internal sealed record ValidationBenchmarkPointResult(
     ValidationReferencePoint Reference,
     ValidationBenchmarkResolvedConditions Conditions,
     SingleRunOutcome Outcome,
+    SingleRunResult? ComparisonOutputs,
     ValidationPointMetrics? Metrics,
     ValidationComparisonStatus Status,
     string StatusDetail);
@@ -292,12 +294,19 @@ internal sealed class ValidationBenchmarkHarness
                 angle,
                 out var topology);
             var request = TurbulentRunRequest.Create(simulationCase, benchmarkCase.ModelKind);
-            var outcome = solver.RunSingle(
+            var solveState = solver.Run(
                 request,
                 topology,
                 new TurbulentFlowSolverOptions(IterationCount: benchmarkCase.IterationCap));
+            var outcome = solver.CreateSingleRunOutcome(solveState);
+            var comparisonOutputs = outcome.Outputs;
+            if (comparisonOutputs is null)
+            {
+                comparisonOutputs = solver.CreateSingleRunResult(solveState);
+            }
+
             var reference = referenceByAngle[angle];
-            points.Add(CreatePointResult(reference, outcome, resolvedConditions, benchmarkCase.Tolerances));
+            points.Add(CreatePointResult(reference, outcome, comparisonOutputs, resolvedConditions, benchmarkCase.Tolerances));
         }
 
         return new ValidationBenchmarkCaseResult(benchmarkCase, referenceData, points);
@@ -306,26 +315,41 @@ internal sealed class ValidationBenchmarkHarness
     private static ValidationBenchmarkPointResult CreatePointResult(
         ValidationReferencePoint reference,
         SingleRunOutcome outcome,
+        SingleRunResult? comparisonOutputs,
         ValidationBenchmarkResolvedConditions conditions,
         ValidationBenchmarkTolerances tolerances)
     {
-        if (outcome.Status != SolveTerminalStatus.Converged || outcome.Outputs is null)
+        if (outcome.Status != reference.ExpectedRuntimeStatus)
         {
             return new ValidationBenchmarkPointResult(
                 reference.AngleOfAttackDegrees,
                 reference,
                 conditions,
                 outcome,
+                comparisonOutputs,
                 Metrics: null,
                 ValidationComparisonStatus.RuntimeStatusProblem,
-                $"Runtime terminated as {outcome.Status} ({outcome.Evidence.Termination.ReasonCode}).");
+                $"Runtime terminated as {outcome.Status} but the benchmark expects {reference.ExpectedRuntimeStatus}.");
+        }
+
+        if (comparisonOutputs is null)
+        {
+            return new ValidationBenchmarkPointResult(
+                reference.AngleOfAttackDegrees,
+                reference,
+                conditions,
+                outcome,
+                comparisonOutputs,
+                Metrics: null,
+                ValidationComparisonStatus.RuntimeStatusProblem,
+                "Runtime status matched the benchmark expectation, but no finite comparison outputs were available.");
         }
 
         var metrics = new ValidationPointMetrics(
-            Math.Abs(outcome.Outputs.Lift - reference.Lift),
-            Math.Abs(outcome.Outputs.Drag - reference.Drag),
-            Math.Abs(outcome.Outputs.Cx - reference.Cx),
-            Math.Abs(outcome.Outputs.Cy - reference.Cy));
+            Math.Abs(comparisonOutputs.Lift - reference.Lift),
+            Math.Abs(comparisonOutputs.Drag - reference.Drag),
+            Math.Abs(comparisonOutputs.Cx - reference.Cx),
+            Math.Abs(comparisonOutputs.Cy - reference.Cy));
         var exceedsTolerance =
             metrics.LiftAbsError > tolerances.LiftAbs
             || metrics.DragAbsError > tolerances.DragAbs
@@ -337,11 +361,12 @@ internal sealed class ValidationBenchmarkHarness
             reference,
             conditions,
             outcome,
+            comparisonOutputs,
             metrics,
             exceedsTolerance ? ValidationComparisonStatus.ToleranceExceeded : ValidationComparisonStatus.Passed,
             exceedsTolerance
                 ? $"Benchmark drift exceeded tolerance at alpha={reference.AngleOfAttackDegrees}."
-                : "Runtime outputs stayed within the declared benchmark tolerances.");
+                : "Runtime status matched the benchmark expectation and outputs stayed within the declared tolerances.");
     }
 
     private static string ValidationFixtureRoot()
