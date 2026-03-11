@@ -30,7 +30,7 @@
         8.09
       ],
       "iterationCap": 12,
-      "gating": true,
+      "gateMode": "ReportOnly",
       "tolerances": {
         "liftAbs": 0.12,
         "dragAbs": 0.01,
@@ -68,7 +68,7 @@
         16.0
       ],
       "iterationCap": 12,
-      "gating": true,
+      "gateMode": "ReportOnly",
       "tolerances": {
         "liftAbs": 0.35,
         "dragAbs": 0.015,

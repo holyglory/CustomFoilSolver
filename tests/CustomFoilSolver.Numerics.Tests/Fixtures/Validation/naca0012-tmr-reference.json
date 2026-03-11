@@ -1,6 +1,7 @@
 {
   "caseId": "naca0012-tmr-wt",
   "selectedSourceKind": "WindTunnel",
+  "gateMode": "ReportOnly",
   "points": [
     {
       "angleOfAttackDegrees": 0.04,

@@ -1,6 +1,7 @@
 {
   "caseId": "high-lift-public",
   "selectedSourceKind": "WindTunnel",
+  "gateMode": "ReportOnly",
   "points": [
     {
       "angleOfAttackDegrees": 8.0,

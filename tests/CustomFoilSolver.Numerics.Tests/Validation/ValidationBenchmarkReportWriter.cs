@@ -69,7 +69,7 @@ internal sealed class ValidationBenchmarkReportWriter
                 citation = result.BenchmarkCase.ReferenceSource.Citation,
                 sourceUrl = result.BenchmarkCase.ReferenceSource.SourceUrl,
             },
-            gating = result.BenchmarkCase.Gating,
+            gateMode = result.BenchmarkCase.GateMode,
             passed = result.Passed,
             points = result.Points.Select(point => new
             {
@@ -129,6 +129,7 @@ internal sealed class ValidationBenchmarkReportWriter
         builder.AppendLine($"- Source: `{result.BenchmarkCase.ReferenceSource.Kind}` / `{result.BenchmarkCase.ReferenceSource.SourceId}`");
         builder.AppendLine($"- Citation: {result.BenchmarkCase.ReferenceSource.Citation}");
         builder.AppendLine($"- URL: {result.BenchmarkCase.ReferenceSource.SourceUrl}");
+        builder.AppendLine($"- Gate Mode: `{result.BenchmarkCase.GateMode}`");
         builder.AppendLine($"- Gate Result: `{(result.Passed ? "Passed" : "Failed")}`");
         builder.AppendLine($"- Paired Polar Plot: `{plotPath}`");
         builder.AppendLine();
@@ -161,13 +162,13 @@ internal sealed class ValidationBenchmarkReportWriter
     private static string BuildCsv(ValidationBenchmarkCaseResult result)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("alphaDegrees,gateStatus,runtimeStatus,expectedRuntimeStatus,runtimeReasonCode,sourceId,sourceExtractedFrom,sourceUrl,referenceLift,runtimeLift,liftAbsError,liftTolerance,liftRemainingMargin,referenceDrag,runtimeDrag,dragAbsError,dragTolerance,dragRemainingMargin,referenceCx,runtimeCx,cxAbsError,cxTolerance,cxRemainingMargin,referenceCy,runtimeCy,cyAbsError,cyTolerance,cyRemainingMargin");
+        builder.AppendLine("alphaDegrees,gateMode,gateStatus,runtimeStatus,expectedRuntimeStatus,runtimeReasonCode,sourceId,sourceExtractedFrom,sourceUrl,referenceLift,runtimeLift,liftAbsError,liftTolerance,liftRemainingMargin,referenceDrag,runtimeDrag,dragAbsError,dragTolerance,dragRemainingMargin,referenceCx,runtimeCx,cxAbsError,cxTolerance,cxRemainingMargin,referenceCy,runtimeCy,cyAbsError,cyTolerance,cyRemainingMargin");
 
         foreach (var point in result.Points)
         {
             builder.AppendLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"{point.AngleOfAttackDegrees:G},{point.Status},{point.Outcome.Status},{point.Reference.ExpectedRuntimeStatus},{point.Outcome.Evidence.Termination.ReasonCode},{point.Reference.SourceReference.SourceId},{CsvEscape(point.Reference.SourceReference.ExtractedFrom)},{CsvEscape(point.Reference.SourceReference.SourceUrl)},{point.Reference.Lift:G},{point.ComparisonOutputs?.Lift.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.LiftAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.LiftAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Lift.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Drag:G},{point.ComparisonOutputs?.Drag.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.DragAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.DragAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Drag.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Cx:G},{point.ComparisonOutputs?.Cx.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.CxAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.CxAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Cx.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Cy:G},{point.ComparisonOutputs?.Cy.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.CyAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.CyAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Cy.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty}"));
+                $"{point.AngleOfAttackDegrees:G},{result.BenchmarkCase.GateMode},{point.Status},{point.Outcome.Status},{point.Reference.ExpectedRuntimeStatus},{point.Outcome.Evidence.Termination.ReasonCode},{point.Reference.SourceReference.SourceId},{CsvEscape(point.Reference.SourceReference.ExtractedFrom)},{CsvEscape(point.Reference.SourceReference.SourceUrl)},{point.Reference.Lift:G},{point.ComparisonOutputs?.Lift.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.LiftAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.LiftAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Lift.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Drag:G},{point.ComparisonOutputs?.Drag.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.DragAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.DragAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Drag.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Cx:G},{point.ComparisonOutputs?.Cx.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.CxAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.CxAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Cx.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Cy:G},{point.ComparisonOutputs?.Cy.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.CyAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.CyAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Cy.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty}"));
         }
 
         return builder.ToString();

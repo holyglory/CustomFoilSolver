@@ -27,6 +27,12 @@ internal enum ValidationComparisonStatus
     ToleranceExceeded,
 }
 
+internal enum ValidationBenchmarkGateMode
+{
+    Blocking,
+    ReportOnly,
+}
+
 internal sealed record ValidationBenchmarkSource(
     BenchmarkSourceKind Kind,
     string SourceId,
@@ -160,7 +166,7 @@ internal sealed record ValidationBenchmarkCaseDefinition(
     ValidationBenchmarkConditionMapping ConditionMapping,
     IReadOnlyList<double> AnglesOfAttackDegrees,
     int IterationCap,
-    bool Gating,
+    ValidationBenchmarkGateMode GateMode,
     ValidationBenchmarkTolerances Tolerances)
 {
     public string CaseId { get; } = string.IsNullOrWhiteSpace(CaseId)
@@ -184,6 +190,10 @@ internal sealed record ValidationBenchmarkCaseDefinition(
     public int IterationCap { get; } = IterationCap > 0
         ? IterationCap
         : throw new ArgumentOutOfRangeException(nameof(IterationCap), "Iteration cap must be positive.");
+
+    public bool IsBlockingGate => GateMode == ValidationBenchmarkGateMode.Blocking;
+
+    public bool IsReportOnly => GateMode == ValidationBenchmarkGateMode.ReportOnly;
 }
 
 internal sealed record ValidationBenchmarkManifest(IReadOnlyList<ValidationBenchmarkCaseDefinition> Cases)
@@ -237,6 +247,7 @@ internal sealed record ValidationReferenceSource(
 internal sealed record ValidationReferenceData(
     string CaseId,
     BenchmarkSourceKind SelectedSourceKind,
+    ValidationBenchmarkGateMode GateMode,
     IReadOnlyList<ValidationReferencePoint> Points)
 {
     public string CaseId { get; } = string.IsNullOrWhiteSpace(CaseId)
@@ -337,6 +348,12 @@ internal sealed class ValidationBenchmarkHarness
         {
             throw new InvalidOperationException(
                 $"Reference data source kind '{referenceData.SelectedSourceKind}' does not match benchmark case '{benchmarkCase.ReferenceSource.Kind}'.");
+        }
+
+        if (referenceData.GateMode != benchmarkCase.GateMode)
+        {
+            throw new InvalidOperationException(
+                $"Reference data gate mode '{referenceData.GateMode}' does not match benchmark case '{benchmarkCase.GateMode}'.");
         }
 
         var medium = WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset);

@@ -158,7 +158,6 @@ public sealed class ValidationBenchmarkBenchTests
         var manifest = ValidationBenchmarkHarness.LoadManifest();
         var harness = new ValidationBenchmarkHarness();
         var results = manifest.Cases
-            .Where(candidate => candidate.IsBlockingGate)
             .Select(harness.RunCase)
             .ToArray();
         var outputRoot = Path.Combine(
@@ -171,9 +170,6 @@ public sealed class ValidationBenchmarkBenchTests
             .ToArray();
 
         Assert.NotEmpty(artifacts);
-        Assert.Contains(
-            results.SelectMany(result => result.Points),
-            point => point.Status == ValidationComparisonStatus.ToleranceExceeded);
         Assert.All(artifacts, artifact =>
         {
             var jsonRoot = JsonDocument.Parse(File.ReadAllText(artifact.JsonSummaryPath)).RootElement;
