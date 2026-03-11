@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-11T00:49:34Z"
+last_updated: "2026-03-11T01:11:01Z"
 progress:
-  total_phases: 4
+  total_phases: 5
   completed_phases: 4
   total_plans: 20
   completed_plans: 20
@@ -18,16 +18,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Phase 4 is complete; Phase 5 validation and result-trust planning is next
+**Current focus:** Phase 5 context is gathered; validation and result-trust planning is next
 
 ## Current Position
 
-Phase: 4 of 7 (Turbulence Solvers and Single-Case Outputs)
-Plan: 3 of 3 completed in current phase
-Status: Ready for next phase
-Last activity: 2026-03-11 - Completed 04-03 and verified Phase 4 with shared single-run aerodynamic outputs
+Phase: 5 of 7 (Validation and Result Trust)
+Plan: Context gathered, planning not started
+Status: Ready for planning
+Last activity: 2026-03-11 - Captured Phase 5 context for status classification, trust evidence, and benchmark policy
 
-Progress: [##########] 100%
+Progress: [########--] 80%
 
 ## Performance Metrics
 
@@ -139,6 +139,10 @@ Recent decisions affecting current work:
 - [Phase 04-turbulence-solvers-and-single-case-outputs]: Host-facing aerodynamic outputs land through RunSingle(...) so the raw turbulent solve surface remains available for lower-level numerics work.
 - [Phase 04-turbulence-solvers-and-single-case-outputs]: Cp ordering now comes from explicit wall-surface traversal in ControlVolumeMesh rather than raw boundary face id order.
 - [Phase 04-turbulence-solvers-and-single-case-outputs]: Single-run regression fixtures lock deterministic output bands for both turbulence models without claiming full trust semantics before Phase 5.
+- [Phase 05-validation-and-result-trust]: Converged status should require both residual improvement and force stabilization.
+- [Phase 05-validation-and-result-trust]: Diverged should cover both invalid state and sustained runaway growth, while IterationLimitReached remains distinct from Stalled.
+- [Phase 05-validation-and-result-trust]: Trusted runtime results should add a dedicated evidence block with full run fingerprint, full residual history, and full force-history plus stabilization summary.
+- [Phase 05-validation-and-result-trust]: Benchmark trust should prefer wind-tunnel data, fall back to XFoil, include multi-element cases from the start, and fail validation on drift while downgrading trust.
 
 ### Pending Todos
 
@@ -150,6 +154,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-03-11 02:49 +02:00
-Stopped at: Completed Phase 4
-Resume file: .planning/phases/04-turbulence-solvers-and-single-case-outputs/04-VERIFICATION.md
+Last session: 2026-03-11 03:03 +02:00
+Stopped at: Phase 5 context gathered
+Resume file: .planning/phases/05-validation-and-result-trust/05-CONTEXT.md
