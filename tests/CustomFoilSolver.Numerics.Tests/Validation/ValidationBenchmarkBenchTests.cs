@@ -26,6 +26,35 @@ public sealed class ValidationBenchmarkBenchTests
     }
 
     [Fact]
+    public void Benchmark_manifest_declares_explicit_gate_mode_for_every_case()
+    {
+        using var manifestDocument = JsonDocument.Parse(File.ReadAllText(Path.Combine(
+            RepoRoot(),
+            "tests",
+            "CustomFoilSolver.Numerics.Tests",
+            "Fixtures",
+            "Validation",
+            "benchmark-manifest.json")));
+
+        var cases = manifestDocument.RootElement.GetProperty("cases").EnumerateArray().ToArray();
+        Assert.NotEmpty(cases);
+        Assert.Contains(
+            cases,
+            benchmarkCase => string.Equals(
+                benchmarkCase.GetProperty("gateMode").GetString(),
+                "ReportOnly",
+                StringComparison.Ordinal));
+
+        foreach (var benchmarkCase in cases)
+        {
+            Assert.False(benchmarkCase.TryGetProperty("gating", out _));
+
+            var gateMode = benchmarkCase.GetProperty("gateMode").GetString();
+            Assert.Contains(gateMode, new[] { "Blocking", "ReportOnly" });
+        }
+    }
+
+    [Fact]
     public void Benchmark_harness_reuses_runtime_outcomes_with_explicit_condition_mapping()
     {
         var manifest = ValidationBenchmarkHarness.LoadManifest();
@@ -76,6 +105,19 @@ public sealed class ValidationBenchmarkBenchTests
     }
 
     [Fact]
+    public void Benchmark_docs_define_blocking_gate_and_report_only_semantics()
+    {
+        var docs = File.ReadAllText(Path.Combine(
+            RepoRoot(),
+            "docs",
+            "validation-benchmark-conventions.md"));
+
+        Assert.Contains("blocking gate", docs, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("report-only", docs, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("gate mode", docs, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Benchmark_manifest_uses_realistic_metric_specific_tolerances()
     {
         using var manifestDocument = JsonDocument.Parse(File.ReadAllText(Path.Combine(
@@ -116,7 +158,7 @@ public sealed class ValidationBenchmarkBenchTests
         var manifest = ValidationBenchmarkHarness.LoadManifest();
         var harness = new ValidationBenchmarkHarness();
         var results = manifest.Cases
-            .Where(candidate => candidate.Gating)
+            .Where(candidate => candidate.IsBlockingGate)
             .Select(harness.RunCase)
             .ToArray();
         var outputRoot = Path.Combine(
