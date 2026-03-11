@@ -86,9 +86,87 @@ public sealed class SingleRunOutcomeTests
     }
 
     [Fact]
+    public void Outcome_rejects_fabricated_outputs_for_non_converged_statuses()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out _);
+        var outputs = CreateOutputs();
+
+        var exception = Assert.Throws<ArgumentException>(() => new SingleRunOutcome(
+            SolveTerminalStatus.Diverged,
+            outputs,
+            CreateEvidence(SolveTerminalStatus.Diverged, "InvalidState"),
+            SingleRunProvenance.FromSimulationCase(
+                simulationCase,
+                TurbulenceModelKind.StandardKOmega,
+                "wilcox-2006-standard-k-omega",
+                iterationCap: 5),
+            []));
+
+        Assert.Contains("Outputs", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Outcome_requires_finite_outputs_for_converged_status()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out _);
+
+        var exception = Assert.Throws<ArgumentException>(() => new SingleRunOutcome(
+            SolveTerminalStatus.Converged,
+            null,
+            CreateEvidence(SolveTerminalStatus.Converged, "ResidualAndForceWindowSatisfied"),
+            SingleRunProvenance.FromSimulationCase(
+                simulationCase,
+                TurbulenceModelKind.StandardKOmega,
+                "wilcox-2006-standard-k-omega",
+                iterationCap: 5),
+            []));
+
+        Assert.Contains("Outputs", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Outcome_preserves_the_finite_single_run_leaf_for_successful_runs()
     {
-        var outputs = new SingleRunResult(
+        var outputs = CreateOutputs(TurbulenceModelKind.SstKOmega, "menter-2003-sst-k-omega");
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out _);
+
+        var outcome = new SingleRunOutcome(
+            SolveTerminalStatus.Converged,
+            outputs,
+            CreateEvidence(SolveTerminalStatus.Converged, "ResidualAndForceWindowSatisfied"),
+            SingleRunProvenance.FromSimulationCase(
+                simulationCase,
+                TurbulenceModelKind.SstKOmega,
+                "menter-2003-sst-k-omega",
+                iterationCap: 5),
+            []);
+
+        Assert.Same(outputs, outcome.Outputs);
+        Assert.Equal(TurbulenceModelKind.SstKOmega, outcome.Outputs!.ModelKind);
+    }
+
+    private static SingleRunEvidence CreateEvidence(SolveTerminalStatus status, string reasonCode)
+    {
+        return new SingleRunEvidence(
+            [new SingleRunResidualSample(1, 1.0, 0.5, 0.0, 0.2, 0.3, 1.1, 0.9, 1.2)],
+            [new SingleRunForceSample(1, 0.1, 0.2, 0.3, 0.4, 0.01, 0.02)],
+            new SingleRunTerminationEvidence(
+                status,
+                reasonCode,
+                ResidualWindow: 1,
+                ForceWindow: 1,
+                MinimumIterationsSatisfied: true,
+                ResidualImprovementRatio: 0.1,
+                MaximumRecentForceDelta: 1.0e-4,
+                RunawayGrowthRatio: status == SolveTerminalStatus.Diverged ? 24.0 : null,
+                TriggerIteration: 1));
+    }
+
+    private static SingleRunResult CreateOutputs(
+        TurbulenceModelKind modelKind = TurbulenceModelKind.StandardKOmega,
+        string modelId = "wilcox-2006-standard-k-omega")
+    {
+        return new SingleRunResult(
             Lift: 1.0,
             Drag: 0.2,
             Cx: 0.02,
@@ -105,33 +183,6 @@ public sealed class SingleRunOutcomeTests
                     ]),
             ],
             Warnings: [],
-            Metadata: new SingleRunMetadata(TurbulenceModelKind.SstKOmega, "menter-2003-sst-k-omega"));
-        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out _);
-
-        var outcome = new SingleRunOutcome(
-            SolveTerminalStatus.Converged,
-            outputs,
-            new SingleRunEvidence(
-                [new SingleRunResidualSample(1, 1.0, 0.5, 0.0, 0.2, 0.3, 1.1, 0.9, 1.2)],
-                [new SingleRunForceSample(1, 0.1, 0.2, 0.3, 0.4, 0.01, 0.02)],
-                new SingleRunTerminationEvidence(
-                    SolveTerminalStatus.Converged,
-                    "ResidualAndForceWindowSatisfied",
-                    ResidualWindow: 1,
-                    ForceWindow: 1,
-                    MinimumIterationsSatisfied: true,
-                    ResidualImprovementRatio: 0.1,
-                    MaximumRecentForceDelta: 1.0e-4,
-                    RunawayGrowthRatio: null,
-                    TriggerIteration: 1)),
-            SingleRunProvenance.FromSimulationCase(
-                simulationCase,
-                TurbulenceModelKind.SstKOmega,
-                "menter-2003-sst-k-omega",
-                iterationCap: 5),
-            []);
-
-        Assert.Same(outputs, outcome.Outputs);
-        Assert.Equal(TurbulenceModelKind.SstKOmega, outcome.Outputs!.ModelKind);
+            Metadata: new SingleRunMetadata(modelKind, modelId));
     }
 }
