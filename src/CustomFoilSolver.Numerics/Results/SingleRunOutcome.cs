@@ -386,7 +386,17 @@ public sealed record SingleRunOutcome(
         ? Status
         : throw new ArgumentOutOfRangeException(nameof(Status), "Terminal status must be a known enum value.");
 
-    public SingleRunResult? Outputs { get; } = Outputs;
+    public SingleRunResult? Outputs { get; } = Status switch
+    {
+        SolveTerminalStatus.Converged when Outputs is null => throw new ArgumentException(
+            "Outputs are required when status is Converged.",
+            nameof(Outputs)),
+        SolveTerminalStatus.Converged => Outputs,
+        _ when Outputs is not null => throw new ArgumentException(
+            "Outputs must be null unless status is Converged.",
+            nameof(Outputs)),
+        _ => null,
+    };
 
     public SingleRunEvidence Evidence { get; } = Evidence ?? throw new ArgumentNullException(nameof(Evidence));
 
