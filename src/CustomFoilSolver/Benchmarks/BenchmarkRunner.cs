@@ -122,7 +122,7 @@ public sealed class BenchmarkRunner
             points);
     }
 
-    private static BenchmarkPointReview CreatePointReview(
+    internal static BenchmarkPointReview CreatePointReview(
         BenchmarkReferencePoint referencePoint,
         BenchmarkResolvedConditions conditions,
         BenchmarkMetricTolerances tolerances,

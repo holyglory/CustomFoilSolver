@@ -20,4 +20,9 @@ public interface ICustomFoilSolver
         string caseId,
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
+
+    Task<BenchmarkConvergenceStudyResult> RunBenchmarkConvergenceAsync(
+        string caseId,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default);
 }

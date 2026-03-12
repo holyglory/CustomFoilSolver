@@ -73,6 +73,19 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
             cancellationToken);
     }
 
+    public Task<BenchmarkConvergenceStudyResult> RunBenchmarkConvergenceAsync(
+        string caseId,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Run(
+            () => new BenchmarkConvergenceRunner(this).RunStudy(caseId, progress, cancellationToken),
+            cancellationToken);
+    }
+
     internal PreparedRunArtifacts Prepare(
         GeometryImportRequest geometryRequest,
         MeshGenerationPreset meshPreset,
