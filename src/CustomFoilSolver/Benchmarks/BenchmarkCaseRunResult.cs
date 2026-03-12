@@ -38,4 +38,10 @@ public sealed record BenchmarkCaseRunResult(
     public bool SetupAccepted => SetupFailure is null;
 
     public bool Passed => SetupFailure is null && Points.All(point => point.Passed);
+
+    public int FailedPointCount => Points.Count(point => !point.Passed);
+
+    public int RuntimeStatusProblemCount => Points.Count(point => point.Status == BenchmarkPointReviewStatus.RuntimeStatusProblem);
+
+    public int ToleranceExceededPointCount => Points.Count(point => point.Status == BenchmarkPointReviewStatus.ToleranceExceeded);
 }
