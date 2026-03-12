@@ -127,8 +127,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 07-01: Build sweep orchestration, warm-start policy, and per-angle persistence
-- [ ] 07-02: Add partial-failure handling, path-dependence checks, and polar result assembly
+- [ ] 07-01-PLAN.md - Build sweep orchestration, warm-start policy, and per-angle persistence
+- [ ] 07-02-PLAN.md - Add partial-failure handling, path-dependence checks, and polar result assembly
 
 ## Progress
 
