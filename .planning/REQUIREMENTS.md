@@ -58,21 +58,21 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BENC-01 | Phase TBD | Pending |
-| BENC-02 | Phase TBD | Pending |
-| BENC-03 | Phase TBD | Pending |
-| CONV-01 | Phase TBD | Pending |
-| CONV-02 | Phase TBD | Pending |
-| CONV-03 | Phase TBD | Pending |
-| FIDL-01 | Phase TBD | Pending |
-| FIDL-02 | Phase TBD | Pending |
-| FIDL-03 | Phase TBD | Pending |
+| BENC-01 | Phase 8 | Pending |
+| BENC-02 | Phase 8 | Pending |
+| BENC-03 | Phase 8 | Pending |
+| CONV-01 | Phase 9 | Pending |
+| CONV-02 | Phase 9 | Pending |
+| CONV-03 | Phase 9 | Pending |
+| FIDL-01 | Phase 10 | Pending |
+| FIDL-02 | Phase 10 | Pending |
+| FIDL-03 | Phase 11 | Pending |
 
 **Coverage:**
 - v1 requirements: 9 total
-- Mapped to phases: 0
-- Unmapped: 9
+- Mapped to phases: 9
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-12*
-*Last updated: 2026-03-12 after initial milestone definition*
+*Last updated: 2026-03-12 after roadmap creation*
