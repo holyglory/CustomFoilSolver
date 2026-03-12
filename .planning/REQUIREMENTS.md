@@ -49,10 +49,10 @@
 
 ### API
 
-- [ ] **API-01**: User can launch a single-case solve asynchronously from a .NET 10 application
-- [ ] **API-02**: User can launch a polar sweep asynchronously from a .NET 10 application
-- [ ] **API-03**: User can cancel an in-flight solve or sweep
-- [ ] **API-04**: User can consume typed in-memory results without managing external case directories or command-line tools
+- [x] **API-01**: User can launch a single-case solve asynchronously from a .NET 10 application
+- [x] **API-02**: User can launch a polar sweep asynchronously from a .NET 10 application
+- [x] **API-03**: User can cancel an in-flight solve or sweep
+- [x] **API-04**: User can consume typed in-memory results without managing external case directories or command-line tools
 
 ## v2 Requirements
 
@@ -111,10 +111,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SOLV-03 | Phase 5 | Complete |
 | SOLV-04 | Phase 5 | Complete |
 | RESU-05 | Phase 5 | Complete |
-| API-01 | Phase 6 | Pending |
-| API-02 | Phase 6 | Pending |
-| API-03 | Phase 6 | Pending |
-| API-04 | Phase 6 | Pending |
+| API-01 | Phase 6 | Complete |
+| API-02 | Phase 6 | Complete |
+| API-03 | Phase 6 | Complete |
+| API-04 | Phase 6 | Complete |
 | SWEP-01 | Phase 7 | Pending |
 | SWEP-02 | Phase 7 | Pending |
 | SWEP-03 | Phase 7 | Pending |
@@ -126,4 +126,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-10*
-*Last updated: 2026-03-11 after Phase 05 verification passed*
+*Last updated: 2026-03-12 after Phase 06 verification passed*

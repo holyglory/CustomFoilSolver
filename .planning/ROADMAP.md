@@ -11,7 +11,7 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 - [x] **Phase 3: Core Flow Setup and Low-Mach Numerics** - Build the case model, operating-condition handling, and steady low-Mach solver foundation.
 - [x] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
 - [x] **Phase 5: Validation and Result Trust** - Add convergence credibility, provenance, and benchmark-backed result confidence.
-- [ ] **Phase 6: .NET Library API and Async Integration** - Expose the solver cleanly inside a .NET 10 host with cancellation and typed results.
+- [x] **Phase 6: .NET Library API and Async Integration** - Expose the solver cleanly inside a .NET 10 host with cancellation and typed results.
 - [ ] **Phase 7: Polar Sweeps and Robust Batch Execution** - Turn single-case execution into a reliable angle-sweep and polar workflow.
 
 ## Phase Details
@@ -142,5 +142,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 3. Core Flow Setup and Low-Mach Numerics | 3/3 | Complete | 2026-03-10 |
 | 4. Turbulence Solvers and Single-Case Outputs | 3/3 | Complete | 2026-03-11 |
 | 5. Validation and Result Trust | 5/5 | Complete | 2026-03-11 |
-| 6. .NET Library API and Async Integration | 3/3 | Verification pending | - |
+| 6. .NET Library API and Async Integration | 3/3 | Complete | 2026-03-12 |
 | 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |
