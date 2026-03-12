@@ -93,6 +93,21 @@ Warm-start throughput improvements remain visible rather than hidden. The sweep 
 
 The replay result is attached to the point record as `PathDependence`. A warning is raised when the replay terminal status differs from the retained point or when `max(abs(delta Cx), abs(delta Cy)) > 0.005`.
 
+## Phase 8 Benchmark Surface
+
+`ICustomFoilSolver.RunBenchmarkCaseAsync(...)` is an additive host entrypoint for shipped benchmark cases. Callers pass only the checked-in benchmark `caseId`; the library loads the exact reference pedigree, published-condition mapping, geometry fixture, mesh preset, turbulence model, and iteration cap from the shipped benchmark catalog.
+
+The benchmark surface reuses the same geometry import, meshing, case-preflight, and turbulence-solve pipeline as ordinary solves. It does not create a benchmark-only solver mode.
+
+`BenchmarkCaseRunResult` keeps the review contract explicit:
+
+- `BenchmarkCase` carries source pedigree, gate mode, gate rationale, and declared tolerances
+- `ReferenceData` keeps the checked-in point-level public-source traceability
+- `Conditions` echoes published Mach/Reynolds inputs, the resolved runtime speed, achieved runtime Mach/Reynolds values, and the explicit reference chord
+- `Points` provide one typed `BenchmarkPointReview` per declared alpha with expected runtime status, actual observed status, in-memory runtime detail, comparison outputs, and per-metric tolerance review
+
+Current shipped public-reference cases remain `ReportOnly`. A point can still return `Passed` or `ToleranceExceeded`, but Phase 8 does not claim promotion to `Blocking`.
+
 ## Progress Semantics
 
 Progress remains milestone-based. Sweep point updates carry both request-order metadata (`SweepPointIndex`, `SweepPointCount`, `AngleOfAttackDegrees`) and execution-order metadata (`SweepExecutionIndex`, `SweepAttemptNumber`) so sorted execution, retries, and warm-start path dependence are visible during long-running sweeps.
