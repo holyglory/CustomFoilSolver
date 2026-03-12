@@ -9,9 +9,9 @@ Requirements for milestone `v1.1 Fidelity`.
 
 ### Benchmark Promotion
 
-- [ ] **BENC-01**: User can run a shipped public-reference benchmark case using the exact reference conditions and provenance defined by the validation corpus
-- [ ] **BENC-02**: User can see whether a benchmark case is `ReportOnly` or `Blocking`, with explicit reason for that status
-- [ ] **BENC-03**: User can review the per-metric pass/fail results and tolerances that determine benchmark status
+- [x] **BENC-01**: User can run a shipped public-reference benchmark case using the exact reference conditions and provenance defined by the validation corpus
+- [x] **BENC-02**: User can see whether a benchmark case is `ReportOnly` or `Blocking`, with explicit reason for that status
+- [x] **BENC-03**: User can review the per-metric pass/fail results and tolerances that determine benchmark status
 
 ### Convergence Evidence
 
@@ -58,9 +58,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| BENC-01 | Phase 8 | Pending |
-| BENC-02 | Phase 8 | Pending |
-| BENC-03 | Phase 8 | Pending |
+| BENC-01 | Phase 8 | Complete |
+| BENC-02 | Phase 8 | Complete |
+| BENC-03 | Phase 8 | Complete |
 | CONV-01 | Phase 9 | Pending |
 | CONV-02 | Phase 9 | Pending |
 | CONV-03 | Phase 9 | Pending |
