@@ -2,62 +2,78 @@
 
 ## What This Is
 
-CustomFoilSolver is a C#/.NET 10 library for 2D CFD meshing and solving around airfoils and related section geometries. It is being built for an aviation project that needs a modern, embeddable alternative to XFoil, with better convergence behavior and a much lighter integration footprint than OpenFOAM. The library should accept SELIG-defined shapes, run asynchronously inside the host application, and return coefficients or full polar data directly to code.
+CustomFoilSolver is a shipped C#/.NET 10 library for 2D CFD meshing and solving around airfoils and related section geometries. It is designed as a modern, embeddable alternative to XFoil for aviation workflows that need better convergence behavior and a much lighter integration footprint than OpenFOAM. The library accepts SELIG-defined shapes, runs asynchronously inside the host application, and returns typed aerodynamic results or full polar data directly to code.
 
 ## Core Value
 
 Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
 
+## Current State
+
+- `v1.0 MVP` shipped on 2026-03-12.
+- Delivered 7 phases, 30 plans, and 28 validated v1 requirements.
+- Current implementation is a CPU-first 2D external-aero stack with geometry import, in-process meshing, steady low-Mach RANS, trusted single-run outputs, async host APIs, and retained-point polar sweeps.
+- Current codebase is about 14.3k C# LOC across 128 source and test files.
+
 ## Requirements
 
 ### Validated
 
-(None yet - ship to validate)
+- [validated] Import SELIG airfoils and SELIG-defined multi-element section geometries - v1.0
+- [validated] Generate in-process 2D external-flow meshes with wall-layer, wake, and gap handling - v1.0
+- [validated] Solve steady low-Mach 2D flows with standard `k-omega` and SST `k-omega` - v1.0
+- [validated] Accept medium, speed, and angle of attack as typed case inputs with explicit preflight diagnostics - v1.0
+- [validated] Return `Lift`, `Drag`, `Cx`, `Cy`, reference area, `Cp`, and runtime evidence through an async C# API - v1.0
+- [validated] Run fixed-speed AoA sweeps and return retained-point polar data - v1.0
 
 ### Active
 
-- [ ] Import SELIG airfoils and SELIG-defined spline geometries, including multiple isolated regions for multi-element sections
-- [ ] Generate a 2D CFD mesh suitable for external aerodynamic analysis of arbitrary airfoil-section shapes
-- [ ] Solve steady 2D flows with standard k-omega and SST k-omega turbulence models
-- [ ] Accept medium properties, flow speed, and angle of attack as boundary-condition inputs, with low-Mach compressible capability included in v1
-- [ ] Return lift, drag, Cx, Cy, and reference area through an async C# API
-- [ ] Run multi-angle sweeps and return polar data for a requested speed
-- [ ] Keep the solver architecture extensible for additional solvers and future GPU execution
+- [ ] Add more turbulence and transition models beyond standard `k-omega` and SST `k-omega`
+- [ ] Add unsteady 2D analysis and extend the solver beyond the current low-Mach operating envelope
+- [ ] Improve solver fidelity enough to promote public-reference benchmark cases from `ReportOnly` to blocking
+- [ ] Add GPU execution, restart/cache reuse, and adaptive mesh refinement
+- [ ] Add richer field export and interoperability without taking a heavyweight external CFD runtime dependency
 
 ### Out of Scope
 
-- 3D CFD - the initial product is strictly a 2D section solver
-- GUI or standalone desktop tooling - the first product is a library consumed by an existing .NET application
-- GPU acceleration in v1 - important later, but not required for the first usable release
-- Full OpenFOAM-style dependency chain - selective reuse is acceptable, but the resulting solution must stay lightweight to embed
+- 3D CFD - the current product remains intentionally focused on 2D section aerodynamics
+- GUI or standalone desktop tooling - the product is a library for an existing host application
+- Full OpenFOAM runtime dependency - selective reuse is acceptable, but the shipped library must stay lightweight to embed
 
 ## Context
 
-The immediate driver is that XFoil is too old and does not converge reliably enough for the target aviation workflows. OpenFOAM is seen as more capable, but too heavy as a direct dependency for a C# library that should integrate cleanly into an application. The target usage pattern is: load a SELIG-format profile or multi-element section, execute the solver as an async task inside a .NET 10 program, then consume a few scalar outputs or an entire polar without external case-management overhead.
+v1.0 proved the core product direction: a library-first, in-process, CPU-based 2D solver is viable and integrates cleanly into the intended aviation host workflow. The major remaining challenge is no longer basic feature coverage; it is increasing solver fidelity and throughput while preserving the typed, host-friendly API surface established in v1.0.
 
-The product needs to handle arbitrary 2D airfoil shapes, not just a fixed catalog of classic sections. Multi-element support matters from the start because several isolated regions are part of the expected geometry class. Success is defined by two things together: convergence robustness on cases where XFoil struggles, and benchmark credibility good enough that the results can be trusted in engineering workflows.
+The current validation posture is honest: runtime results expose explicit terminal status and provenance, and public-reference benchmark lanes are traceable but still `ReportOnly` while the solver drifts against those references. That makes the next milestone primarily a quality-and-capability expansion effort rather than another greenfield architecture pass.
 
 ## Constraints
 
-- **Runtime integration**: C# library targeting .NET 10 - it must embed cleanly inside the existing aviation application
-- **Geometry input**: SELIG format is the first geometry contract - it matches the intended airfoil/spline input workflow
-- **API shape**: Async task-based calls returning scalar coefficients or full polar datasets - the host application should consume results directly
-- **Numerical scope**: 2D external aerodynamics only - the first roadmap must stay focused on airfoil-section analysis
-- **Physics scope**: Standard k-omega and SST k-omega are first-class solvers - future solver expansion should not complicate the first release beyond usefulness
-- **Extensibility**: Additional solvers and GPU support are planned - architecture should not paint the project into a CPU-only or single-solver corner
-- **Dependency posture**: OpenFOAM reuse is allowed only if extracted pieces remain light and practical - importing heavyweight operational complexity defeats the purpose
+- **Runtime integration**: Remain a cleanly embeddable `.NET 10` library for the existing aviation application
+- **Geometry contract**: Keep SELIG and explicit multi-element section handling as the primary import path
+- **Numerical scope**: Stay focused on 2D external aerodynamics unless a future milestone explicitly changes scope
+- **Trust model**: Favor explicit status, evidence, and validation surfaces over optimistic but ambiguous outputs
+- **Dependency posture**: Avoid heavy operational/runtime dependency chains that undermine embeddability
 
 ## Key Decisions
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| Build a library-first .NET API instead of a standalone CFD tool | The solver is meant to run inside an existing aviation application | - Pending |
-| Use SELIG as the initial geometry format | It matches the expected airfoil and spline input workflow | - Pending |
-| Support multi-element 2D geometries in v1 | Several isolated regions are part of the first intended workload | - Pending |
-| Include both standard k-omega and SST k-omega in the first roadmap | These models are central to the target CFD scope | - Pending |
-| Include low-Mach compressible capability in v1 | The intended medium support goes beyond a purely incompressible-only design | - Pending |
-| Optimize first for robustness and engineering trustworthiness | Replacing XFoil only matters if the new tool converges more reliably and remains credible | - Pending |
-| Permit selective OpenFOAM reuse but avoid full-framework adoption | Proven building blocks are useful, heavyweight integration is not | - Pending |
+| Build a library-first `.NET` API instead of a standalone CFD tool | The solver must run inside an existing aviation application | Good |
+| Use SELIG as the initial geometry format | It matches the target airfoil and spline input workflow | Good |
+| Support multi-element 2D geometries in v1 | Several isolated regions are part of the first intended workload | Good |
+| Preserve explicit physical-chord and reference-area conventions across geometry, meshing, and results | Downstream phases need one stable normalization contract | Good |
+| Use deterministic in-process cartesian cut-cell meshing | External meshing tools would undermine the embeddable product goal | Good |
+| Keep turbulence model selection explicit in the public API | Host callers should never rely on hidden solver defaults | Good |
+| Separate `SingleRunOutcome` from `SingleRunResult` | Non-success runs need honest evidence and status without fabricated coefficients | Good |
+| Preserve completed sweep points and request-order records | Robust batch behavior matters more than thin abort-only semantics | Good |
+| Keep public-reference validation cases `ReportOnly` until solver fidelity improves | Trust signaling must stay honest even when the solver still drifts | Good |
+
+## Next Milestone Goals
+
+- Improve fidelity against public-reference datasets until at least a subset of benchmarks can become blocking gates
+- Expand physics beyond the current steady low-Mach RANS baseline
+- Raise throughput through GPU work and better batch-state reuse
+- Add richer result export and interoperability surfaces for engineering workflows
 
 ---
-*Last updated: 2026-03-10 after initialization*
+*Last updated: 2026-03-12 after v1.0 milestone completion*
