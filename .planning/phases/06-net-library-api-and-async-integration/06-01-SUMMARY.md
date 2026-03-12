@@ -36,7 +36,7 @@ key-decisions:
 patterns-established:
   - "Pattern: host APIs compose existing leaf contracts rather than cloning geometry, mesh, case, and numerics DTOs into a second model layer."
   - "Pattern: accepted setup is captured by an internal `PreparedRunArtifacts` seam so later slices can harden cancellation and reuse setup safely."
-requirements-completed: []
+requirements-completed: [API-01, API-04]
 duration: 88min
 completed: 2026-03-12
 ---

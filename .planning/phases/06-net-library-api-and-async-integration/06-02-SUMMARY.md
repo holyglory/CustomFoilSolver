@@ -35,7 +35,7 @@ key-decisions:
 patterns-established:
   - "Pattern: lower-level meshing and numerics entrypoints accept optional cancellation tokens while preserving existing synchronous behavior when no token is supplied."
   - "Pattern: host tests assert accepted, rejected, canceled, and progress-order behaviors from the facade instead of depending on manual inspection."
-requirements-completed: []
+requirements-completed: [API-01, API-03, API-04]
 duration: 25min
 completed: 2026-03-12
 ---

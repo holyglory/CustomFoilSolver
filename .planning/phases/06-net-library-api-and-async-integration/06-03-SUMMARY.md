@@ -35,7 +35,7 @@ key-decisions:
 patterns-established:
   - "Pattern: the same host facade owns both single-case and sweep entrypoints while preserving one shared progress and cancellation model."
   - "Pattern: sweep integration tests validate success, early abort, and cancellation semantics on top of the host facade without reopening single-case DTOs."
-requirements-completed: []
+requirements-completed: [API-02, API-03, API-04]
 duration: 16min
 completed: 2026-03-12
 ---
@@ -59,6 +59,10 @@ completed: 2026-03-12
 - Implemented `ICustomFoilSolver.RunPolarAsync(...)` as a sequential sweep that prepares setup once, rebuilds per-angle cases and turbulence requests, and aborts on the first rejected or non-converged point.
 - Extended the host test suite with sweep integration coverage for all-success completion, runtime abort, setup abort, cancellation, result-contract shape, and sweep point progress metadata.
 - Updated `docs/library-api-conventions.md` to freeze the Phase 6 sweep boundary and explicitly defer warm-start chaining, restart reuse across angles, partial-result retention, resume, and path-dependence policy to Phase 7.
+
+## Historical Note
+
+Phase 7 intentionally superseded this initial first-failure-abort sweep boundary with retained-point execution and derived-polar assembly. This summary remains the execution record for the thinner Phase 6 host API slice only; the current runtime behavior is documented in `docs/library-api-conventions.md` and the Phase 7 summaries and verification.
 
 ## Task Commits
 

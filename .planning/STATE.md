@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.0
 milestone_name: milestone
 status: in_progress
-last_updated: "2026-03-12T16:15:29.9125236Z"
+last_updated: "2026-03-12T16:40:28.1909006Z"
 progress:
   total_phases: 7
   completed_phases: 7
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Milestone closeout after verified Phase 7 completion
+**Current focus:** Milestone audit passed; ready for milestone completion
 
 ## Current Position
 
 Phase: 7 of 7 (Polar Sweeps and Robust Batch Execution)
 Plan: 07-01 and 07-02 executed and verified
-Status: Phase 7 complete
-Last activity: 2026-03-12 - Executed retained-point sweeps, derived polar assembly, and path-dependence replay checks
+Status: Milestone audited
+Last activity: 2026-03-12 - Audited v1.0, restored Phase 6 summary traceability, and fixed stale Cases contract-test fixtures
 
 Progress: [##########] 100%
 
@@ -34,7 +34,7 @@ Progress: [##########] 100%
 **Velocity:**
 - Total plans completed: 30
 - Completed phases: 7 of 7
-- Current milestone status: ready for milestone completion
+- Current milestone status: audit passed; ready for milestone completion
 
 **Recent Trend:**
 - Latest completed plans: 06-03, 07-01, 07-02
@@ -143,7 +143,7 @@ None yet.
 
 ### Blockers/Concerns
 
-- None currently. The roadmap work is complete and ready for milestone audit or archival.
+- None currently. The roadmap work is complete, the milestone audit passed, and the project is ready for archival.
 
 ## Session Continuity
 

@@ -65,7 +65,8 @@ public sealed class TurbulenceRunContractTests
                 Notes: "Contract-test wall spacing"),
             referenceChord: 1.0,
             warningsIssued: false,
-            overrideSummary: "Preset only");
+            overrideSummary: "Preset only",
+            referenceConventions: CreateReferenceConventions(referenceChord: 1.0));
 
         return new SolverMesh(
             Cells: [new SolverCell(0, [0, 1, 2], SolverCellType.CutCell)],
@@ -83,5 +84,15 @@ public sealed class TurbulenceRunContractTests
             ],
             BodyIdentities: [new SolverBodyIdentity("main", "Main element", 0)],
             Recipe: recipe);
+    }
+
+    private static MeshReferenceConventions CreateReferenceConventions(double referenceChord)
+    {
+        return new MeshReferenceConventions(
+            ReferenceArea: referenceChord,
+            UnitSpan: 1.0,
+            ChordSource: "ExplicitPhysicalChord",
+            AreaConvention: "ReferenceChordTimesUnitSpan",
+            AxisConvention: "FreestreamAxes");
     }
 }
