@@ -1,14 +1,14 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.0
-milestone_name: MVP
-status: completed
-last_updated: "2026-03-12T16:53:26.035Z"
+milestone: v1.1
+milestone_name: Fidelity
+status: in_progress
+last_updated: "2026-03-12T19:08:00+02:00"
 progress:
-  total_phases: 7
-  completed_phases: 7
-  total_plans: 30
-  completed_plans: 30
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
 ---
 
 # Project State
@@ -18,28 +18,29 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-12)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Define the next milestone
+**Current focus:** Define milestone v1.1 Fidelity requirements and roadmap
 
 ## Current Position
 
-Milestone: `v1.0 MVP` shipped
-Status: Ready for `$gsd-new-milestone`
-Last activity: 2026-03-12 - Archived v1.0 roadmap, requirements, and audit; prepared project docs for the next planning cycle
+Phase: Not started (defining requirements)
+Plan: -
+Status: Defining requirements
+Last activity: 2026-03-12 - Started milestone v1.1 Fidelity definition
 
-Progress: [##########] 100%
+Progress: [----------] 0%
 
 ## Performance Metrics
 
-- Shipped scope: 7 phases, 30 plans, 58 tracked tasks
-- Codebase: ~14.3k C# LOC across 128 `.cs` files
+- Previous milestone shipped: `v1.0 MVP`
+- Codebase baseline: ~14.3k C# LOC across 128 `.cs` files
 - Latest milestone archive: `.planning/milestones/v1.0-ROADMAP.md`
-- Latest milestone tag target: `v1.0`
+- Current milestone target: `v1.1 Fidelity`
 
 ## Accumulated Context
 
 ### Decisions
 
-See `PROJECT.md` for the validated decision log and next-milestone goals.
+See `PROJECT.md` for the validated decision log and current milestone goals.
 
 ### Pending Todos
 
@@ -47,10 +48,10 @@ None currently.
 
 ### Blockers/Concerns
 
-- No active blockers. The next step is fresh milestone definition, not more closeout work.
+- No active blockers. The next step is milestone scoping, requirements, and roadmap creation.
 
 ## Session Continuity
 
-Last session: 2026-03-12 18:53 +02:00
-Stopped at: Milestone completion and archive preparation
+Last session: 2026-03-12 19:08 +02:00
+Stopped at: Starting milestone v1.1 definition
 Resume file: None

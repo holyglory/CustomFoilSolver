@@ -15,6 +15,15 @@ Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library,
 - Current implementation is a CPU-first 2D external-aero stack with geometry import, in-process meshing, steady low-Mach RANS, trusted single-run outputs, async host APIs, and retained-point polar sweeps.
 - Current codebase is about 14.3k C# LOC across 128 source and test files.
 
+## Current Milestone: v1.1 Fidelity
+
+**Goal:** Turn solver trust from report-only validation into benchmark-backed credibility that can start blocking regressions.
+
+**Target features:**
+- Promote at least a subset of public-reference benchmark cases from `ReportOnly` to true blocking gates.
+- Improve solver-model and numerical fidelity where current drift still prevents credible benchmark promotion.
+- Tighten validation evidence and promotion criteria without destabilizing the shipped host-facing API.
+
 ## Requirements
 
 ### Validated
@@ -28,11 +37,10 @@ Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library,
 
 ### Active
 
-- [ ] Add more turbulence and transition models beyond standard `k-omega` and SST `k-omega`
-- [ ] Add unsteady 2D analysis and extend the solver beyond the current low-Mach operating envelope
-- [ ] Improve solver fidelity enough to promote public-reference benchmark cases from `ReportOnly` to blocking
-- [ ] Add GPU execution, restart/cache reuse, and adaptive mesh refinement
-- [ ] Add richer field export and interoperability without taking a heavyweight external CFD runtime dependency
+- [ ] Promote at least one single-element and one multi-element public-reference benchmark lane from `ReportOnly` to blocking
+- [ ] Reduce coefficient and pressure-distribution drift on the promoted benchmark corpus enough that blocking gates are credible
+- [ ] Define and lock the validation criteria, evidence, and tolerance policy used to justify benchmark promotion
+- [ ] Preserve the shipped async host API and typed runtime-result surface while solver fidelity work lands underneath it
 
 ### Out of Scope
 
@@ -70,10 +78,9 @@ The current validation posture is honest: runtime results expose explicit termin
 
 ## Next Milestone Goals
 
-- Improve fidelity against public-reference datasets until at least a subset of benchmarks can become blocking gates
-- Expand physics beyond the current steady low-Mach RANS baseline
-- Raise throughput through GPU work and better batch-state reuse
-- Add richer result export and interoperability surfaces for engineering workflows
+- Promote a trustworthy blocking subset of the public-reference benchmark suite
+- Improve the solver where current drift still undermines engineering trust on benchmark cases
+- Leave broader physics, GPU, and export expansion for later milestones once benchmark credibility is stronger
 
 ---
-*Last updated: 2026-03-12 after v1.0 milestone completion*
+*Last updated: 2026-03-12 after starting v1.1 milestone definition*
