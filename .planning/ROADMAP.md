@@ -12,7 +12,7 @@ CustomFoilSolver will be built as an airfoil-first .NET library in seven phases.
 - [x] **Phase 4: Turbulence Solvers and Single-Case Outputs** - Add standard k-omega, SST k-omega, and production single-run result extraction.
 - [x] **Phase 5: Validation and Result Trust** - Add convergence credibility, provenance, and benchmark-backed result confidence.
 - [x] **Phase 6: .NET Library API and Async Integration** - Expose the solver cleanly inside a .NET 10 host with cancellation and typed results.
-- [ ] **Phase 7: Polar Sweeps and Robust Batch Execution** - Turn single-case execution into a reliable angle-sweep and polar workflow.
+- [x] **Phase 7: Polar Sweeps and Robust Batch Execution** - Turn single-case execution into a reliable angle-sweep and polar workflow.
 
 ## Phase Details
 
@@ -127,8 +127,8 @@ Plans:
 **Plans**: 2 plans
 
 Plans:
-- [ ] 07-01-PLAN.md - Build sweep orchestration, warm-start policy, and per-angle persistence
-- [ ] 07-02-PLAN.md - Add partial-failure handling, path-dependence checks, and polar result assembly
+- [x] 07-01-PLAN.md - Build sweep orchestration, warm-start policy, and per-angle persistence
+- [x] 07-02-PLAN.md - Add partial-failure handling, path-dependence checks, and polar result assembly
 
 ## Progress
 
@@ -143,4 +143,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 4. Turbulence Solvers and Single-Case Outputs | 3/3 | Complete | 2026-03-11 |
 | 5. Validation and Result Trust | 5/5 | Complete | 2026-03-11 |
 | 6. .NET Library API and Async Integration | 3/3 | Complete | 2026-03-12 |
-| 7. Polar Sweeps and Robust Batch Execution | 0/2 | Not started | - |
+| 7. Polar Sweeps and Robust Batch Execution | 2/2 | Complete | 2026-03-12 |

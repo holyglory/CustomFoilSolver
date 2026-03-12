@@ -43,9 +43,9 @@
 
 ### Sweeps
 
-- [ ] **SWEP-01**: User can run an angle-of-attack sweep at a fixed speed and working medium
-- [ ] **SWEP-02**: User can receive a polar containing per-angle aerodynamic coefficients and solve status
-- [ ] **SWEP-03**: User can keep completed sweep points even when one or more angles fail to converge
+- [x] **SWEP-01**: User can run an angle-of-attack sweep at a fixed speed and working medium
+- [x] **SWEP-02**: User can receive a polar containing per-angle aerodynamic coefficients and solve status
+- [x] **SWEP-03**: User can keep completed sweep points even when one or more angles fail to converge
 
 ### API
 
@@ -115,9 +115,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | API-02 | Phase 6 | Complete |
 | API-03 | Phase 6 | Complete |
 | API-04 | Phase 6 | Complete |
-| SWEP-01 | Phase 7 | Pending |
-| SWEP-02 | Phase 7 | Pending |
-| SWEP-03 | Phase 7 | Pending |
+| SWEP-01 | Phase 7 | Complete |
+| SWEP-02 | Phase 7 | Complete |
+| SWEP-03 | Phase 7 | Complete |
 
 **Coverage:**
 - v1 requirements: 28 total
@@ -126,4 +126,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-10*
-*Last updated: 2026-03-12 after Phase 06 verification passed*
+*Last updated: 2026-03-12 after Phase 07 verification passed*
