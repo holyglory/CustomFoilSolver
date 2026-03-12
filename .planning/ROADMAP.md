@@ -45,7 +45,12 @@ Plans:
   1. User can generate convergence evidence for benchmark quantities of interest across a defined grid family.
   2. User can review convergence or discretization-uncertainty diagnostics for a candidate blocking benchmark case.
   3. User cannot mark a benchmark case as `Blocking` when the required convergence evidence is missing or inconclusive.
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] `09-01-PLAN.md` - Add the strict four-level benchmark convergence-study execution surface
+- [ ] `09-02-PLAN.md` - Add convergence verdicts, diagnostics, and synchronized review artifacts
+- [ ] `09-03-PLAN.md` - Enforce convergence evidence as a prerequisite for future `Blocking` benchmark promotion
 
 ### Phase 10: Promoted Case Fidelity
 **Goal**: Users can trust promoted blocking benchmarks on both a single-element and a multi-element reference case.
@@ -71,6 +76,6 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 1-7 | v1.0 MVP | 30/30 | Complete | 2026-03-12 |
 | 8. Benchmark Promotion Contract | v1.1 Fidelity | 3/3 | Complete | 2026-03-12 |
-| 9. Convergence Evidence | v1.1 Fidelity | 0/TBD | Not started | - |
+| 9. Convergence Evidence | v1.1 Fidelity | 0/3 | Planned | - |
 | 10. Promoted Case Fidelity | v1.1 Fidelity | 0/TBD | Not started | - |
 | 11. Blocking Gate Stability | v1.1 Fidelity | 0/TBD | Not started | - |
