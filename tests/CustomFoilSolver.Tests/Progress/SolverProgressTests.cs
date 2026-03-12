@@ -2,10 +2,13 @@ using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Contracts;
 using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Numerics.BoundaryConditions;
+using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Physics;
 using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Solvers;
-using CustomFoilSolver.Numerics.Surface;
+using CustomFoilSolver.Numerics.Turbulence;
 using CustomFoilSolver.Progress;
 using CustomFoilSolver.Services;
 
@@ -69,9 +72,13 @@ public sealed class SolverProgressTests
     }
 
     [Fact]
-    public async Task RunPolarAsync_reports_point_metadata_on_point_level_stages()
+    public async Task RunPolarAsync_reports_request_order_and_execution_order_metadata_on_point_stages()
     {
-        var solver = new TestCustomFoilSolverFacade((request, _, _, _) => CreateConvergedOutcome(request.Case.Freestream.AngleOfAttackDegrees));
+        var solver = new TestCustomFoilSolverFacade((request, topology, _, _, _) => CreateSolveState(
+            request,
+            topology,
+            SolveTerminalStatus.Converged,
+            responseBias: request.Case.Freestream.AngleOfAttackDegrees));
         var updates = new List<SolverProgress>();
         var request = new PolarSweepRequest(
             new GeometryImportRequest(
@@ -89,21 +96,97 @@ public sealed class SolverProgressTests
             MeshOperatingPointHint: null,
             WorkingMediumDefinition.FromPreset(WorkingMediumPreset.Air),
             SpeedMetersPerSecond: 32.0,
-            AnglesOfAttackDegrees: [-2.0, 4.0],
+            AnglesOfAttackDegrees: [4.0, -2.0],
             TurbulenceModelKind.StandardKOmega,
             Initialization: null,
-            new TurbulentFlowSolverOptions(IterationCount: 1, WarmStartIterations: 1));
+            SolverOptions: new TurbulentFlowSolverOptions(IterationCount: 1, WarmStartIterations: 1));
 
         var result = await solver.RunPolarAsync(request, new CollectingProgress(updates));
 
-        Assert.IsType<PolarSweepRunResult.Completed>(result);
+        Assert.True(result.SetupAccepted);
         Assert.Equal(8, updates.Count);
         Assert.Equal(SolverProgressStage.ImportingGeometry, updates[0].Stage);
         Assert.Null(updates[0].SweepPointIndex);
+        Assert.Null(updates[0].SweepExecutionIndex);
         Assert.Equal(SolverProgressStage.GeneratingMesh, updates[1].Stage);
         Assert.Null(updates[1].SweepPointIndex);
-        Assert.Equal([0, 0, 0, 1, 1, 1], updates.Skip(2).Select(update => update.SweepPointIndex).ToArray());
+        Assert.Null(updates[1].SweepExecutionIndex);
+        Assert.Equal([1, 1, 1, 0, 0, 0], updates.Skip(2).Select(update => update.SweepPointIndex).ToArray());
+        Assert.Equal([0, 0, 0, 1, 1, 1], updates.Skip(2).Select(update => update.SweepExecutionIndex).ToArray());
+        Assert.Equal([1, 1, 1, 1, 1, 1], updates.Skip(2).Select(update => update.SweepAttemptNumber).ToArray());
         Assert.Equal([-2.0, -2.0, -2.0, 4.0, 4.0, 4.0], updates.Skip(2).Select(update => update.AngleOfAttackDegrees).ToArray());
+    }
+
+    private static TurbulentSolveState CreateSolveState(
+        TurbulentRunRequest request,
+        ControlVolumeMesh topology,
+        SolveTerminalStatus status,
+        double responseBias)
+    {
+        var flowModel = LowMachFlowModel.Phase3Baseline;
+        var freestream = FreestreamBoundaryCondition.Create(topology, request.Case, flowModel);
+        var fields = FlowFieldState.Allocate(topology);
+        fields.FillUniformPrimitiveState(
+            request.Case.Medium.DensityKilogramsPerCubicMeter,
+            request.Case.Freestream.Direction.X * request.Case.Freestream.SpeedMetersPerSecond * 0.35,
+            request.Case.Freestream.Direction.Y * request.Case.Freestream.SpeedMetersPerSecond * 0.20,
+            freestream.StaticPressure * (1.0 + (0.002 * responseBias)));
+
+        var turbulence = TurbulenceFieldState.Allocate(topology);
+        for (var cellIndex = 0; cellIndex < topology.CellCount; cellIndex++)
+        {
+            turbulence.EddyViscosity[cellIndex] = 0.02;
+            turbulence.TurbulentKineticEnergy[cellIndex] = 0.5;
+            turbulence.SpecificDissipationRate[cellIndex] = 4.0;
+        }
+
+        var wallDistance = WallDistanceField.Build(topology);
+        var iterationHistory = new[]
+        {
+            new TurbulentIterationSample(1, 1.0e-3, 8.0e-4, 0.0, 5.0e-4, 5.0e-4, 0.02, fields.Density.Min(), fields.Density.Max()),
+        };
+        var forceHistory = new[]
+        {
+            new SingleRunForceSample(1, 0.01 + responseBias, 0.10 + responseBias, 0.10, 0.01, 0.02, 0.30),
+        };
+        var restartHandle = new TurbulentRestartHandle(
+            request,
+            topology,
+            flowModel,
+            freestream,
+            fields.Clone(),
+            turbulence.Clone(),
+            wallDistance,
+            1,
+            iterationHistory,
+            forceHistory,
+            []);
+
+        return new TurbulentSolveState(
+            request,
+            topology,
+            fields,
+            turbulence,
+            wallDistance,
+            flowModel,
+            freestream,
+            "test-model",
+            1,
+            iterationHistory,
+            forceHistory,
+            status,
+            new SingleRunTerminationEvidence(
+                status,
+                status == SolveTerminalStatus.Converged ? "ResidualAndForceWindowSatisfied" : "ResidualPlateau",
+                ResidualWindow: 3,
+                ForceWindow: 3,
+                MinimumIterationsSatisfied: true,
+                ResidualImprovementRatio: status == SolveTerminalStatus.Converged ? 0.01 : 1.0,
+                MaximumRecentForceDelta: status == SolveTerminalStatus.Converged ? 1.0e-4 : 0.2,
+                RunawayGrowthRatio: null,
+                TriggerIteration: 1),
+            restartHandle,
+            []);
     }
 
     private static string LoadGeometryFixture(string relativePath)
@@ -134,63 +217,20 @@ public sealed class SolverProgressTests
     }
 
     private sealed class TestCustomFoilSolverFacade(
-        Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, CancellationToken, SingleRunOutcome> runSingle)
+        Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, TurbulentRestartHandle?, CancellationToken, TurbulentSolveState> runSolve)
         : CustomFoilSolverFacade
     {
-        private readonly Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, CancellationToken, SingleRunOutcome> runSingle =
-            runSingle ?? throw new ArgumentNullException(nameof(runSingle));
+        private readonly Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, TurbulentRestartHandle?, CancellationToken, TurbulentSolveState> runSolve =
+            runSolve ?? throw new ArgumentNullException(nameof(runSolve));
 
-        protected override SingleRunOutcome RunPreparedSingle(
+        protected override TurbulentSolveState RunPreparedSolve(
             TurbulentRunRequest request,
             ControlVolumeMesh topology,
             TurbulentFlowSolverOptions? options,
+            TurbulentRestartHandle? warmStartSeed,
             CancellationToken cancellationToken)
         {
-            return runSingle(request, topology, options, cancellationToken);
+            return runSolve(request, topology, options, warmStartSeed, cancellationToken);
         }
-    }
-
-    private static SingleRunOutcome CreateConvergedOutcome(double angleOfAttackDegrees)
-    {
-        return new SingleRunOutcome(
-            SolveTerminalStatus.Converged,
-            new SingleRunResult(
-                Lift: 0.1 + angleOfAttackDegrees,
-                Drag: 0.01,
-                Cx: 0.02,
-                Cy: 0.3,
-                ReferenceArea: 1.0,
-                CpByBody:
-                [
-                    new SurfacePressureSeries("main", "Main", 0, [new SurfacePressurePoint(0.25, 0.05, -0.4)])
-                ],
-                Warnings: [],
-                new SingleRunMetadata(TurbulenceModelKind.StandardKOmega, "test-model")),
-            new SingleRunEvidence(
-                [new SingleRunResidualSample(1, 1.0e-2, 1.0e-2, 0.0, 1.0e-2, 1.0e-2, 1.0e-4, 1.0, 1.0)],
-                [new SingleRunForceSample(1, 0.02, 0.3, 0.3, 0.02, 0.02, 0.3)],
-                new SingleRunTerminationEvidence(
-                    SolveTerminalStatus.Converged,
-                    "ResidualAndForceWindowSatisfied",
-                    ResidualWindow: 3,
-                    ForceWindow: 3,
-                    MinimumIterationsSatisfied: true,
-                    ResidualImprovementRatio: 0.01,
-                    MaximumRecentForceDelta: 1.0e-4,
-                    RunawayGrowthRatio: null,
-                    TriggerIteration: 1)),
-            new SingleRunProvenance(
-                new SingleRunMediumProvenance("Air", WorkingMediumPreset.Air, 1.225, 1.7894e-5, 340.0),
-                new SingleRunOperatingConditionsProvenance(32.0, angleOfAttackDegrees, 0.094, 0.30, OperatingEnvelopeStatus.Accepted, 2_190_000.0),
-                new SingleRunMeshProvenance(
-                    MeshGenerationPreset.SolverDefault,
-                    1.0,
-                    WarningsIssued: false,
-                    OverrideSummary: "Preset only",
-                    new SingleRunWallSpacingProvenance("wall-default", 1_000_000.0, 1.0, 0.001, "Conservative")),
-                new SingleRunReferenceConventions(1.0, 1.0, "ExplicitPhysicalChord", "ReferenceChordTimesUnitSpan", "CanonicalFreestreamPositiveX"),
-                new SingleRunTurbulenceProvenance(TurbulenceModelKind.StandardKOmega, "test-model"),
-                IterationCap: 8),
-            Warnings: []);
     }
 }

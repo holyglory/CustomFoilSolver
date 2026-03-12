@@ -72,6 +72,10 @@ public sealed record TurbulentRestartHandle(
 {
     public TurbulentRunRequest Request { get; } = Request ?? throw new ArgumentNullException(nameof(Request));
 
+    public SimulationCase Case => Request.Case;
+
+    public TurbulenceModelKind ModelKind => Request.ModelKind;
+
     public ControlVolumeMesh Mesh { get; } = Mesh ?? throw new ArgumentNullException(nameof(Mesh));
 
     public LowMachFlowModel FlowModel { get; } = FlowModel ?? throw new ArgumentNullException(nameof(FlowModel));
@@ -95,6 +99,8 @@ public sealed record TurbulentRestartHandle(
     public IReadOnlyList<CaseValidationDiagnostic> Warnings { get; } = Warnings ?? throw new ArgumentNullException(nameof(Warnings));
 
     public int CompletedIterations => IterationHistory.Count;
+
+    public double SourceAngleOfAttackDegrees => Case.Freestream.AngleOfAttackDegrees;
 }
 
 public sealed record TurbulentSolveState(

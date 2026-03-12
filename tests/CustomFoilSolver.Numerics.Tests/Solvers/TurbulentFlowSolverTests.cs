@@ -96,4 +96,36 @@ public sealed class TurbulentFlowSolverTests
         Assert.Single(outcome.Evidence.ForceHistory);
         Assert.Equal(request.ModelKind, outcome.Provenance.Turbulence.ModelKind);
     }
+
+    [Fact]
+    public void RunWarmStarted_seeds_a_changed_angle_run_without_carrying_forward_old_history()
+    {
+        var seedCase = NumericsTestCaseFactory.CreateMinimalWallCase(
+            out var seedTopology,
+            angleOfAttackDegrees: 2.0);
+        var seedRequest = TurbulentRunRequest.Create(seedCase, TurbulenceModelKind.StandardKOmega);
+        var solver = new TurbulentFlowSolver();
+
+        var seedState = solver.Run(
+            seedRequest,
+            seedTopology,
+            new TurbulentFlowSolverOptions(IterationCount: 1));
+
+        var changedAngleCase = NumericsTestCaseFactory.CreateMinimalWallCase(
+            out var changedAngleTopology,
+            angleOfAttackDegrees: 8.0);
+        var changedAngleRequest = TurbulentRunRequest.Create(changedAngleCase, TurbulenceModelKind.StandardKOmega);
+
+        var warmStarted = solver.RunWarmStarted(
+            changedAngleRequest,
+            changedAngleTopology,
+            seedState.RestartHandle,
+            new TurbulentFlowSolverOptions(IterationCount: 1));
+
+        Assert.Equal(8.0, warmStarted.Case.Freestream.AngleOfAttackDegrees);
+        Assert.Single(warmStarted.IterationHistory);
+        Assert.Single(warmStarted.ForceHistory);
+        Assert.Equal(1, warmStarted.RestartHandle.CompletedIterations);
+        Assert.Equal(changedAngleRequest.ModelKind, warmStarted.ModelKind);
+    }
 }

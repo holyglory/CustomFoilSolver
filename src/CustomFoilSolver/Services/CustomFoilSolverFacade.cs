@@ -8,6 +8,7 @@ using CustomFoilSolver.Meshing.Generation;
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Solvers;
+using CustomFoilSolver.Polar;
 using CustomFoilSolver.Pipeline;
 using CustomFoilSolver.Progress;
 
@@ -16,6 +17,7 @@ namespace CustomFoilSolver.Services;
 public class CustomFoilSolverFacade : ICustomFoilSolver
 {
     private const int SingleCaseMilestoneCount = 5;
+    private const double PathDependenceCoefficientTolerance = 0.005;
 
     private readonly GeometryImporter geometryImporter;
     private readonly SectionMesher sectionMesher;
@@ -96,13 +98,31 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         return new PreparedRunArtifacts(geometryResult, meshResult, topology);
     }
 
+    protected virtual TurbulentSolveState RunPreparedSolve(
+        TurbulentRunRequest request,
+        ControlVolumeMesh topology,
+        TurbulentFlowSolverOptions? options,
+        TurbulentRestartHandle? warmStartSeed,
+        CancellationToken cancellationToken)
+    {
+        return warmStartSeed is null
+            ? turbulentFlowSolver.Run(request, topology, options, cancellationToken)
+            : turbulentFlowSolver.RunWarmStarted(request, topology, warmStartSeed, options, cancellationToken);
+    }
+
     protected virtual SingleRunOutcome RunPreparedSingle(
         TurbulentRunRequest request,
         ControlVolumeMesh topology,
         TurbulentFlowSolverOptions? options,
         CancellationToken cancellationToken)
     {
-        return turbulentFlowSolver.RunSingle(request, topology, options, cancellationToken);
+        return turbulentFlowSolver.CreateSingleRunOutcome(
+            RunPreparedSolve(
+                request,
+                topology,
+                options,
+                warmStartSeed: null,
+                cancellationToken));
     }
 
     private SingleCaseSolveResult RunSingleCore(
@@ -172,80 +192,47 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         if (prepared is null)
         {
             return meshResult is not null
-                ? new PolarSweepRunResult.Aborted(
-                    FailedPoint: null,
-                    Failure: new SingleCaseSolveResult.MeshRejected(geometryResult!, meshResult))
-                : new PolarSweepRunResult.Aborted(
-                    FailedPoint: null,
-                    Failure: new SingleCaseSolveResult.GeometryRejected(geometryResult!));
+                ? new PolarSweepRunResult(
+                    Points: [],
+                    SetupFailure: new SingleCaseSolveResult.MeshRejected(geometryResult!, meshResult))
+                : new PolarSweepRunResult(
+                    Points: [],
+                    SetupFailure: new SingleCaseSolveResult.GeometryRejected(geometryResult!));
         }
 
-        var points = new List<PolarSweepPointResult>(request.AnglesOfAttackDegrees.Count);
-        for (var pointIndex = 0; pointIndex < request.AnglesOfAttackDegrees.Count; pointIndex++)
+        var orderedPoints = CreateExecutionOrder(request.AnglesOfAttackDegrees, request.ExecutionOrder);
+        var points = new PolarSweepPointResult[request.AnglesOfAttackDegrees.Count];
+        ConvergedWarmStartSeed? lastConvergedSeed = null;
+        var nextExecutionIndex = 0;
+
+        foreach (var point in orderedPoints)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var angle = request.AnglesOfAttackDegrees[pointIndex];
-            var point = new PolarSweepPointReference(
-                pointIndex,
-                request.AnglesOfAttackDegrees.Count,
-                angle);
-
-            Report(
-                progress,
-                SolverProgressStage.ValidatingCase,
-                3,
-                $"Validating sweep point {pointIndex + 1} of {request.AnglesOfAttackDegrees.Count}.",
-                point);
-
-            var preflight = SimulationCase.TryCreate(
-                prepared.Mesh.Mesh!,
-                request.Medium,
-                new FreestreamDefinition(request.SpeedMetersPerSecond, angle));
-            if (!preflight.Accepted || preflight.Case is null)
-            {
-                return new PolarSweepRunResult.Aborted(
-                    point,
-                    new SingleCaseSolveResult.CaseRejected(prepared.Geometry, prepared.Mesh, preflight));
-            }
-
-            Report(
-                progress,
-                SolverProgressStage.Solving,
-                4,
-                $"Solving sweep point {pointIndex + 1} of {request.AnglesOfAttackDegrees.Count}.",
-                point);
-
-            var runRequest = TurbulentRunRequest.Create(
-                preflight.Case,
-                request.ModelKind,
-                request.Initialization);
-            var outcome = RunPreparedSingle(
-                runRequest,
-                prepared.Topology,
-                request.SolverOptions,
-                cancellationToken);
-            if (outcome.Status != SolveTerminalStatus.Converged || outcome.Outputs is null)
-            {
-                return new PolarSweepRunResult.Aborted(
-                    point,
-                    CreateCompletedResult(preflight.Diagnostics.Warnings, outcome));
-            }
-
-            Report(
-                progress,
-                SolverProgressStage.AssemblingResult,
-                5,
-                $"Completed sweep point {pointIndex + 1} of {request.AnglesOfAttackDegrees.Count}.",
-                point);
-
-            points.Add(new PolarSweepPointResult(
+            var executedPoint = ExecuteSweepPoint(
+                request,
+                prepared,
                 point,
-                outcome.Outputs,
-                MergeWarnings(preflight.Diagnostics.Warnings, outcome.Warnings),
-                outcome));
+                lastConvergedSeed,
+                ref nextExecutionIndex,
+                progress,
+                cancellationToken);
+            points[point.PointIndex] = executedPoint.Result;
+            if (executedPoint.ConvergedSeed is not null)
+            {
+                lastConvergedSeed = executedPoint.ConvergedSeed;
+            }
         }
 
-        return new PolarSweepRunResult.Completed(points);
+        var replayCheckedPoints = ApplyPathDependenceChecks(
+            request,
+            prepared,
+            points,
+            cancellationToken);
+        var polar = new PolarAssembler().Build(replayCheckedPoints);
+
+        return new PolarSweepRunResult(
+            replayCheckedPoints,
+            Polar: polar);
     }
 
     private static SingleCaseSolveResult.Completed CreateCompletedResult(
@@ -273,7 +260,9 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         SolverProgressStage stage,
         int completedMilestones,
         string message,
-        PolarSweepPointReference? point = null)
+        PolarSweepPointReference? point = null,
+        int? executionIndex = null,
+        int? attemptNumber = null)
     {
         progress?.Report(new SolverProgress(
             stage,
@@ -282,6 +271,345 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
             message,
             point?.PointIndex,
             point?.PointCount,
-            point?.AngleOfAttackDegrees));
+            point?.AngleOfAttackDegrees,
+            executionIndex,
+            attemptNumber));
     }
+
+    private ExecutedSweepPoint ExecuteSweepPoint(
+        PolarSweepRequest request,
+        PreparedRunArtifacts prepared,
+        PolarSweepPointReference point,
+        ConvergedWarmStartSeed? lastConvergedSeed,
+        ref int nextExecutionIndex,
+        IProgress<SolverProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var attemptCount = 0;
+        var firstExecutionIndex = -1;
+        var finalExecutionIndex = -1;
+        var warmStartAttempted = false;
+        var initialWarmStartSourcePointIndex = default(int?);
+        var initialWarmStartSourceExecutionIndex = default(int?);
+        var retriedCold = false;
+        SingleCaseSolveResult finalResult;
+        TurbulentSolveState? convergedState = null;
+
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            attemptCount++;
+            finalExecutionIndex = nextExecutionIndex++;
+            if (firstExecutionIndex < 0)
+            {
+                firstExecutionIndex = finalExecutionIndex;
+            }
+
+            var useWarmStart = attemptCount == 1
+                && request.WarmStartMode == PolarSweepWarmStartMode.LastConvergedPoint
+                && lastConvergedSeed is not null;
+            if (useWarmStart)
+            {
+                warmStartAttempted = true;
+                initialWarmStartSourcePointIndex = lastConvergedSeed!.Point.PointIndex;
+                initialWarmStartSourceExecutionIndex = lastConvergedSeed.Execution.FinalExecutionIndex;
+            }
+
+            Report(
+                progress,
+                SolverProgressStage.ValidatingCase,
+                3,
+                $"Validating sweep point {point.PointIndex + 1} of {point.PointCount} (execution {finalExecutionIndex + 1}, attempt {attemptCount}).",
+                point,
+                finalExecutionIndex,
+                attemptNumber: attemptCount);
+
+            var preflight = SimulationCase.TryCreate(
+                prepared.Mesh.Mesh!,
+                request.Medium,
+                new FreestreamDefinition(request.SpeedMetersPerSecond, point.AngleOfAttackDegrees));
+            if (!preflight.Accepted || preflight.Case is null)
+            {
+                finalResult = new SingleCaseSolveResult.CaseRejected(prepared.Geometry, prepared.Mesh, preflight);
+                break;
+            }
+
+            Report(
+                progress,
+                SolverProgressStage.Solving,
+                4,
+                $"Solving sweep point {point.PointIndex + 1} of {point.PointCount} (execution {finalExecutionIndex + 1}, attempt {attemptCount}).",
+                point,
+                finalExecutionIndex,
+                attemptNumber: attemptCount);
+
+            var runRequest = TurbulentRunRequest.Create(
+                preflight.Case,
+                request.ModelKind,
+                request.Initialization);
+            var solveState = RunPreparedSolve(
+                runRequest,
+                prepared.Topology,
+                request.SolverOptions,
+                useWarmStart ? lastConvergedSeed?.RestartHandle : null,
+                cancellationToken);
+            var outcome = turbulentFlowSolver.CreateSingleRunOutcome(solveState);
+
+            Report(
+                progress,
+                SolverProgressStage.AssemblingResult,
+                5,
+                $"Completed sweep point {point.PointIndex + 1} of {point.PointCount} (execution {finalExecutionIndex + 1}, attempt {attemptCount}).",
+                point,
+                finalExecutionIndex,
+                attemptNumber: attemptCount);
+
+            finalResult = CreateCompletedResult(preflight.Diagnostics.Warnings, outcome);
+            if (outcome.Status == SolveTerminalStatus.Converged)
+            {
+                convergedState = solveState;
+                break;
+            }
+
+            if (!ShouldRetry(request.RetryPolicy, finalResult, attemptCount, useWarmStart))
+            {
+                break;
+            }
+
+            retriedCold = true;
+        }
+
+        var execution = new PolarSweepPointExecution(
+            firstExecutionIndex,
+            finalExecutionIndex,
+            attemptCount,
+            warmStartAttempted,
+            initialWarmStartSourcePointIndex,
+            initialWarmStartSourceExecutionIndex,
+            retriedCold);
+        var pointResult = new PolarSweepPointResult(point, finalResult, execution);
+        var convergedSeed = convergedState is null
+            ? null
+            : new ConvergedWarmStartSeed(point, execution, convergedState.RestartHandle);
+
+        return new ExecutedSweepPoint(pointResult, convergedSeed);
+    }
+
+    private static bool ShouldRetry(
+        PolarSweepRetryPolicy retryPolicy,
+        SingleCaseSolveResult result,
+        int attemptCount,
+        bool usedWarmStart)
+    {
+        ArgumentNullException.ThrowIfNull(retryPolicy);
+        ArgumentNullException.ThrowIfNull(result);
+
+        return attemptCount < retryPolicy.MaxAttemptsPerPoint
+            && usedWarmStart
+            && retryPolicy.Mode == PolarSweepRetryMode.ColdRetryWarmStartedFailures
+            && result is SingleCaseSolveResult.Completed completed
+            && completed.Status != SolveTerminalStatus.Converged;
+    }
+
+    private static IReadOnlyList<PolarSweepPointReference> CreateExecutionOrder(
+        IReadOnlyList<double> anglesOfAttackDegrees,
+        PolarSweepExecutionOrder executionOrder)
+    {
+        var points = anglesOfAttackDegrees
+            .Select((angle, index) => new PolarSweepPointReference(index, anglesOfAttackDegrees.Count, angle));
+
+        return executionOrder switch
+        {
+            PolarSweepExecutionOrder.AsRequested => points.ToArray(),
+            PolarSweepExecutionOrder.AscendingAngleOfAttack => points
+                .OrderBy(point => point.AngleOfAttackDegrees)
+                .ThenBy(point => point.PointIndex)
+                .ToArray(),
+            PolarSweepExecutionOrder.DescendingAngleOfAttack => points
+                .OrderByDescending(point => point.AngleOfAttackDegrees)
+                .ThenBy(point => point.PointIndex)
+                .ToArray(),
+            _ => throw new NotSupportedException($"Unsupported sweep execution order '{executionOrder}'."),
+        };
+    }
+
+    private IReadOnlyList<PolarSweepPointResult> ApplyPathDependenceChecks(
+        PolarSweepRequest request,
+        PreparedRunArtifacts prepared,
+        IReadOnlyList<PolarSweepPointResult> points,
+        CancellationToken cancellationToken)
+    {
+        var replayCandidates = SelectPathDependenceReplayCandidates(points);
+        if (replayCandidates.Count == 0)
+        {
+            return points.ToArray();
+        }
+
+        var replayCheckedPoints = points.ToArray();
+        var replayExecutionIndex = 0;
+        foreach (var candidate in replayCandidates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var replayResult = ReplayPointCold(
+                request,
+                prepared,
+                candidate.Point,
+                cancellationToken);
+            replayCheckedPoints[candidate.Point.PointIndex] = new PolarSweepPointResult(
+                candidate.Point,
+                candidate.Result,
+                candidate.Execution,
+                CreatePathDependenceCheck(
+                    candidate,
+                    replayResult,
+                    replayExecutionIndex++));
+        }
+
+        return replayCheckedPoints;
+    }
+
+    private SingleCaseSolveResult ReplayPointCold(
+        PolarSweepRequest request,
+        PreparedRunArtifacts prepared,
+        PolarSweepPointReference point,
+        CancellationToken cancellationToken)
+    {
+        var preflight = SimulationCase.TryCreate(
+            prepared.Mesh.Mesh!,
+            request.Medium,
+            new FreestreamDefinition(request.SpeedMetersPerSecond, point.AngleOfAttackDegrees));
+        if (!preflight.Accepted || preflight.Case is null)
+        {
+            return new SingleCaseSolveResult.CaseRejected(prepared.Geometry, prepared.Mesh, preflight);
+        }
+
+        var runRequest = TurbulentRunRequest.Create(
+            preflight.Case,
+            request.ModelKind,
+            request.Initialization);
+        var solveState = RunPreparedSolve(
+            runRequest,
+            prepared.Topology,
+            request.SolverOptions,
+            warmStartSeed: null,
+            cancellationToken);
+
+        return CreateCompletedResult(
+            preflight.Diagnostics.Warnings,
+            turbulentFlowSolver.CreateSingleRunOutcome(solveState));
+    }
+
+    private static IReadOnlyList<PolarSweepPointResult> SelectPathDependenceReplayCandidates(
+        IReadOnlyList<PolarSweepPointResult> points)
+    {
+        var orderedPoints = points
+            .OrderBy(point => point.Execution.FirstExecutionIndex)
+            .ToArray();
+        var selectedPointIndices = new HashSet<int>();
+
+        var firstWarmStartedConverged = orderedPoints
+            .FirstOrDefault(point => point.Converged && point.Execution.WarmStartAttempted);
+        if (firstWarmStartedConverged is not null)
+        {
+            selectedPointIndices.Add(firstWarmStartedConverged.Point.PointIndex);
+        }
+
+        var lastConverged = orderedPoints
+            .LastOrDefault(point => point.Converged);
+        if (lastConverged is not null)
+        {
+            selectedPointIndices.Add(lastConverged.Point.PointIndex);
+        }
+
+        for (var index = 1; index < orderedPoints.Length; index++)
+        {
+            if (orderedPoints[index - 1].Converged || !orderedPoints[index].Converged)
+            {
+                continue;
+            }
+
+            selectedPointIndices.Add(orderedPoints[index].Point.PointIndex);
+        }
+
+        return orderedPoints
+            .Where(point => selectedPointIndices.Contains(point.Point.PointIndex))
+            .ToArray();
+    }
+
+    private static PolarSweepPathDependenceCheck CreatePathDependenceCheck(
+        PolarSweepPointResult point,
+        SingleCaseSolveResult replayResult,
+        int replayExecutionIndex)
+    {
+        var replayStatus = GetSweepPointStatus(replayResult);
+        if (replayStatus != point.Status)
+        {
+            return new PolarSweepPathDependenceCheck(
+                replayExecutionIndex,
+                replayStatus,
+                DeltaCx: null,
+                DeltaCy: null,
+                PathDependenceCoefficientTolerance,
+                WarningIssued: true,
+                Message: $"Cold replay returned '{replayStatus}' instead of '{point.Status}'.");
+        }
+
+        var replayOutputs = replayResult switch
+        {
+            SingleCaseSolveResult.Completed completed => completed.Outputs,
+            _ => null,
+        };
+        if (point.Outputs is null || replayOutputs is null)
+        {
+            return new PolarSweepPathDependenceCheck(
+                replayExecutionIndex,
+                replayStatus,
+                DeltaCx: null,
+                DeltaCy: null,
+                PathDependenceCoefficientTolerance,
+                WarningIssued: false,
+                Message: "Cold replay matched the retained terminal status.");
+        }
+
+        var deltaCx = replayOutputs.Cx - point.Outputs.Cx;
+        var deltaCy = replayOutputs.Cy - point.Outputs.Cy;
+        var warningIssued = Math.Max(Math.Abs(deltaCx), Math.Abs(deltaCy)) > PathDependenceCoefficientTolerance;
+        return new PolarSweepPathDependenceCheck(
+            replayExecutionIndex,
+            replayStatus,
+            deltaCx,
+            deltaCy,
+            PathDependenceCoefficientTolerance,
+            warningIssued,
+            warningIssued
+                ? "Cold replay exceeded the documented coefficient tolerance."
+                : "Cold replay matched the retained point within coefficient tolerance.");
+    }
+
+    private static PolarSweepPointStatus GetSweepPointStatus(SingleCaseSolveResult result)
+    {
+        return result switch
+        {
+            SingleCaseSolveResult.CaseRejected => PolarSweepPointStatus.CaseRejected,
+            SingleCaseSolveResult.Completed completed => completed.Status switch
+            {
+                SolveTerminalStatus.Converged => PolarSweepPointStatus.Converged,
+                SolveTerminalStatus.Stalled => PolarSweepPointStatus.Stalled,
+                SolveTerminalStatus.Diverged => PolarSweepPointStatus.Diverged,
+                SolveTerminalStatus.IterationLimitReached => PolarSweepPointStatus.IterationLimitReached,
+                _ => throw new NotSupportedException($"Unsupported terminal status '{completed.Status}'."),
+            },
+            _ => throw new NotSupportedException($"Unsupported sweep point result type '{result.GetType().Name}'."),
+        };
+    }
+
+    private sealed record ConvergedWarmStartSeed(
+        PolarSweepPointReference Point,
+        PolarSweepPointExecution Execution,
+        TurbulentRestartHandle RestartHandle);
+
+    private sealed record ExecutedSweepPoint(
+        PolarSweepPointResult Result,
+        ConvergedWarmStartSeed? ConvergedSeed);
 }

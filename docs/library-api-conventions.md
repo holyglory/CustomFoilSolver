@@ -45,13 +45,54 @@ Phase 6 routes one shared token through:
 
 `SingleRunOutcome` remains advanced detail on the host surface. The primary host contract is `SingleCaseSolveResult`, not raw numerics DTOs.
 
-## Phase 6 Sweep Boundary
+## Phase 7 Sweep Surface
 
-`ICustomFoilSolver.RunPolarAsync(...)` is intentionally thin in Phase 6:
+`ICustomFoilSolver.RunPolarAsync(...)` now exposes the final Phase 7 mixed-result sweep surface:
 
-- accepted geometry, accepted mesh, and compact topology may be reused across angles
-- per-angle `SimulationCase` and `TurbulentRunRequest` objects are rebuilt for each point
-- the sweep stops on the first geometry, mesh, case, or non-converged runtime failure
-- aborted sweeps return a typed `PolarSweepRunResult.Aborted` with the failing point when available
+- one accepted geometry, one accepted mesh, and one compact topology are prepared per sweep
+- each angle still gets its own `SimulationCase` and `TurbulentRunRequest`
+- `PolarSweepRequest` carries explicit execution-order, warm-start, and retry policy controls
+- returned `PolarSweepRunResult.Points` are always stored in original request order, even when execution order is sorted for warm starts
+- point records preserve the final typed single-case result plus execution provenance such as execution index, attempt count, warm-start source metadata, and optional path-dependence replay diagnostics
 
-Phase 7 is explicitly responsible for anything beyond that boundary, including warm-start chaining across angles, restart reuse between points, partial-result retention, resume or checkpoint behavior, and path-dependence policy.
+The default Phase 7 sweep policy is:
+
+- sort by angle of attack before execution
+- reuse only the most recent converged point as a warm-start seed
+- never seed from a failed point
+- retry only warm-started runtime failures, using one cold rerun before the point is finalized
+
+Sweep-fatal boundaries remain explicit:
+
+- geometry rejection returns `PolarSweepRunResult` with `SetupFailure = GeometryRejected`
+- mesh rejection returns `PolarSweepRunResult` with `SetupFailure = MeshRejected`
+- caller cancellation still throws `OperationCanceledException`
+- internal solver faults still propagate as exceptions
+
+## Derived Polar
+
+`PolarSweepRunResult.Polar` is layered above the retained point truth rather than replacing it. Each returned polar point is aligned to the original requested angle list and is marked as one of:
+
+- `Converged` when the point itself solved successfully
+- `Interpolated` when the point failed but can be reconstructed from converged anchors
+- `Unavailable` when interpolation is not justified
+
+Interpolation is bounded and explicit:
+
+- three or more converged anchors use the project-local shape-preserving spline
+- exactly two converged anchors use linear interpolation
+- no extrapolation is performed beyond the outermost converged anchors
+
+## Path Dependence
+
+Warm-start throughput improvements remain visible rather than hidden. The sweep performs selective cold replays after the main retained-point run:
+
+- the first warm-started converged point
+- the last converged point
+- any converged point immediately after a failed point
+
+The replay result is attached to the point record as `PathDependence`. A warning is raised when the replay terminal status differs from the retained point or when `max(abs(delta Cx), abs(delta Cy)) > 0.005`.
+
+## Progress Semantics
+
+Progress remains milestone-based. Sweep point updates carry both request-order metadata (`SweepPointIndex`, `SweepPointCount`, `AngleOfAttackDegrees`) and execution-order metadata (`SweepExecutionIndex`, `SweepAttemptNumber`) so sorted execution, retries, and warm-start path dependence are visible during long-running sweeps.

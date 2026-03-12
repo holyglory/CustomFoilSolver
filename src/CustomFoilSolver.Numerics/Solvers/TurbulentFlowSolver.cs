@@ -127,6 +127,45 @@ public sealed class TurbulentFlowSolver
             cancellationToken);
     }
 
+    public TurbulentSolveState RunWarmStarted(
+        TurbulentRunRequest request,
+        ControlVolumeMesh mesh,
+        TurbulentRestartHandle warmStartSeed,
+        TurbulentFlowSolverOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(mesh);
+        ArgumentNullException.ThrowIfNull(warmStartSeed);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        EnsureCompatibleWarmStartSeed(request, mesh, warmStartSeed);
+
+        var model = CreateModel(request.ModelKind);
+        var effectiveOptions = options ?? new TurbulentFlowSolverOptions(
+            IterationCount: 6,
+            RelaxationFactor: model.DefaultRelaxationFactor,
+            WarmStartIterations: 0);
+        var freestreamBoundary = FreestreamBoundaryCondition.Create(mesh, request.Case, flowModel);
+        var warnings = MergeWarnings(
+            warmStartSeed.Warnings,
+            CreateTurbulenceWarnings(request, warmStartSeed.WallDistance));
+
+        return RunCore(
+            request,
+            mesh,
+            warmStartSeed.Fields.Clone(),
+            warmStartSeed.TurbulenceFields.Clone(),
+            warmStartSeed.WallDistance,
+            freestreamBoundary,
+            [],
+            [],
+            effectiveOptions,
+            warnings,
+            model,
+            cancellationToken);
+    }
+
     public SingleRunOutcome RunSingle(
         TurbulentRunRequest request,
         ControlVolumeMesh mesh,
@@ -609,6 +648,25 @@ public sealed class TurbulentFlowSolver
     private static double Lerp(double current, double target, double relaxationFactor)
     {
         return current + (relaxationFactor * (target - current));
+    }
+
+    private static void EnsureCompatibleWarmStartSeed(
+        TurbulentRunRequest request,
+        ControlVolumeMesh mesh,
+        TurbulentRestartHandle warmStartSeed)
+    {
+        if (request.ModelKind != warmStartSeed.Request.ModelKind)
+        {
+            throw new InvalidOperationException("Warm-start seeds require the same turbulence model kind.");
+        }
+
+        if (!ReferenceEquals(mesh, warmStartSeed.Mesh)
+            && (mesh.CellCount != warmStartSeed.Mesh.CellCount
+                || mesh.FaceCount != warmStartSeed.Mesh.FaceCount
+                || mesh.BoundaryZoneCount != warmStartSeed.Mesh.BoundaryZoneCount))
+        {
+            throw new InvalidOperationException("Warm-start seeds require the same control-volume topology.");
+        }
     }
 
     private TurbulentTerminationDecision CreateInvalidStateDecision(

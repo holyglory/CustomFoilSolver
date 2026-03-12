@@ -3,10 +3,13 @@ using CustomFoilSolver.Cases.Diagnostics;
 using CustomFoilSolver.Contracts;
 using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Numerics.BoundaryConditions;
+using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Physics;
 using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Solvers;
-using CustomFoilSolver.Numerics.Surface;
+using CustomFoilSolver.Numerics.Turbulence;
 using CustomFoilSolver.Progress;
 using CustomFoilSolver.Services;
 
@@ -15,42 +18,124 @@ namespace CustomFoilSolver.Tests;
 public sealed class PolarSweepAsyncTests
 {
     [Fact]
-    public async Task RunPolarAsync_returns_completed_result_when_all_points_converge()
+    public async Task RunPolarAsync_returns_request_order_points_when_execution_is_sorted_and_all_points_converge()
     {
-        var solver = new TestCustomFoilSolverFacade((request, _, _, _) => CreateConvergedOutcome(request.Case.Freestream.AngleOfAttackDegrees));
-        var request = CreateBaselineRequest([-2.0, 4.0]);
+        var invocations = new List<SolveInvocation>();
+        var solver = new TestCustomFoilSolverFacade((request, topology, _, warmStartSeed, _) =>
+        {
+            invocations.Add(new SolveInvocation(
+                request.Case.Freestream.AngleOfAttackDegrees,
+                warmStartSeed?.SourceAngleOfAttackDegrees));
+            return CreateSolveState(
+                request,
+                topology,
+                SolveTerminalStatus.Converged,
+                responseBias: request.Case.Freestream.AngleOfAttackDegrees);
+        });
+        var request = CreateBaselineRequest([4.0, -2.0]);
 
         var result = await solver.RunPolarAsync(request);
 
-        var completed = Assert.IsType<PolarSweepRunResult.Completed>(result);
-        Assert.Equal(2, completed.Points.Count);
-        Assert.Equal([-2.0, 4.0], completed.Points.Select(point => point.Point.AngleOfAttackDegrees).ToArray());
-        Assert.All(completed.Points, point => Assert.Equal(1.0, point.Outputs.ReferenceArea));
+        Assert.True(result.SetupAccepted);
+        Assert.Equal([4.0, -2.0], result.Points.Select(point => point.Point.AngleOfAttackDegrees).ToArray());
+        Assert.All(result.Points, point => Assert.Equal(PolarSweepPointStatus.Converged, point.Status));
+        Assert.Equal([1, 0], result.Points.Select(point => point.Execution.FirstExecutionIndex).ToArray());
+        Assert.True(result.Points[0].Execution.WarmStartAttempted);
+        Assert.False(result.Points[1].Execution.WarmStartAttempted);
+        Assert.NotNull(result.Polar);
+        Assert.Equal(
+            [PolarSweepPolarPointSourceKind.Converged, PolarSweepPolarPointSourceKind.Converged],
+            result.Polar!.Points.Select(point => point.SourceKind).ToArray());
+        var firstPathDependence = Assert.IsType<PolarSweepPathDependenceCheck>(result.Points[0].PathDependence);
+        Assert.False(firstPathDependence.WarningIssued);
+        Assert.Equal([-2.0, 4.0, 4.0], invocations.Select(entry => entry.AngleOfAttackDegrees).ToArray());
+        Assert.Equal([-2.0], invocations.Where(entry => entry.WarmStartSourceAngleDegrees is not null).Select(entry => entry.WarmStartSourceAngleDegrees!.Value).ToArray());
     }
 
     [Fact]
-    public async Task RunPolarAsync_returns_aborted_result_for_first_non_success_runtime_point()
+    public async Task RunPolarAsync_retains_failed_points_and_continues_from_the_last_converged_seed()
     {
-        var solver = new TestCustomFoilSolverFacade((request, _, _, _) =>
+        var invocations = new List<SolveInvocation>();
+        var solver = new TestCustomFoilSolverFacade((request, topology, _, warmStartSeed, _) =>
         {
-            return request.Case.Freestream.AngleOfAttackDegrees < 0.0
-                ? CreateConvergedOutcome(request.Case.Freestream.AngleOfAttackDegrees)
-                : CreateStalledOutcome(request.Case.Freestream.AngleOfAttackDegrees);
+            invocations.Add(new SolveInvocation(
+                request.Case.Freestream.AngleOfAttackDegrees,
+                warmStartSeed?.SourceAngleOfAttackDegrees));
+
+            return request.Case.Freestream.AngleOfAttackDegrees switch
+            {
+                -2.0 => CreateSolveState(request, topology, SolveTerminalStatus.Converged, responseBias: -2.0),
+                4.0 => CreateSolveState(request, topology, SolveTerminalStatus.Stalled, responseBias: 4.0),
+                8.0 when warmStartSeed is not null => CreateSolveState(request, topology, SolveTerminalStatus.Converged, responseBias: 12.0),
+                8.0 => CreateSolveState(request, topology, SolveTerminalStatus.Converged, responseBias: 8.0),
+                _ => throw new InvalidOperationException("Unexpected test point."),
+            };
+        });
+        var request = CreateBaselineRequest([4.0, -2.0, 8.0]);
+
+        var result = await solver.RunPolarAsync(request);
+
+        Assert.True(result.SetupAccepted);
+        Assert.Equal(
+            [PolarSweepPointStatus.Stalled, PolarSweepPointStatus.Converged, PolarSweepPointStatus.Converged],
+            result.Points.Select(point => point.Status).ToArray());
+        Assert.Equal([1, 0, 3], result.Points.Select(point => point.Execution.FirstExecutionIndex).ToArray());
+        Assert.True(result.Points[0].Execution.RetriedCold);
+        Assert.Equal(1, result.Points[2].Execution.InitialWarmStartSourcePointIndex);
+        Assert.Equal(0, result.Points[2].Execution.InitialWarmStartSourceExecutionIndex);
+        Assert.Null(result.Points[0].Outputs);
+        Assert.NotNull(result.Polar);
+        Assert.Equal(
+            [PolarSweepPolarPointSourceKind.Interpolated, PolarSweepPolarPointSourceKind.Converged, PolarSweepPolarPointSourceKind.Converged],
+            result.Polar!.Points.Select(point => point.SourceKind).ToArray());
+        var trailingPathDependence = Assert.IsType<PolarSweepPathDependenceCheck>(result.Points[2].PathDependence);
+        Assert.True(trailingPathDependence.WarningIssued);
+        Assert.NotNull(trailingPathDependence.DeltaCx);
+        Assert.NotNull(trailingPathDependence.DeltaCy);
+        Assert.Equal([-2.0, 4.0, 4.0, 8.0, 8.0], invocations.Select(entry => entry.AngleOfAttackDegrees).ToArray());
+        Assert.Equal([-2.0, -2.0], invocations.Where(entry => entry.WarmStartSourceAngleDegrees is not null).Select(entry => entry.WarmStartSourceAngleDegrees!.Value).ToArray());
+    }
+
+    [Fact]
+    public async Task RunPolarAsync_retries_a_warm_started_failure_cold_when_policy_allows()
+    {
+        var attemptCounts = new Dictionary<double, int>();
+        var invocations = new List<SolveInvocation>();
+        var solver = new TestCustomFoilSolverFacade((request, topology, _, warmStartSeed, _) =>
+        {
+            var angle = request.Case.Freestream.AngleOfAttackDegrees;
+            attemptCounts[angle] = attemptCounts.TryGetValue(angle, out var count) ? count + 1 : 1;
+            invocations.Add(new SolveInvocation(angle, warmStartSeed?.SourceAngleOfAttackDegrees));
+
+            if (angle == -2.0)
+            {
+                return CreateSolveState(request, topology, SolveTerminalStatus.Converged, responseBias: -2.0);
+            }
+
+            return warmStartSeed is not null && attemptCounts[angle] == 1
+                ? CreateSolveState(request, topology, SolveTerminalStatus.Stalled, responseBias: 4.0)
+                : CreateSolveState(request, topology, SolveTerminalStatus.Converged, responseBias: 4.5);
         });
         var request = CreateBaselineRequest([-2.0, 4.0]);
 
         var result = await solver.RunPolarAsync(request);
 
-        var aborted = Assert.IsType<PolarSweepRunResult.Aborted>(result);
-        Assert.NotNull(aborted.FailedPoint);
-        Assert.Equal(1, aborted.FailedPoint!.PointIndex);
-        Assert.Equal(4.0, aborted.FailedPoint.AngleOfAttackDegrees);
-        var failure = Assert.IsType<SingleCaseSolveResult.Completed>(aborted.Failure);
-        Assert.Equal(SolveTerminalStatus.Stalled, failure.Status);
+        Assert.True(result.SetupAccepted);
+        Assert.Equal([PolarSweepPointStatus.Converged, PolarSweepPointStatus.Converged], result.Points.Select(point => point.Status).ToArray());
+        Assert.Equal(2, result.Points[1].Execution.AttemptCount);
+        Assert.True(result.Points[1].Execution.WarmStartAttempted);
+        Assert.True(result.Points[1].Execution.RetriedCold);
+        Assert.Equal(2, result.Points[1].Execution.FinalExecutionIndex);
+        Assert.NotNull(result.Polar);
+        Assert.All(result.Polar!.Points, point => Assert.Equal(PolarSweepPolarPointSourceKind.Converged, point.SourceKind));
+        Assert.IsType<PolarSweepPathDependenceCheck>(result.Points[1].PathDependence);
+        Assert.Equal(
+            [(-2.0, null as double?), (4.0, -2.0), (4.0, null as double?), (4.0, null as double?)],
+            invocations.Select(entry => (entry.AngleOfAttackDegrees, entry.WarmStartSourceAngleDegrees)).ToArray());
     }
 
     [Fact]
-    public async Task RunPolarAsync_returns_aborted_result_for_rejected_setup_before_point_loop()
+    public async Task RunPolarAsync_returns_setup_failure_for_rejected_setup_before_point_loop()
     {
         var solver = new CustomFoilSolverFacade();
         var request = new PolarSweepRequest(
@@ -67,24 +152,29 @@ public sealed class PolarSweepAsyncTests
 
         var result = await solver.RunPolarAsync(request);
 
-        var aborted = Assert.IsType<PolarSweepRunResult.Aborted>(result);
-        Assert.Null(aborted.FailedPoint);
-        Assert.IsType<SingleCaseSolveResult.MeshRejected>(aborted.Failure);
+        Assert.False(result.SetupAccepted);
+        Assert.Empty(result.Points);
+        Assert.IsType<SingleCaseSolveResult.MeshRejected>(result.SetupFailure);
+        Assert.Null(result.Polar);
     }
 
     [Fact]
     public async Task RunPolarAsync_throws_operation_canceled_exception_when_point_solving_is_canceled()
     {
         using var cancellationSource = new CancellationTokenSource();
-        var solver = new TestCustomFoilSolverFacade((request, _, _, cancellationToken) =>
+        var solver = new TestCustomFoilSolverFacade((request, topology, _, _, cancellationToken) =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return CreateConvergedOutcome(request.Case.Freestream.AngleOfAttackDegrees);
+            return CreateSolveState(
+                request,
+                topology,
+                SolveTerminalStatus.Converged,
+                responseBias: request.Case.Freestream.AngleOfAttackDegrees);
         });
         var request = CreateBaselineRequest([-2.0, 4.0]);
         var progress = new CallbackProgress<SolverProgress>(update =>
         {
-            if (update.Stage == SolverProgressStage.Solving && update.SweepPointIndex == 0)
+            if (update.Stage == SolverProgressStage.Solving && update.SweepExecutionIndex == 0)
             {
                 cancellationSource.Cancel();
             }
@@ -122,78 +212,100 @@ public sealed class PolarSweepAsyncTests
             sectionName: "Fixture");
     }
 
-    private static SingleRunOutcome CreateConvergedOutcome(double angleOfAttackDegrees)
+    private static TurbulentSolveState CreateSolveState(
+        TurbulentRunRequest request,
+        ControlVolumeMesh topology,
+        SolveTerminalStatus status,
+        double responseBias,
+        IReadOnlyList<CaseValidationDiagnostic>? warnings = null)
     {
-        return new SingleRunOutcome(
-            SolveTerminalStatus.Converged,
-            new SingleRunResult(
-                Lift: 0.1 + angleOfAttackDegrees,
-                Drag: 0.01,
-                Cx: 0.02,
-                Cy: 0.3,
-                ReferenceArea: 1.0,
-                CpByBody:
-                [
-                    new SurfacePressureSeries("main", "Main", 0, [new SurfacePressurePoint(0.25, 0.05, -0.4)])
-                ],
-                Warnings: [],
-                new SingleRunMetadata(TurbulenceModelKind.StandardKOmega, "test-model")),
-            CreateEvidence(SolveTerminalStatus.Converged, "ResidualAndForceWindowSatisfied"),
-            CreateProvenance(angleOfAttackDegrees),
-            Warnings: []);
+        var flowModel = LowMachFlowModel.Phase3Baseline;
+        var freestream = FreestreamBoundaryCondition.Create(topology, request.Case, flowModel);
+        var fields = FlowFieldState.Allocate(topology);
+        var velocityScale = 0.35 + (0.01 * Math.Abs(responseBias));
+        fields.FillUniformPrimitiveState(
+            request.Case.Medium.DensityKilogramsPerCubicMeter,
+            request.Case.Freestream.Direction.X * request.Case.Freestream.SpeedMetersPerSecond * velocityScale,
+            request.Case.Freestream.Direction.Y * request.Case.Freestream.SpeedMetersPerSecond * (0.20 + (0.01 * Math.Abs(responseBias))),
+            freestream.StaticPressure * (1.0 + (0.002 * responseBias)));
+
+        var turbulence = TurbulenceFieldState.Allocate(topology);
+        for (var cellIndex = 0; cellIndex < topology.CellCount; cellIndex++)
+        {
+            turbulence.EddyViscosity[cellIndex] = 0.02 + (0.001 * Math.Abs(responseBias));
+            turbulence.TurbulentKineticEnergy[cellIndex] = 0.5 + (0.01 * Math.Abs(responseBias));
+            turbulence.SpecificDissipationRate[cellIndex] = 4.0 + (0.1 * Math.Abs(responseBias));
+        }
+
+        var wallDistance = WallDistanceField.Build(topology);
+        var warningSnapshot = warnings?.ToArray() ?? [];
+        var iterationHistory = new[]
+        {
+            new TurbulentIterationSample(
+                Iteration: 1,
+                MaximumMassResidual: 1.0e-3,
+                L2MassResidual: 8.0e-4,
+                BoundaryMassImbalance: 0.0,
+                MaximumKResidual: 5.0e-4,
+                MaximumOmegaResidual: 5.0e-4,
+                MaximumEddyViscosity: turbulence.EddyViscosity.Max(),
+                MinimumDensity: fields.Density.Min(),
+                MaximumDensity: fields.Density.Max()),
+        };
+        var forceHistory = new[]
+        {
+            new SingleRunForceSample(
+                Iteration: 1,
+                ForceX: 0.01 + responseBias,
+                ForceY: 0.10 + responseBias,
+                Lift: 0.10 + responseBias,
+                Drag: 0.01 + responseBias,
+                Cx: 0.02 + (0.001 * responseBias),
+                Cy: 0.30 + (0.001 * responseBias)),
+        };
+        var restartHandle = new TurbulentRestartHandle(
+            request,
+            topology,
+            flowModel,
+            freestream,
+            fields.Clone(),
+            turbulence.Clone(),
+            wallDistance,
+            IterationLimit: 1,
+            IterationHistory: iterationHistory,
+            ForceHistory: forceHistory,
+            Warnings: warningSnapshot);
+
+        return new TurbulentSolveState(
+            request,
+            topology,
+            fields,
+            turbulence,
+            wallDistance,
+            flowModel,
+            freestream,
+            "test-model",
+            IterationLimit: 1,
+            IterationHistory: iterationHistory,
+            ForceHistory: forceHistory,
+            Status: status,
+            TerminationEvidence: CreateTermination(status),
+            RestartHandle: restartHandle,
+            Warnings: warningSnapshot);
     }
 
-    private static SingleRunOutcome CreateStalledOutcome(double angleOfAttackDegrees)
+    private static SingleRunTerminationEvidence CreateTermination(SolveTerminalStatus status)
     {
-        return new SingleRunOutcome(
-            SolveTerminalStatus.Stalled,
-            Outputs: null,
-            CreateEvidence(SolveTerminalStatus.Stalled, "ResidualPlateau"),
-            CreateProvenance(angleOfAttackDegrees),
-            Warnings:
-            [
-                new CaseValidationDiagnostic(
-                    CaseDiagnosticCodes.MachLimitExceededWarning,
-                    CaseDiagnosticSeverity.Warning,
-                    "Stalled test warning.")
-            ]);
-    }
-
-    private static SingleRunEvidence CreateEvidence(SolveTerminalStatus status, string reasonCode)
-    {
-        return new SingleRunEvidence(
-            [
-                new SingleRunResidualSample(1, 1.0e-2, 1.0e-2, 0.0, 1.0e-2, 1.0e-2, 1.0e-4, 1.0, 1.0)
-            ],
-            [
-                new SingleRunForceSample(1, 0.02, 0.3, 0.3, 0.02, 0.02, 0.3)
-            ],
-            new SingleRunTerminationEvidence(
-                status,
-                reasonCode,
-                ResidualWindow: 3,
-                ForceWindow: 3,
-                MinimumIterationsSatisfied: true,
-                ResidualImprovementRatio: status == SolveTerminalStatus.Converged ? 0.01 : 1.0,
-                MaximumRecentForceDelta: status == SolveTerminalStatus.Converged ? 1.0e-4 : 0.2,
-                RunawayGrowthRatio: null,
-                TriggerIteration: 1));
-    }
-
-    private static SingleRunProvenance CreateProvenance(double angleOfAttackDegrees)
-    {
-        return new SingleRunProvenance(
-            new SingleRunMediumProvenance("Air", WorkingMediumPreset.Air, 1.225, 1.7894e-5, 340.0),
-            new SingleRunOperatingConditionsProvenance(32.0, angleOfAttackDegrees, 0.094, 0.30, OperatingEnvelopeStatus.Accepted, 2_190_000.0),
-            new SingleRunMeshProvenance(
-                MeshGenerationPreset.SolverDefault,
-                1.0,
-                WarningsIssued: false,
-                OverrideSummary: "Preset only",
-                new SingleRunWallSpacingProvenance("wall-default", 1_000_000.0, 1.0, 0.001, "Conservative")),
-            new SingleRunReferenceConventions(1.0, 1.0, "ExplicitPhysicalChord", "ReferenceChordTimesUnitSpan", "CanonicalFreestreamPositiveX"),
-            new SingleRunTurbulenceProvenance(TurbulenceModelKind.StandardKOmega, "test-model"),
-            IterationCap: 8);
+        return new SingleRunTerminationEvidence(
+            status,
+            status == SolveTerminalStatus.Converged ? "ResidualAndForceWindowSatisfied" : "ResidualPlateau",
+            ResidualWindow: 3,
+            ForceWindow: 3,
+            MinimumIterationsSatisfied: true,
+            ResidualImprovementRatio: status == SolveTerminalStatus.Converged ? 0.01 : 1.0,
+            MaximumRecentForceDelta: status == SolveTerminalStatus.Converged ? 1.0e-4 : 0.2,
+            RunawayGrowthRatio: null,
+            TriggerIteration: 1);
     }
 
     private static string LoadGeometryFixture(string relativePath)
@@ -213,20 +325,25 @@ public sealed class PolarSweepAsyncTests
             "Fixtures"));
     }
 
+    private sealed record SolveInvocation(
+        double AngleOfAttackDegrees,
+        double? WarmStartSourceAngleDegrees);
+
     private sealed class TestCustomFoilSolverFacade(
-        Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, CancellationToken, SingleRunOutcome> runSingle)
+        Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, TurbulentRestartHandle?, CancellationToken, TurbulentSolveState> runSolve)
         : CustomFoilSolverFacade
     {
-        private readonly Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, CancellationToken, SingleRunOutcome> runSingle =
-            runSingle ?? throw new ArgumentNullException(nameof(runSingle));
+        private readonly Func<TurbulentRunRequest, ControlVolumeMesh, TurbulentFlowSolverOptions?, TurbulentRestartHandle?, CancellationToken, TurbulentSolveState> runSolve =
+            runSolve ?? throw new ArgumentNullException(nameof(runSolve));
 
-        protected override SingleRunOutcome RunPreparedSingle(
+        protected override TurbulentSolveState RunPreparedSolve(
             TurbulentRunRequest request,
             ControlVolumeMesh topology,
             TurbulentFlowSolverOptions? options,
+            TurbulentRestartHandle? warmStartSeed,
             CancellationToken cancellationToken)
         {
-            return runSingle(request, topology, options, cancellationToken);
+            return runSolve(request, topology, options, warmStartSeed, cancellationToken);
         }
     }
 

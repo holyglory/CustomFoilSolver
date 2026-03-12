@@ -5,6 +5,43 @@ using CustomFoilSolver.Numerics.Solvers;
 
 namespace CustomFoilSolver.Contracts;
 
+public enum PolarSweepExecutionOrder
+{
+    AsRequested,
+    AscendingAngleOfAttack,
+    DescendingAngleOfAttack,
+}
+
+public enum PolarSweepWarmStartMode
+{
+    Disabled,
+    LastConvergedPoint,
+}
+
+public enum PolarSweepRetryMode
+{
+    None,
+    ColdRetryWarmStartedFailures,
+}
+
+public sealed record PolarSweepRetryPolicy(
+    PolarSweepRetryMode Mode = PolarSweepRetryMode.ColdRetryWarmStartedFailures,
+    int MaxAttemptsPerPoint = 2)
+{
+    public PolarSweepRetryMode Mode { get; } = Enum.IsDefined(Mode)
+        ? Mode
+        : throw new ArgumentOutOfRangeException(nameof(Mode), "Sweep retry mode must be a known enum value.");
+
+    public int MaxAttemptsPerPoint { get; } = MaxAttemptsPerPoint switch
+    {
+        <= 0 => throw new ArgumentOutOfRangeException(nameof(MaxAttemptsPerPoint), "Max attempts per point must be positive."),
+        > 1 when Mode == PolarSweepRetryMode.None => throw new ArgumentOutOfRangeException(
+            nameof(MaxAttemptsPerPoint),
+            "Retry mode None only supports a single attempt per point."),
+        _ => MaxAttemptsPerPoint,
+    };
+}
+
 public sealed record PolarSweepRequest(
     GeometryImportRequest Geometry,
     MeshGenerationPreset MeshPreset,
@@ -15,7 +52,10 @@ public sealed record PolarSweepRequest(
     IReadOnlyList<double> AnglesOfAttackDegrees,
     TurbulenceModelKind ModelKind,
     TurbulenceInitializationPolicy? Initialization,
-    TurbulentFlowSolverOptions? SolverOptions)
+    TurbulentFlowSolverOptions? SolverOptions,
+    PolarSweepExecutionOrder ExecutionOrder = PolarSweepExecutionOrder.AscendingAngleOfAttack,
+    PolarSweepWarmStartMode WarmStartMode = PolarSweepWarmStartMode.LastConvergedPoint,
+    PolarSweepRetryPolicy? RetryPolicy = null)
 {
     public GeometryImportRequest Geometry { get; } = Geometry ?? throw new ArgumentNullException(nameof(Geometry));
 
@@ -45,4 +85,14 @@ public sealed record PolarSweepRequest(
     public TurbulenceInitializationPolicy? Initialization { get; } = Initialization;
 
     public TurbulentFlowSolverOptions? SolverOptions { get; } = SolverOptions;
+
+    public PolarSweepExecutionOrder ExecutionOrder { get; } = Enum.IsDefined(ExecutionOrder)
+        ? ExecutionOrder
+        : throw new ArgumentOutOfRangeException(nameof(ExecutionOrder), "Sweep execution order must be a known enum value.");
+
+    public PolarSweepWarmStartMode WarmStartMode { get; } = Enum.IsDefined(WarmStartMode)
+        ? WarmStartMode
+        : throw new ArgumentOutOfRangeException(nameof(WarmStartMode), "Sweep warm-start mode must be a known enum value.");
+
+    public PolarSweepRetryPolicy RetryPolicy { get; } = RetryPolicy ?? new PolarSweepRetryPolicy();
 }
