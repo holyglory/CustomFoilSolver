@@ -4,6 +4,7 @@ using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Contracts;
 using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Meshing.Sizing;
 using CustomFoilSolver.Numerics.Solvers;
 
 namespace CustomFoilSolver.Benchmarks;
@@ -43,6 +44,25 @@ public sealed class BenchmarkCatalog
         return LoadCases().Single(candidate => string.Equals(candidate.CaseId, caseId, StringComparison.Ordinal));
     }
 
+    public BenchmarkConvergenceStudyDefinition GetConvergenceStudy(string caseId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
+
+        var benchmarkCase = GetCase(caseId);
+        var familyFingerprint = BenchmarkConvergenceFingerprint.Create(
+            "benchmark-convergence-family-v1",
+            benchmarkCase.CaseId,
+            benchmarkCase.MeshPreset.ToString(),
+            string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)));
+
+        return new BenchmarkConvergenceStudyDefinition(
+            benchmarkCase.CaseId,
+            benchmarkCase,
+            benchmarkCase.AnglesOfAttackDegrees.ToArray(),
+            familyFingerprint,
+            CreateConvergenceLevels(benchmarkCase, familyFingerprint));
+    }
+
     public BenchmarkReferenceData LoadReferenceData(BenchmarkCaseDefinition benchmarkCase)
     {
         ArgumentNullException.ThrowIfNull(benchmarkCase);
@@ -72,6 +92,21 @@ public sealed class BenchmarkCatalog
 
     public SingleCaseSolveRequest CreateSingleCaseRequest(BenchmarkCaseDefinition benchmarkCase, double angleOfAttackDegrees)
     {
+        return CreateSingleCaseRequest(
+            benchmarkCase,
+            angleOfAttackDegrees,
+            meshPreset: null,
+            meshOverrides: null,
+            meshOperatingPointHint: null);
+    }
+
+    public SingleCaseSolveRequest CreateSingleCaseRequest(
+        BenchmarkCaseDefinition benchmarkCase,
+        double angleOfAttackDegrees,
+        MeshGenerationPreset? meshPreset,
+        MeshGenerationOverrides? meshOverrides,
+        MeshOperatingPointHint? meshOperatingPointHint)
+    {
         ArgumentNullException.ThrowIfNull(benchmarkCase);
         if (!double.IsFinite(angleOfAttackDegrees))
         {
@@ -91,9 +126,9 @@ public sealed class BenchmarkCatalog
 
         return new SingleCaseSolveRequest(
             geometryRequest,
-            benchmarkCase.MeshPreset,
-            MeshOverrides: null,
-            MeshOperatingPointHint: null,
+            meshPreset ?? benchmarkCase.MeshPreset,
+            meshOverrides,
+            meshOperatingPointHint,
             medium,
             new FreestreamDefinition(resolvedConditions.SpeedMetersPerSecond, angleOfAttackDegrees),
             benchmarkCase.ModelKind,
@@ -235,6 +270,47 @@ public sealed class BenchmarkCatalog
     private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, IReadOnlyList<MultiElementFixtureElement> Elements);
 
     private sealed record MultiElementFixtureElement(string ElementId, string SourceName, string RawText);
+
+    private static IReadOnlyList<BenchmarkConvergenceLevelDefinition> CreateConvergenceLevels(
+        BenchmarkCaseDefinition benchmarkCase,
+        string familyFingerprint)
+    {
+        return
+        [
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "coarse", 0, 180, 1.40, 12.0, 18.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "medium", 1, 240, 1.00, 16.0, 22.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "fine", 2, 320, 0.75, 20.0, 26.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "extra-fine", 3, 420, 0.55, 24.0, 30.0),
+        ];
+    }
+
+    private static BenchmarkConvergenceLevelDefinition CreateConvergenceLevel(
+        BenchmarkCaseDefinition benchmarkCase,
+        string familyFingerprint,
+        string levelId,
+        int refinementRank,
+        int targetSurfacePointsPerBody,
+        double firstLayerHeightMultiplier,
+        double wakeLengthInReferenceChords,
+        double farfieldRadiusInReferenceChords)
+    {
+        var firstLayerHeight = BoundaryLayerDefaults.ConservativeEnvelope.FirstLayerHeight;
+        var meshOverrides = new MeshGenerationOverrides(
+            TargetSurfacePointsPerBody: targetSurfacePointsPerBody,
+            FirstLayerHeight: firstLayerHeight * firstLayerHeightMultiplier,
+            LayerGrowthFactor: null,
+            WallLayerCount: null,
+            WakeLengthInReferenceChords: wakeLengthInReferenceChords,
+            FarfieldRadiusInReferenceChords: farfieldRadiusInReferenceChords);
+
+        return new BenchmarkConvergenceLevelDefinition(
+            levelId,
+            refinementRank,
+            benchmarkCase.MeshPreset,
+            meshOverrides,
+            familyFingerprint,
+            $"Family level '{levelId}' keeps preset '{benchmarkCase.MeshPreset}' and refines through deterministic overrides.");
+    }
 
     private static BenchmarkCaseDefinition MapCaseDefinition(CatalogCaseDefinition definition)
     {
