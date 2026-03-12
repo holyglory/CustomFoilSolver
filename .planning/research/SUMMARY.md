@@ -1,171 +1,140 @@
 # Project Research Summary
 
 **Project:** CustomFoilSolver
-**Domain:** 2D airfoil CFD mesher and solver library for C#/.NET
-**Researched:** 2026-03-10
-**Confidence:** MEDIUM
+**Domain:** CFD solver fidelity and benchmark promotion for a shipped .NET airfoil-analysis library
+**Researched:** 2026-03-12
+**Confidence:** HIGH
 
 ## Executive Summary
 
-This product should be built as an airfoil-first, in-process `.NET 10` library rather than as a thin wrapper around a general-purpose CFD suite. The research consistently points toward a custom 2D hybrid-mesh plus cell-centered finite-volume RANS architecture, with geometry normalization, aerodynamic mesh quality, and verification discipline treated as first-class parts of the product instead of implementation details.
+The recommended v1.1 direction is a tight fidelity milestone, not a broad physics expansion. The strongest primary-source guidance came from NASA TMR, NASA's CFD verification and validation tutorial, ASME V&V 20, and the HLPW ecosystem. Together they point to the same conclusion: a benchmark should only become blocking when the case definition is explicit, the comparison variables are explicit, and discretization uncertainty is examined rather than assumed away.
 
-The strongest recommendation is to stay narrow and opinionated in v1: own the SELIG-to-mesh-to-solution pipeline, support single- and multi-element sections, implement standard `k-omega` and `SST k-omega` against NASA TMR definitions, and return coefficients, `Cp`, convergence status, and polar outputs through a clean async `.NET` API. This keeps the product aligned with the stated goal of replacing fragile `XFOIL` workflows without inheriting the operational weight of `OpenFOAM`.
-
-The main risks are also clear. The project can fail even with working numerics if geometry normalization corrupts topology, if the mesh is merely valid instead of aerodynamically credible, if convergence is judged by residuals alone, or if the API hides provenance and solver quality state. The roadmap should therefore build verification and diagnostics alongside the solver, not after it.
+For this codebase, that means v1.1 should focus on four linked outcomes: formal benchmark-promotion criteria, matched-condition benchmark fixtures, convergence evidence for promoted quantities of interest, and solver improvements targeted at the failing benchmark lanes. The main risk is false confidence: promoting cases by loosening tolerances, by relying on single-grid agreement, or by chasing workshop CFD scatter instead of open reference data.
 
 ## Key Findings
 
 ### Recommended Stack
 
-The recommended stack is a custom CPU-first `.NET 10` / `C# 14` library with a hybrid 2D mesher, a structure-of-arrays finite-volume steady RANS core, and narrowly scoped helper packages for geometry hygiene, preprocessing, data export, benchmarking, and optional future GPU work. The strongest evidence supports staying in-process and avoiding an embedded `OpenFOAM` or `Gmsh` runtime dependency.
+No runtime stack change is recommended for a tight fidelity milestone. The shipped `.NET 10` architecture, existing validation harness, and current artifact pipeline are already the right place to do this work. The additions should be methodological and data-contract oriented rather than infrastructural.
 
 **Core technologies:**
-- `.NET 10`: runtime and packaging base for a high-performance embeddable library
-- Custom hybrid 2D mesher: boundary-layer quad collars plus constrained Delaunay outer fill for airfoil-quality viscous meshes
-- Custom cell-centered finite-volume RANS core: best fit for arbitrary 2D airfoils, multi-element sections, and future backend portability
-- `NetTopologySuite 2.6.0`: geometry validation and topology cleanup for SELIG and multi-body import
-- `ILGPU 1.5.3` behind an optional backend seam: future GPU path after CPU validation
+- Current `.NET 10` solution: preserve the shipped host/runtime architecture
+- Checked-in benchmark corpus: store reference data, conditions, promotion metadata, and provenance in Git
+- Existing validation artifact pipeline: emit promotion evidence and drift/convergence margins from one comparison payload
 
 ### Expected Features
 
-The table-stakes feature set is very close to your original statement, but the research adds two requirements that matter just as much as lift and drag: convergence reporting and trustworthy diagnostics. A solver that returns coefficients without quality state is treated as untrustworthy in this domain.
+The table stakes are explicit promotion criteria, matched reference conditions, grid-convergence evidence, and multi-metric comparison for promoted cases. The recommended milestone is not "make everything more accurate"; it is "make a small benchmark subset defensibly blocking."
 
 **Must have (table stakes):**
-- Geometry import and normalization for SELIG-defined single- and multi-element sections
-- Automated 2D airfoil-aware meshing with wake and boundary-layer handling
-- Steady viscous solve with operating-condition inputs and `k-omega` / `SST k-omega`
-- Integral outputs plus `Cp` and convergence metadata
-- Angle-of-attack sweeps and polar generation
-- Multi-element support as a first-class workflow
+- Explicit promotion policy for benchmark cases
+- Grid-convergence or equivalent discretization evidence for promoted cases
+- Matched-condition comparison for Reynolds number, Mach, turbulence assumptions, and relevant experimental notes
+- Multi-metric comparison that goes beyond force coefficients alone
 
 **Should have (competitive):**
-- One-call geometry-to-polar workflow
-- Better separated-flow robustness than panel-method tools
-- Warm-started sweep reuse with per-angle quality status
-- Benchmark-backed credibility against NASA-style cases
+- Promotion-ready benchmark dossiers that explain why a case is now blocking
+- Trust tiers that remain honest while the rest of the corpus stays `ReportOnly`
 
 **Defer (v2+):**
-- Unsteady `URANS` / `LES` / `DES`
-- General-purpose CFD scope expansion
-- GPU execution as a first-release requirement
+- New physics models as a headline milestone goal
+- GPU and major performance architecture changes
+- Broad export/interoperability expansion
 
 ### Architecture Approach
 
-The recommended architecture is a layered airfoil-analysis library: immutable case definitions feed geometry preparation, geometry feeds a dedicated 2D meshing pipeline, the resulting mesh feeds a shared finite-volume numerical core, turbulence and low-Mach behavior sit in a physics layer, and async sweep orchestration plus diagnostics stay outside the hot solver kernels. This architecture matches both the product goal and the dependency order implied by the research.
+Architecturally, the milestone should add a promotion contract on top of the existing validation harness, plus convergence evidence and a solver-fix loop tied to named quantities of interest on named benchmark cases. The production numerics path should absorb the actual fidelity gains, while the validation layer owns proof that those gains are credible.
 
 **Major components:**
-1. Geometry ingestion and normalization - converts raw SELIG input into canonical tagged bodies
-2. Meshing pipeline - generates aerodynamic-quality layered and wake-aware 2D meshes
-3. Numerical core - owns topology, fields, gradients, fluxes, and steady nonlinear control
-4. Physics layer - supplies laminar, standard `k-omega`, and `SST k-omega` model behavior
-5. Execution and API layer - runs async cases and sweeps, exposes diagnostics, and returns typed results
+1. Benchmark corpus and promotion metadata - own sources, conditions, tolerances, and trust tier
+2. Convergence assessment flow - quantify discretization confidence before promotion
+3. Solver fidelity work lane - improve the real numerics path where promoted cases still drift
+4. Artifact writer - package promotion evidence for CI and human review
 
 ### Critical Pitfalls
 
-1. **Geometry normalization drift** - preserve topology, tags, and reference quantities before meshing
-2. **Aerodynamically non-credible meshes** - validate wake, trailing-edge, farfield, and gap refinement, not just geometric validity
-3. **Residual-only convergence** - require force stabilization and explicit terminal-state classification
-4. **Weak verification ladder** - validate against canonical cases before trusting benchmark polar matches
-5. **API outputs without provenance** - return conventions, convergence state, and warnings with coefficients
+1. **Promotion without convergence evidence** - require nested-grid or equivalent proof before a case becomes blocking
+2. **Mismatched reference conditions** - keep Reynolds, Mach, tripping, and farfield assumptions explicit in fixtures
+3. **Solver overfitting to one benchmark lane** - keep non-promoted sentinel cases alive during fidelity work
+4. **Treating workshop CFD results as truth** - use HLPW/TMR for open ecosystems and guidance, not as replacement ground truth
+5. **Host API churn during fidelity work** - keep the shipped facade stable unless a new trust signal is truly necessary
 
 ## Implications for Roadmap
 
 Based on research, suggested phase structure:
 
-### Phase 1: Geometry Foundations and Domain Conventions
-**Rationale:** Every later subsystem depends on canonical geometry, stable reference quantities, and explicit coefficient conventions.
-**Delivers:** SELIG parsing, multi-body topology handling, normalization rules, reference geometry conventions, and early fixtures.
-**Addresses:** Geometry import, multi-element support, trustworthy coefficient conventions.
-**Avoids:** Geometry normalization drift and ambiguous API semantics.
+### Phase 8: Benchmark Promotion Contract
+**Rationale:** Trust cannot improve until the promotion rule set, reference conditions, and sources are explicit.
+**Delivers:** promoted-case metadata, condition normalization, and trust-tier policy
+**Addresses:** benchmark promotion criteria and matched-condition comparison
+**Avoids:** mismatched-reference and workshop-truth pitfalls
 
-### Phase 2: Airfoil-Aware Meshing
-**Rationale:** Solver credibility depends on mesh quality more than on API polish.
-**Delivers:** Surface discretization, boundary-layer collar generation, outer-field triangulation, wake refinement, and mesh-quality reporting.
-**Uses:** Hybrid meshing recommendations from STACK.md.
-**Implements:** Meshing pipeline and mesh-quality artifacts.
+### Phase 9: Convergence and Promotion Evidence
+**Rationale:** NASA and ASME guidance both make discretization evidence part of credibility, not an afterthought.
+**Delivers:** nested-grid or equivalent convergence evidence, promotion dossiers, and artifact hardening
+**Uses:** current validation harness and artifact writers
+**Implements:** convergence assessor and promotion evidence flow
 
-### Phase 3: Core Flow Solver and Low-Mach Numerics
-**Rationale:** A stable baseline solver must exist before turbulence, sweeps, or integration polish.
-**Delivers:** Mesh topology store, field storage, finite-volume residual assembly, boundary conditions, convergence classification, and low-Mach-capable steady solve.
-**Uses:** Structure-of-arrays numerics and custom sparse/iterative solver path.
-**Implements:** Numerical core and baseline physics plumbing.
+### Phase 10: Solver Fidelity Improvements
+**Rationale:** Once the gate contract is explicit, the actual production solver must improve against named benchmark failures.
+**Delivers:** targeted numerics/model fixes tied to promoted benchmark QoIs
+**Uses:** current production numerics path
+**Implements:** solver-fix loop anchored to benchmark metrics
 
-### Phase 4: Turbulence Models and Near-Wall Treatment
-**Rationale:** Standard `k-omega` and `SST k-omega` are central to the product promise and depend on stable solver foundations.
-**Delivers:** Exact-form `k-omega` and `SST k-omega`, wall-distance handling, y+ diagnostics, and turbulence validation hooks.
-**Implements:** Physics layer extensions and near-wall correctness.
-
-### Phase 5: Verification Harness and Regression Baselines
-**Rationale:** Without a verification ladder, the solver will be tuned blind.
-**Delivers:** Canonical benchmark fixtures, nested mesh families, coefficient and `Cp` regression checks, and automated acceptance thresholds.
-**Addresses:** Benchmark credibility and solver trust.
-**Avoids:** Cherry-picked validation and hidden mesh bias.
-
-### Phase 6: Validation Envelope and Result Credibility
-**Rationale:** v1 needs a known-valid operating envelope, not just implemented equations.
-**Delivers:** NASA/UIUC-backed validation cases, acceptable error bands, model-limit documentation, and warnings for out-of-envelope usage.
-**Implements:** User-facing trust model for results.
-
-### Phase 7: Public API, Diagnostics, and Host Integration
-**Rationale:** The core product is a `.NET` library, so the API contract must carry solver provenance instead of only scalar outputs.
-**Delivers:** Async `RunAsync` surface, typed result objects, progress/cancellation, convergence metadata, and host-friendly diagnostics.
-**Implements:** API and execution layer.
-
-### Phase 8: Polar Sweeps, Warm Starts, and Performance Groundwork
-**Rationale:** Sweeps are a primary user workflow, but they multiply failure modes and should build on a trusted single-case engine.
-**Delivers:** Warm-started AoA sweeps, per-angle result persistence, cold-start spot checks, path-dependence detection, and early performance profiling.
-**Implements:** Sweep orchestration and reuse strategy.
+### Phase 11: Promotion Hardening and Host Stability
+**Rationale:** The final step should turn credible candidates into stable blocking automation without destabilizing the shipped public API.
+**Delivers:** promoted blocking subset, regression hardening, and host-surface stability checks
+**Uses:** validation harness, host tests, and milestone artifact set
 
 ### Phase Ordering Rationale
 
-- Geometry and conventions come first because bad input semantics poison meshing, forces, and API outputs.
-- Meshing precedes advanced physics because aerodynamic mesh quality is a prerequisite for believable coefficients.
-- The baseline numerical core must exist before turbulence and validation can be meaningful.
-- Verification and validation are separate on purpose: first prove the math and numerics behave, then prove the product is credible on reference airfoil cases.
-- API polish and sweep automation come after solver trust, because otherwise they only make unverified results easier to consume.
+- Promotion rules come before solver changes so the milestone knows what "good enough" means.
+- Convergence evidence comes before final promotion so blocking status is not based on one-grid luck.
+- Solver-fidelity work comes after the gate contract is explicit, which prevents diffuse or unbounded tuning work.
+- Host-stability checks come last because v1.1 should improve trust on the existing API, not redefine it.
 
 ### Research Flags
 
 Phases likely needing deeper research during planning:
-- **Phase 3:** Low-Mach compressible numerics, flux/preconditioning choice, and convergence-control strategy
-- **Phase 4:** Wall-distance implementation, y+ policy, and exact turbulence-model treatment
-- **Phase 6:** Selection of the initial validation matrix and acceptable benchmark tolerances
-- **Phase 8:** Warm-start policy, hysteresis/path-dependence detection, and sweep failure recovery
+- **Phase 10:** exact solver-fidelity levers may require targeted follow-up research once failing QoIs are chosen
 
-Phases with standard patterns:
-- **Phase 1:** Geometry ingestion and coefficient conventions are domain-specific but structurally straightforward
-- **Phase 7:** Async .NET API integration, cancellation, and typed result contracts follow well-known platform patterns
+Phases with standard patterns (skip research-phase):
+- **Phase 8:** promotion contract and source policy are already well supported by NASA/ASME guidance
+- **Phase 9:** convergence-evidence work follows established CFD V&V patterns
+- **Phase 11:** regression hardening and host stability use familiar existing project patterns
 
 ## Confidence Assessment
 
 | Area | Confidence | Notes |
 |------|------------|-------|
-| Stack | MEDIUM | Current platform and package data are strong, but solver/mesher choices remain design recommendations rather than off-the-shelf standards |
-| Features | MEDIUM | Strong agreement across domain tools and product expectations, but some prioritization is still project-specific |
-| Architecture | MEDIUM | Well-supported by CFD practice and .NET constraints, though build details will need phase-level decisions |
-| Pitfalls | HIGH | The warning set is consistent across NASA/SU2/OpenFOAM guidance and matches the product risks closely |
+| Stack | HIGH | Primary sources support methodology changes over runtime-stack changes |
+| Features | HIGH | NASA/ASME/HLPW sources strongly align on what makes a credible validation program |
+| Architecture | HIGH | The existing codebase already has the right seams for validation, numerics, and host-stability layering |
+| Pitfalls | HIGH | The main failure modes are directly reflected in the source guidance and the current codebase context |
 
-**Overall confidence:** MEDIUM
+**Overall confidence:** HIGH
 
 ### Gaps to Address
 
-- Low-Mach formulation choice still needs phase-level confirmation before implementation hardens
-- The first validation set should be narrowed to a concrete single-element and multi-element benchmark matrix during planning
-- The exact public result schema should be designed early enough to encode provenance, warnings, and coefficient conventions without rework
+- Exact promoted-case shortlist still needs milestone scoping and should be finalized during requirements definition.
+- Solver-fidelity tactics should stay benchmark-QoI-specific rather than guessed broadly during roadmap creation.
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- Microsoft Learn and .NET support policy - current `.NET 10` runtime and compatibility posture
-- NASA / TMBWG Turbulence Modeling Resource - turbulence-model definitions and validation cases
-- NuGet package pages for `NetTopologySuite`, `MathNet.Numerics`, `CsvHelper`, `BenchmarkDotNet`, `ILGPU`, and `HDF.PInvoke`
+- NASA TMR NACA 0012 validation case: https://tmbwg.github.io/turbmodels/naca0012_val.html
+- NASA TMR NACA 0012 numerical-analysis case: https://tmbwg.github.io/turbmodels/naca0012numerics_val.html
+- NASA CFD V&V tutorial: https://www.grc.nasa.gov/www/wind/valid/tutorial/tutorial.html
+- NASA spatial convergence guidance: https://www.grc.nasa.gov/www/wind/valid/tutorial/spatconv.html
+- ASME V&V 20 overview: https://www.asme.org/codes-standards/find-codes-standards/standard-for-verification-and-validation-in-computational-fluid-dynamics-and-heat-transfer
+- HLPW overview: http://aiaa-hlpw.org/HLPW/
 
 ### Secondary (MEDIUM confidence)
-- SU2 theory and solver documentation - modern open CFD architecture and numerics patterns
-- OpenFOAM force and turbulence documentation - expected outputs and turbulence feature conventions
-- UIUC airfoil database - geometry-ingestion corpus and practical SELIG input source
-- Gmsh and Triangle references - mesh-generation guidance and triangulation foundations
+- None used; the research stayed on primary sources
+
+### Tertiary (LOW confidence)
+- None used
 
 ---
-*Research completed: 2026-03-10*
+*Research completed: 2026-03-12*
 *Ready for roadmap: yes*
