@@ -30,7 +30,12 @@ CustomFoilSolver shipped v1.0 with a stable host-facing API and reportable valid
   1. User can run a shipped benchmark case with the exact reference conditions and provenance defined by the validation corpus.
   2. User can see whether each benchmark case is `ReportOnly` or `Blocking` and why that status applies.
   3. User can review the metric-level tolerances and pass/fail results that determine a benchmark's current status.
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] `08-01-PLAN.md` - Promote the benchmark catalog and gate-policy contracts out of numerics test internals
+- [ ] `08-02-PLAN.md` - Add benchmark execution and typed point-review results on the shipped library facade
+- [ ] `08-03-PLAN.md` - Harden benchmark review artifacts, docs, and regression semantics
 
 ### Phase 9: Convergence Evidence
 **Goal**: Users can rely on explicit convergence evidence as a prerequisite for benchmark promotion.
@@ -65,7 +70,7 @@ CustomFoilSolver shipped v1.0 with a stable host-facing API and reportable valid
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
 | 1-7 | v1.0 MVP | 30/30 | Complete | 2026-03-12 |
-| 8. Benchmark Promotion Contract | v1.1 Fidelity | 0/TBD | Not started | - |
+| 8. Benchmark Promotion Contract | v1.1 Fidelity | 0/3 | Not started | - |
 | 9. Convergence Evidence | v1.1 Fidelity | 0/TBD | Not started | - |
 | 10. Promoted Case Fidelity | v1.1 Fidelity | 0/TBD | Not started | - |
 | 11. Blocking Gate Stability | v1.1 Fidelity | 0/TBD | Not started | - |
