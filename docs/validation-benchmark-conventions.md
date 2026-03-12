@@ -1,6 +1,6 @@
 # Validation Benchmark Conventions
 
-Phase 5 keeps benchmark trust in an offline validation lane. The runtime `SingleRunOutcome` stays compact, while the benchmark bench reuses that same outcome surface to detect drift and produce review artifacts.
+Phase 5 established benchmark trust in an offline validation lane. Phase 8 promotes the shipped benchmark catalog, gate-policy semantics, and review surface into a source-owned library contract while keeping the runtime `SingleRunOutcome` compact and deferring convergence evidence plus promotion proof to later phases.
 
 - Wind-tunnel or other public experimental references are preferred whenever they exist for a benchmark lane.
 - XFoil-style fallbacks are allowed only when experimental data is absent, and the chosen source kind must stay explicit in the manifest, reference fixture, and generated reports.
@@ -8,8 +8,9 @@ Phase 5 keeps benchmark trust in an offline validation lane. The runtime `Single
 - Each checked-in reference point records point-level provenance in Git: the public source identifier, citation, URL, the exact table/figure region that was transcribed, and extraction notes explaining any interpolation or coefficient-frame conversion.
 - Published `Mach`, `Re`, and `alpha` inputs must be mapped explicitly into the runtime case surface. The manifest records the chosen speed-lock policy, runtime reference chord, and notes explaining which published quantity was preserved exactly.
 - Benchmark cases reuse the existing test-side geometry import, meshing, and `SimulationCase` creation path. Phase 5 does not add a public sweep API.
-- Every benchmark case declares a `gateMode`. `Blocking` means the case is trusted enough to fail automation whenever `ValidationBenchmarkCaseResult.Passed` is false. `ReportOnly` means the case still emits the same comparison payload and artifacts, but it does not claim merge-blocking authority yet.
+- Every benchmark case declares a `gateMode` plus explicit gate rationale (`gateReasonCode` and `gateReason`). `Blocking` means the case is trusted enough to fail automation whenever the benchmark case result is false. `ReportOnly` means the case still emits the same comparison payload and artifacts, but it does not claim merge-blocking authority yet.
 - Public-reference cases that currently drift outside the declared tolerance envelope must be marked `ReportOnly` until the project is willing to let them block merges. The suite must not keep them labeled as blocking gates while only asserting that drift was observed.
+- The source-owned benchmark catalog and the lower-level validation bench must load the same checked-in manifest and reference fixtures. Phase 8 does not create a second benchmark corpus.
 - `ValidationFarfield` is the default benchmark preset because coefficient trust is more sensitive to farfield and wake treatment than the short regression lanes used earlier in the roadmap.
 - Numeric per-point summaries are the pass or fail oracle. Human-facing markdown, CSV, and plot artifacts must be derived from those same comparison metrics.
 - Validation failures must distinguish runtime terminal-status problems from coefficient-drift problems. A case that misses its expected runtime terminal status is not the same failure mode as a case that reaches its expected runtime state but drifts outside the public tolerance band.
@@ -18,6 +19,7 @@ Phase 5 keeps benchmark trust in an offline validation lane. The runtime `Single
 - When a public source is only available as a plotted curve, the fixture must say so explicitly and record whether a point was directly digitized or linearly interpolated from neighboring published anchors.
 - Generated JSON, Markdown, CSV, and SVG artifacts must echo the same point-level `sourceReference`, expected versus actual runtime status, measured absolute error, declared tolerance, and remaining tolerance margin that the gate evaluated.
 - Those artifacts must also echo the case gate mode so reviewers can distinguish blocking benchmark failures from report-only observations without cross-referencing the manifest.
+- Phase 8 defines the benchmark-promotion contract, not the proof that a case deserves promotion. Convergence evidence remains Phase 9 work, and solver-fidelity promotion remains Phase 10 work.
 - Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
 - Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.
 - Each gating run emits four sibling artifacts from the same comparison payload: JSON summary, Markdown report, CSV table, and paired-polar SVG.
