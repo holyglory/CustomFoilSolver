@@ -1,3 +1,4 @@
+using CustomFoilSolver.Benchmarks;
 using CustomFoilSolver.Contracts;
 using CustomFoilSolver.Progress;
 
@@ -12,6 +13,11 @@ public interface ICustomFoilSolver
 
     Task<PolarSweepRunResult> RunPolarAsync(
         PolarSweepRequest request,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    Task<BenchmarkCaseRunResult> RunBenchmarkCaseAsync(
+        string caseId,
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
 }

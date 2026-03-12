@@ -1,3 +1,4 @@
+using CustomFoilSolver.Benchmarks;
 using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Cases.Diagnostics;
 using CustomFoilSolver.Contracts;
@@ -56,6 +57,19 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
 
         return Task.Run(
             () => RunPolarCore(request, progress, cancellationToken),
+            cancellationToken);
+    }
+
+    public Task<BenchmarkCaseRunResult> RunBenchmarkCaseAsync(
+        string caseId,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Run(
+            () => new BenchmarkRunner(this).RunCase(caseId, progress, cancellationToken),
             cancellationToken);
     }
 
@@ -121,8 +135,53 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
                 request,
                 topology,
                 options,
-                warmStartSeed: null,
-                cancellationToken));
+            warmStartSeed: null,
+            cancellationToken));
+    }
+
+    internal PreparedBenchmarkPointExecution RunPreparedBenchmarkPoint(
+        PreparedRunArtifacts prepared,
+        WorkingMediumDefinition medium,
+        double speedMetersPerSecond,
+        double angleOfAttackDegrees,
+        TurbulenceModelKind modelKind,
+        TurbulenceInitializationPolicy? initialization,
+        TurbulentFlowSolverOptions? options,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(prepared);
+        ArgumentNullException.ThrowIfNull(medium);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var preflight = SimulationCase.TryCreate(
+            prepared.Mesh.Mesh!,
+            medium,
+            new FreestreamDefinition(speedMetersPerSecond, angleOfAttackDegrees));
+        if (!preflight.Accepted || preflight.Case is null)
+        {
+            return new PreparedBenchmarkPointExecution(
+                new SingleCaseSolveResult.CaseRejected(prepared.Geometry, prepared.Mesh, preflight),
+                Outcome: null,
+                ComparisonOutputs: null);
+        }
+
+        var runRequest = TurbulentRunRequest.Create(
+            preflight.Case,
+            modelKind,
+            initialization);
+        var solveState = RunPreparedSolve(
+            runRequest,
+            prepared.Topology,
+            options,
+            warmStartSeed: null,
+            cancellationToken);
+        var outcome = turbulentFlowSolver.CreateSingleRunOutcome(solveState);
+        var comparisonOutputs = outcome.Outputs ?? turbulentFlowSolver.CreateSingleRunResult(solveState);
+
+        return new PreparedBenchmarkPointExecution(
+            CreateCompletedResult(preflight.Diagnostics.Warnings, outcome),
+            outcome,
+            comparisonOutputs);
     }
 
     private SingleCaseSolveResult RunSingleCore(
@@ -612,4 +671,16 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
     private sealed record ExecutedSweepPoint(
         PolarSweepPointResult Result,
         ConvergedWarmStartSeed? ConvergedSeed);
+}
+
+internal sealed record PreparedBenchmarkPointExecution(
+    SingleCaseSolveResult Result,
+    SingleRunOutcome? Outcome,
+    SingleRunResult? ComparisonOutputs)
+{
+    public SingleCaseSolveResult Result { get; } = Result ?? throw new ArgumentNullException(nameof(Result));
+
+    public SingleRunOutcome? Outcome { get; } = Outcome;
+
+    public SingleRunResult? ComparisonOutputs { get; } = ComparisonOutputs;
 }
