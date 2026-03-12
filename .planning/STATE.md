@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
 status: in_progress
-last_updated: "2026-03-12T23:46:33+02:00"
+last_updated: "2026-03-13T00:50:51+02:00"
 progress:
   total_phases: 4
   completed_phases: 1
@@ -24,8 +24,8 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 
 Phase: 9 of 11 (Convergence Evidence)
 Plan: 0 of TBD in current phase
-Status: Ready for phase context
-Last activity: 2026-03-12 - Completed Phase 8 benchmark promotion contract work
+Status: Ready for planning
+Last activity: 2026-03-13 - Gathered Phase 9 convergence-evidence context
 
 Progress: [###-------] 25%
 
@@ -48,6 +48,9 @@ See `PROJECT.md` for the validated decision log and current milestone goals.
 - The benchmark catalog, gate rationale, benchmark runner, and review artifacts now live on the shipped library surface instead of only in numerics test support.
 - Public-reference benchmark cases remain intentionally `ReportOnly` until later phases add convergence evidence and solver-fidelity promotion.
 - Benchmark JSON/Markdown/CSV outputs now project from one typed `BenchmarkCaseRunResult` payload shared across host and validation lanes.
+- Phase 9 convergence studies should be strict 4-level whole-case grid families with force metrics plus runtime-status behavior on every level.
+- A Phase 9 convergence verdict should be `Ready`, `Inconclusive`, or `Failed`, and `Ready` means only "candidate for later promotion."
+- The default convergence evidence surface should lead with a compact verdict, then per-angle detail and a full plot suite, exposed both in memory and as artifacts.
 
 ### Pending Todos
 
@@ -55,10 +58,10 @@ None currently.
 
 ### Blockers/Concerns
 
-- No active blockers. The next step is gathering Phase 9 context.
+- No active blockers. The next step is planning Phase 9.
 
 ## Session Continuity
 
-Last session: 2026-03-12 23:46 +02:00
-Stopped at: Completed Phase 8 execution and verification
+Last session: 2026-03-13 00:50 +02:00
+Stopped at: Gathered Phase 9 context
 Resume file: None
