@@ -51,6 +51,8 @@ public sealed class ValidationBenchmarkBenchTests
 
             var gateMode = benchmarkCase.GetProperty("gateMode").GetString();
             Assert.Contains(gateMode, new[] { "Blocking", "ReportOnly" });
+            Assert.True(benchmarkCase.TryGetProperty("gateReasonCode", out _));
+            Assert.False(string.IsNullOrWhiteSpace(benchmarkCase.GetProperty("gateReason").GetString()));
         }
     }
 
@@ -185,15 +187,19 @@ public sealed class ValidationBenchmarkBenchTests
                 artifact.PointCount,
                 jsonRoot.GetProperty("points").GetArrayLength());
             Assert.True(jsonRoot.TryGetProperty("gateMode", out _));
+            Assert.True(jsonRoot.TryGetProperty("gateReasonCode", out _));
+            Assert.True(jsonRoot.TryGetProperty("gateReason", out _));
             Assert.False(string.IsNullOrWhiteSpace(jsonRoot.GetProperty("referenceSource").GetProperty("sourceId").GetString()));
             Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("sourceReference", out _));
-            Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("tolerances", out _));
-            Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("toleranceMargins", out _));
+            Assert.True(jsonRoot.GetProperty("points")[0].TryGetProperty("metrics", out _));
+            Assert.True(jsonRoot.GetProperty("points")[0].GetProperty("metrics").TryGetProperty("lift", out _));
             Assert.Contains("Gate Mode", markdown, StringComparison.Ordinal);
+            Assert.Contains("Gate Reason", markdown, StringComparison.Ordinal);
             Assert.Contains("Remaining Margin", markdown, StringComparison.Ordinal);
             Assert.Contains("Expected Status", markdown, StringComparison.Ordinal);
             Assert.Contains("non-blocking", markdown, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("gateMode", csv, StringComparison.Ordinal);
+            Assert.Contains("gateReasonCode", csv, StringComparison.Ordinal);
             Assert.Contains("sourceId", csv, StringComparison.Ordinal);
             Assert.Contains("liftRemainingMargin", csv, StringComparison.Ordinal);
             Assert.Contains("Source:", svg, StringComparison.Ordinal);

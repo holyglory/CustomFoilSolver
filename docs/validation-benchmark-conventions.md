@@ -19,6 +19,7 @@ Phase 5 established benchmark trust in an offline validation lane. Phase 8 promo
 - When a public source is only available as a plotted curve, the fixture must say so explicitly and record whether a point was directly digitized or linearly interpolated from neighboring published anchors.
 - Generated JSON, Markdown, CSV, and SVG artifacts must echo the same point-level `sourceReference`, expected versus actual runtime status, measured absolute error, declared tolerance, and remaining tolerance margin that the gate evaluated.
 - Those artifacts must also echo the case gate mode so reviewers can distinguish blocking benchmark failures from report-only observations without cross-referencing the manifest.
+- `BenchmarkCaseRunResult` is the canonical in-memory review payload, and `BenchmarkArtifactWriter` projects JSON/Markdown/CSV directly from that typed surface so contract semantics do not fork between automation and human review.
 - Phase 8 defines the benchmark-promotion contract, not the proof that a case deserves promotion. Convergence evidence remains Phase 9 work, and solver-fidelity promotion remains Phase 10 work.
 - Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
 - Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.

@@ -108,6 +108,8 @@ The benchmark surface reuses the same geometry import, meshing, case-preflight, 
 
 Current shipped public-reference cases remain `ReportOnly`. A point can still return `Passed` or `ToleranceExceeded`, but Phase 8 does not claim promotion to `Blocking`.
 
+`BenchmarkArtifactWriter` is the optional projection layer for benchmark review artifacts. JSON, Markdown, and CSV outputs are derived from the same `BenchmarkCaseRunResult` payload rather than recomputing gate semantics in a second reporting path.
+
 ## Progress Semantics
 
 Progress remains milestone-based. Sweep point updates carry both request-order metadata (`SweepPointIndex`, `SweepPointCount`, `AngleOfAttackDegrees`) and execution-order metadata (`SweepExecutionIndex`, `SweepAttemptNumber`) so sorted execution, retries, and warm-start path dependence are visible during long-running sweeps.

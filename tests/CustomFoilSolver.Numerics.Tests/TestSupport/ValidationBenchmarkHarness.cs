@@ -33,6 +33,14 @@ internal enum ValidationBenchmarkGateMode
     ReportOnly,
 }
 
+internal enum ValidationBenchmarkGateReasonCode
+{
+    BlockingCriteriaSatisfied,
+    AwaitingConvergenceEvidence,
+    AwaitingSolverFidelity,
+    PublicReferenceDrift,
+}
+
 internal sealed record ValidationBenchmarkSource(
     BenchmarkSourceKind Kind,
     string SourceId,
@@ -167,6 +175,8 @@ internal sealed record ValidationBenchmarkCaseDefinition(
     IReadOnlyList<double> AnglesOfAttackDegrees,
     int IterationCap,
     ValidationBenchmarkGateMode GateMode,
+    ValidationBenchmarkGateReasonCode GateReasonCode,
+    string GateReason,
     ValidationBenchmarkTolerances Tolerances)
 {
     public string CaseId { get; } = string.IsNullOrWhiteSpace(CaseId)
@@ -194,6 +204,14 @@ internal sealed record ValidationBenchmarkCaseDefinition(
     public bool IsBlockingGate => GateMode == ValidationBenchmarkGateMode.Blocking;
 
     public bool IsReportOnly => GateMode == ValidationBenchmarkGateMode.ReportOnly;
+
+    public ValidationBenchmarkGateReasonCode GateReasonCode { get; } = Enum.IsDefined(GateReasonCode)
+        ? GateReasonCode
+        : throw new ArgumentOutOfRangeException(nameof(GateReasonCode), "Gate reason code must be a known enum value.");
+
+    public string GateReason { get; } = string.IsNullOrWhiteSpace(GateReason)
+        ? throw new ArgumentException("Gate reason is required.", nameof(GateReason))
+        : GateReason;
 }
 
 internal sealed record ValidationBenchmarkManifest(IReadOnlyList<ValidationBenchmarkCaseDefinition> Cases)

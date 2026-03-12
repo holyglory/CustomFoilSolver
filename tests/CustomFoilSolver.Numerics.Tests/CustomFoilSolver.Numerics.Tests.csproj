@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\CustomFoilSolver\CustomFoilSolver.csproj" />
     <ProjectReference Include="..\..\src\CustomFoilSolver.Numerics\CustomFoilSolver.Numerics.csproj" />
     <ProjectReference Include="..\..\src\CustomFoilSolver.Meshing\CustomFoilSolver.Meshing.csproj" />
     <ProjectReference Include="..\..\src\CustomFoilSolver.Geometry\CustomFoilSolver.Geometry.csproj" />

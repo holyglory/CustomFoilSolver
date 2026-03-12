@@ -1,8 +1,9 @@
-using System.Globalization;
-using System.Text;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using CustomFoilSolver.Benchmarks;
+using CustomFoilSolver.Contracts;
+using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Tests.TestSupport;
+using SourceBenchmarkSourceKind = CustomFoilSolver.Benchmarks.BenchmarkSourceKind;
+using SourceBenchmarkSpeedPolicy = CustomFoilSolver.Benchmarks.BenchmarkSpeedPolicy;
 
 namespace CustomFoilSolver.Numerics.Tests.Validation;
 
@@ -15,20 +16,13 @@ internal sealed record ValidationBenchmarkArtifacts(
 
 internal sealed class ValidationBenchmarkReportWriter
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true,
-        Converters =
-        {
-            new JsonStringEnumConverter(),
-        },
-    };
-
     private readonly ValidationBenchmarkPlotWriter plotWriter;
+    private readonly BenchmarkArtifactWriter benchmarkArtifactWriter;
 
     public ValidationBenchmarkReportWriter(ValidationBenchmarkPlotWriter plotWriter)
     {
         this.plotWriter = plotWriter ?? throw new ArgumentNullException(nameof(plotWriter));
+        benchmarkArtifactWriter = new BenchmarkArtifactWriter();
     }
 
     public ValidationBenchmarkArtifacts WriteCaseArtifacts(ValidationBenchmarkCaseResult result, string outputRoot)
@@ -39,150 +33,210 @@ internal sealed class ValidationBenchmarkReportWriter
         var caseDirectory = Path.Combine(outputRoot, result.BenchmarkCase.CaseId);
         Directory.CreateDirectory(caseDirectory);
 
-        var jsonPath = Path.Combine(caseDirectory, $"{result.BenchmarkCase.CaseId}-summary.json");
-        var markdownPath = Path.Combine(caseDirectory, $"{result.BenchmarkCase.CaseId}-report.md");
-        var csvPath = Path.Combine(caseDirectory, $"{result.BenchmarkCase.CaseId}-comparison.csv");
         var plotPath = plotWriter.WritePairedPolarPlot(result, caseDirectory);
-
-        File.WriteAllText(jsonPath, JsonSerializer.Serialize(ToSerializableSummary(result), SerializerOptions));
-        File.WriteAllText(markdownPath, BuildMarkdown(result, plotPath));
-        File.WriteAllText(csvPath, BuildCsv(result));
+        var projected = benchmarkArtifactWriter.WriteCaseArtifacts(
+            ToBenchmarkCaseRunResult(result),
+            outputRoot,
+            plotPath);
 
         return new ValidationBenchmarkArtifacts(
-            jsonPath,
-            markdownPath,
-            csvPath,
-            plotPath,
-            result.Points.Count);
+            projected.JsonSummaryPath,
+            projected.MarkdownReportPath,
+            projected.CsvPath,
+            projected.PairedPolarPlotPath!,
+            projected.PointCount);
     }
 
-    private static object ToSerializableSummary(ValidationBenchmarkCaseResult result)
+    private static BenchmarkCaseRunResult ToBenchmarkCaseRunResult(ValidationBenchmarkCaseResult result)
     {
-        return new
+        ArgumentNullException.ThrowIfNull(result);
+
+        var benchmarkCase = new BenchmarkCaseDefinition(
+            result.BenchmarkCase.CaseId,
+            result.BenchmarkCase.DisplayName,
+            result.BenchmarkCase.GeometryCase,
+            result.BenchmarkCase.MeshPreset,
+            result.BenchmarkCase.MediumPreset,
+            result.BenchmarkCase.ModelKind,
+            result.BenchmarkCase.ReferenceDataPath,
+            new BenchmarkSource(
+                MapSourceKind(result.BenchmarkCase.ReferenceSource.Kind),
+                result.BenchmarkCase.ReferenceSource.SourceId,
+                result.BenchmarkCase.ReferenceSource.Citation,
+                result.BenchmarkCase.ReferenceSource.SourceUrl,
+                result.BenchmarkCase.ReferenceSource.Notes),
+            new BenchmarkConditionMapping(
+                result.BenchmarkCase.ConditionMapping.PublishedMachNumber,
+                result.BenchmarkCase.ConditionMapping.PublishedReynoldsNumber,
+                result.BenchmarkCase.ConditionMapping.RuntimeReferenceChordMeters,
+                MapSpeedPolicy(result.BenchmarkCase.ConditionMapping.SpeedPolicy),
+                result.BenchmarkCase.ConditionMapping.ExplicitSpeedMetersPerSecond,
+                result.BenchmarkCase.ConditionMapping.MeshPresetRationale,
+                result.BenchmarkCase.ConditionMapping.Notes),
+            result.BenchmarkCase.AnglesOfAttackDegrees.ToArray(),
+            result.BenchmarkCase.IterationCap,
+            new BenchmarkGatePolicy(
+                MapGateMode(result.BenchmarkCase.GateMode),
+                MapGateReasonCode(result.BenchmarkCase.GateReasonCode),
+                result.BenchmarkCase.GateReason),
+            new BenchmarkMetricTolerances(
+                result.BenchmarkCase.Tolerances.LiftAbs,
+                result.BenchmarkCase.Tolerances.DragAbs,
+                result.BenchmarkCase.Tolerances.CxAbs,
+                result.BenchmarkCase.Tolerances.CyAbs));
+
+        var referenceData = new BenchmarkReferenceData(
+            result.ReferenceData.CaseId,
+            MapSourceKind(result.ReferenceData.SelectedSourceKind),
+            MapGateMode(result.ReferenceData.GateMode),
+            result.ReferenceData.Points
+                .Select(ToReferencePoint)
+                .ToArray());
+
+        var representativeConditions = result.Points[0].Conditions;
+        var conditions = new BenchmarkResolvedConditions(
+            representativeConditions.SpeedMetersPerSecond,
+            representativeConditions.AchievedMachNumber,
+            representativeConditions.AchievedReynoldsNumber,
+            representativeConditions.ReferenceChordMeters,
+            representativeConditions.PublishedMachNumber,
+            representativeConditions.PublishedReynoldsNumber,
+            MapSpeedPolicy(representativeConditions.SpeedPolicy));
+
+        var points = result.Points
+            .Select(point => new BenchmarkPointReview(
+                ToReferencePoint(point.Reference),
+                new BenchmarkResolvedConditions(
+                    point.Conditions.SpeedMetersPerSecond,
+                    point.Conditions.AchievedMachNumber,
+                    point.Conditions.AchievedReynoldsNumber,
+                    point.Conditions.ReferenceChordMeters,
+                    point.Conditions.PublishedMachNumber,
+                    point.Conditions.PublishedReynoldsNumber,
+                    MapSpeedPolicy(point.Conditions.SpeedPolicy)),
+                MapPointStatus(point.Status),
+                point.StatusDetail,
+                MapObservedStatus(point.Outcome.Status),
+                new SingleCaseSolveResult.Completed(
+                    point.Outcome.Status,
+                    point.Outcome.Outputs,
+                    point.Outcome.Warnings,
+                    point.Outcome),
+                point.Outcome,
+                point.ComparisonOutputs,
+                ToMetricReview(point.Reference.Lift, point.Tolerances.LiftAbs, point.ComparisonOutputs?.Lift, point.Metrics?.LiftAbsError, point.ToleranceMargins?.Lift.RemainingAbs, point.ToleranceMargins?.Lift.Exceeded ?? false),
+                ToMetricReview(point.Reference.Drag, point.Tolerances.DragAbs, point.ComparisonOutputs?.Drag, point.Metrics?.DragAbsError, point.ToleranceMargins?.Drag.RemainingAbs, point.ToleranceMargins?.Drag.Exceeded ?? false),
+                ToMetricReview(point.Reference.Cx, point.Tolerances.CxAbs, point.ComparisonOutputs?.Cx, point.Metrics?.CxAbsError, point.ToleranceMargins?.Cx.RemainingAbs, point.ToleranceMargins?.Cx.Exceeded ?? false),
+                ToMetricReview(point.Reference.Cy, point.Tolerances.CyAbs, point.ComparisonOutputs?.Cy, point.Metrics?.CyAbsError, point.ToleranceMargins?.Cy.RemainingAbs, point.ToleranceMargins?.Cy.Exceeded ?? false)))
+            .ToArray();
+
+        return new BenchmarkCaseRunResult(
+            benchmarkCase,
+            referenceData,
+            conditions,
+            points);
+    }
+
+    private static BenchmarkReferencePoint ToReferencePoint(ValidationReferencePoint referencePoint)
+    {
+        return new BenchmarkReferencePoint(
+            referencePoint.AngleOfAttackDegrees,
+            referencePoint.ExpectedRuntimeStatus,
+            referencePoint.Lift,
+            referencePoint.Drag,
+            referencePoint.Cx,
+            referencePoint.Cy,
+            referencePoint.Notes,
+            new BenchmarkPointSourceReference(
+                referencePoint.SourceReference.SourceId,
+                referencePoint.SourceReference.Citation,
+                referencePoint.SourceReference.SourceUrl,
+                referencePoint.SourceReference.ExtractedFrom,
+                referencePoint.SourceReference.ExtractionMethod,
+                referencePoint.SourceReference.Notes));
+    }
+
+    private static BenchmarkMetricReview ToMetricReview(
+        double referenceValue,
+        double allowedAbsoluteError,
+        double? runtimeValue,
+        double? absoluteError,
+        double? remainingMargin,
+        bool exceeded)
+    {
+        return new BenchmarkMetricReview(
+            referenceValue,
+            allowedAbsoluteError,
+            runtimeValue,
+            absoluteError,
+            remainingMargin,
+            Evaluated: runtimeValue is not null,
+            Exceeded: runtimeValue is not null && exceeded);
+    }
+
+    private static BenchmarkPointReviewStatus MapPointStatus(ValidationComparisonStatus status)
+    {
+        return status switch
         {
-            caseId = result.BenchmarkCase.CaseId,
-            displayName = result.BenchmarkCase.DisplayName,
-            referenceSource = new
-            {
-                kind = result.BenchmarkCase.ReferenceSource.Kind,
-                sourceId = result.BenchmarkCase.ReferenceSource.SourceId,
-                citation = result.BenchmarkCase.ReferenceSource.Citation,
-                sourceUrl = result.BenchmarkCase.ReferenceSource.SourceUrl,
-            },
-            gateMode = result.BenchmarkCase.GateMode,
-            blocksAutomation = result.BenchmarkCase.IsBlockingGate,
-            passed = result.Passed,
-            points = result.Points.Select(point => new
-            {
-                alphaDegrees = point.AngleOfAttackDegrees,
-                status = point.Status,
-                statusDetail = point.StatusDetail,
-                runtimeTerminalStatus = point.Outcome.Status,
-                runtimeReasonCode = point.Outcome.Evidence.Termination.ReasonCode,
-                expectedRuntimeStatus = point.Reference.ExpectedRuntimeStatus,
-                sourceReference = new
-                {
-                    point.Reference.SourceReference.SourceId,
-                    point.Reference.SourceReference.Citation,
-                    point.Reference.SourceReference.SourceUrl,
-                    point.Reference.SourceReference.ExtractedFrom,
-                    point.Reference.SourceReference.ExtractionMethod,
-                    point.Reference.SourceReference.Notes,
-                },
-                conditions = new
-                {
-                    speedMetersPerSecond = point.Conditions.SpeedMetersPerSecond,
-                    achievedMachNumber = point.Conditions.AchievedMachNumber,
-                    achievedReynoldsNumber = point.Conditions.AchievedReynoldsNumber,
-                    publishedMachNumber = point.Conditions.PublishedMachNumber,
-                    publishedReynoldsNumber = point.Conditions.PublishedReynoldsNumber,
-                    speedPolicy = point.Conditions.SpeedPolicy,
-                },
-                reference = new
-                {
-                    point.Reference.Lift,
-                    point.Reference.Drag,
-                    point.Reference.Cx,
-                    point.Reference.Cy,
-                },
-                runtime = point.ComparisonOutputs is null
-                    ? null
-                    : new
-                    {
-                        point.ComparisonOutputs.Lift,
-                        point.ComparisonOutputs.Drag,
-                        point.ComparisonOutputs.Cx,
-                        point.ComparisonOutputs.Cy,
-                    },
-                metrics = point.Metrics,
-                tolerances = point.Tolerances,
-                toleranceMargins = point.ToleranceMargins,
-            }),
+            ValidationComparisonStatus.Passed => BenchmarkPointReviewStatus.Passed,
+            ValidationComparisonStatus.RuntimeStatusProblem => BenchmarkPointReviewStatus.RuntimeStatusProblem,
+            ValidationComparisonStatus.ToleranceExceeded => BenchmarkPointReviewStatus.ToleranceExceeded,
+            _ => throw new NotSupportedException($"Unsupported validation comparison status '{status}'."),
         };
     }
 
-    private static string BuildMarkdown(ValidationBenchmarkCaseResult result, string plotPath)
+    private static BenchmarkObservedStatus MapObservedStatus(SolveTerminalStatus status)
     {
-        var builder = new StringBuilder();
-        builder.AppendLine($"# {result.BenchmarkCase.DisplayName}");
-        builder.AppendLine();
-        builder.AppendLine($"- Case ID: `{result.BenchmarkCase.CaseId}`");
-        builder.AppendLine($"- Source: `{result.BenchmarkCase.ReferenceSource.Kind}` / `{result.BenchmarkCase.ReferenceSource.SourceId}`");
-        builder.AppendLine($"- Citation: {result.BenchmarkCase.ReferenceSource.Citation}");
-        builder.AppendLine($"- URL: {result.BenchmarkCase.ReferenceSource.SourceUrl}");
-        builder.AppendLine($"- Gate Mode: `{result.BenchmarkCase.GateMode}`");
-        builder.AppendLine($"- Gate Effect: {(result.BenchmarkCase.IsBlockingGate ? "Blocking automation when this case fails." : "Report-only, non-blocking diagnostic output.")}");
-        builder.AppendLine($"- Gate Result: `{(result.Passed ? "Passed" : "Failed")}`");
-        builder.AppendLine($"- Paired Polar Plot: `{plotPath}`");
-        builder.AppendLine();
-        builder.AppendLine("| Alpha | Gate Status | Actual Status | Expected Status | Lift Error | Drag Error | Cx Error | Cy Error |");
-        builder.AppendLine("|-------|-------------|---------------|-----------------|-----------:|-----------:|---------:|---------:|");
-
-        foreach (var point in result.Points)
+        return status switch
         {
-            builder.AppendLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"| {point.AngleOfAttackDegrees:G} | {point.Status} | {point.Outcome.Status} | {point.Reference.ExpectedRuntimeStatus} | {FormatMetric(point.Metrics?.LiftAbsError)} | {FormatMetric(point.Metrics?.DragAbsError)} | {FormatMetric(point.Metrics?.CxAbsError)} | {FormatMetric(point.Metrics?.CyAbsError)} |"));
-        }
-
-        builder.AppendLine();
-        builder.AppendLine("## Remaining Margin");
-        builder.AppendLine();
-        builder.AppendLine("| Alpha | Source ID | Expected Status | Actual Status | Lift Margin | Drag Margin | Cx Margin | Cy Margin |");
-        builder.AppendLine("|-------|-----------|-----------------|---------------|------------:|------------:|----------:|----------:|");
-
-        foreach (var point in result.Points)
-        {
-            builder.AppendLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"| {point.AngleOfAttackDegrees:G} | {point.Reference.SourceReference.SourceId} | {point.Reference.ExpectedRuntimeStatus} | {point.Outcome.Status} | {FormatMetric(point.ToleranceMargins?.Lift.RemainingAbs)} | {FormatMetric(point.ToleranceMargins?.Drag.RemainingAbs)} | {FormatMetric(point.ToleranceMargins?.Cx.RemainingAbs)} | {FormatMetric(point.ToleranceMargins?.Cy.RemainingAbs)} |"));
-        }
-
-        return builder.ToString();
+            SolveTerminalStatus.Converged => BenchmarkObservedStatus.Converged,
+            SolveTerminalStatus.Stalled => BenchmarkObservedStatus.Stalled,
+            SolveTerminalStatus.Diverged => BenchmarkObservedStatus.Diverged,
+            SolveTerminalStatus.IterationLimitReached => BenchmarkObservedStatus.IterationLimitReached,
+            _ => throw new NotSupportedException($"Unsupported solve status '{status}'."),
+        };
     }
 
-    private static string BuildCsv(ValidationBenchmarkCaseResult result)
+    private static BenchmarkGateMode MapGateMode(ValidationBenchmarkGateMode gateMode)
     {
-        var builder = new StringBuilder();
-        builder.AppendLine("alphaDegrees,gateMode,gateStatus,runtimeStatus,expectedRuntimeStatus,runtimeReasonCode,sourceId,sourceExtractedFrom,sourceUrl,referenceLift,runtimeLift,liftAbsError,liftTolerance,liftRemainingMargin,referenceDrag,runtimeDrag,dragAbsError,dragTolerance,dragRemainingMargin,referenceCx,runtimeCx,cxAbsError,cxTolerance,cxRemainingMargin,referenceCy,runtimeCy,cyAbsError,cyTolerance,cyRemainingMargin");
-
-        foreach (var point in result.Points)
+        return gateMode switch
         {
-            builder.AppendLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{point.AngleOfAttackDegrees:G},{result.BenchmarkCase.GateMode},{point.Status},{point.Outcome.Status},{point.Reference.ExpectedRuntimeStatus},{point.Outcome.Evidence.Termination.ReasonCode},{point.Reference.SourceReference.SourceId},{CsvEscape(point.Reference.SourceReference.ExtractedFrom)},{CsvEscape(point.Reference.SourceReference.SourceUrl)},{point.Reference.Lift:G},{point.ComparisonOutputs?.Lift.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.LiftAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.LiftAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Lift.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Drag:G},{point.ComparisonOutputs?.Drag.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.DragAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.DragAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Drag.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Cx:G},{point.ComparisonOutputs?.Cx.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.CxAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.CxAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Cx.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Reference.Cy:G},{point.ComparisonOutputs?.Cy.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Metrics?.CyAbsError.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty},{point.Tolerances.CyAbs.ToString("G", CultureInfo.InvariantCulture)},{point.ToleranceMargins?.Cy.RemainingAbs.ToString("G", CultureInfo.InvariantCulture) ?? string.Empty}"));
-        }
-
-        return builder.ToString();
+            ValidationBenchmarkGateMode.Blocking => BenchmarkGateMode.Blocking,
+            ValidationBenchmarkGateMode.ReportOnly => BenchmarkGateMode.ReportOnly,
+            _ => throw new NotSupportedException($"Unsupported validation gate mode '{gateMode}'."),
+        };
     }
 
-    private static string FormatMetric(double? value)
+    private static BenchmarkGateReasonCode MapGateReasonCode(ValidationBenchmarkGateReasonCode reasonCode)
     {
-        return value?.ToString("G4", CultureInfo.InvariantCulture) ?? "n/a";
+        return reasonCode switch
+        {
+            ValidationBenchmarkGateReasonCode.BlockingCriteriaSatisfied => BenchmarkGateReasonCode.BlockingCriteriaSatisfied,
+            ValidationBenchmarkGateReasonCode.AwaitingConvergenceEvidence => BenchmarkGateReasonCode.AwaitingConvergenceEvidence,
+            ValidationBenchmarkGateReasonCode.AwaitingSolverFidelity => BenchmarkGateReasonCode.AwaitingSolverFidelity,
+            ValidationBenchmarkGateReasonCode.PublicReferenceDrift => BenchmarkGateReasonCode.PublicReferenceDrift,
+            _ => throw new NotSupportedException($"Unsupported validation gate reason code '{reasonCode}'."),
+        };
     }
 
-    private static string CsvEscape(string value)
+    private static SourceBenchmarkSourceKind MapSourceKind(TestSupport.BenchmarkSourceKind sourceKind)
     {
-        return $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+        return sourceKind switch
+        {
+            TestSupport.BenchmarkSourceKind.WindTunnel => SourceBenchmarkSourceKind.WindTunnel,
+            TestSupport.BenchmarkSourceKind.XFoil => SourceBenchmarkSourceKind.XFoil,
+            _ => throw new NotSupportedException($"Unsupported validation benchmark source kind '{sourceKind}'."),
+        };
+    }
+
+    private static SourceBenchmarkSpeedPolicy MapSpeedPolicy(TestSupport.BenchmarkSpeedPolicy speedPolicy)
+    {
+        return speedPolicy switch
+        {
+            TestSupport.BenchmarkSpeedPolicy.MatchMach => SourceBenchmarkSpeedPolicy.MatchMach,
+            TestSupport.BenchmarkSpeedPolicy.MatchReynolds => SourceBenchmarkSpeedPolicy.MatchReynolds,
+            TestSupport.BenchmarkSpeedPolicy.ExplicitSpeed => SourceBenchmarkSpeedPolicy.ExplicitSpeed,
+            _ => throw new NotSupportedException($"Unsupported validation benchmark speed policy '{speedPolicy}'."),
+        };
     }
 }
