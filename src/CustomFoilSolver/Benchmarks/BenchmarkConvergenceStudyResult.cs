@@ -17,6 +17,16 @@ public sealed record BenchmarkConvergenceStudyResult(
     public string FamilyFingerprint => Study.FamilyFingerprint;
 
     public BenchmarkCaseDefinition BenchmarkCase => Study.BenchmarkCase;
+
+    public BenchmarkConvergenceAssessment Assessment { get; } = BenchmarkConvergenceAssessment.Create(Study, Levels);
+
+    public BenchmarkConvergenceVerdict Verdict => Assessment.Verdict;
+
+    public IReadOnlyList<BenchmarkConvergenceReason> Reasons => Assessment.Reasons;
+
+    public IReadOnlyList<BenchmarkConvergenceAngleDiagnostic> Angles => Assessment.Angles;
+
+    public IReadOnlyList<BenchmarkConvergenceMetricSummary> Metrics => Assessment.Metrics;
 }
 
 public sealed record BenchmarkConvergenceLevelResult(
