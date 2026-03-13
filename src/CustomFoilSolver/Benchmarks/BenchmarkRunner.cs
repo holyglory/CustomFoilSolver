@@ -168,10 +168,11 @@ public sealed class BenchmarkRunner
                 CreateUnevaluatedMetricReview(referencePoint.Cy, tolerances.CyAbs));
         }
 
-        var lift = CreateMetricReview(referencePoint.Lift, execution.ComparisonOutputs.Lift, tolerances.LiftAbs);
-        var drag = CreateMetricReview(referencePoint.Drag, execution.ComparisonOutputs.Drag, tolerances.DragAbs);
-        var cx = CreateMetricReview(referencePoint.Cx, execution.ComparisonOutputs.Cx, tolerances.CxAbs);
-        var cy = CreateMetricReview(referencePoint.Cy, execution.ComparisonOutputs.Cy, tolerances.CyAbs);
+        var comparableOutputs = BenchmarkComparableOutputs.From(execution.ComparisonOutputs);
+        var lift = CreateMetricReview(referencePoint.Lift, comparableOutputs.LiftCoefficient, tolerances.LiftAbs);
+        var drag = CreateMetricReview(referencePoint.Drag, comparableOutputs.DragCoefficient, tolerances.DragAbs);
+        var cx = CreateMetricReview(referencePoint.Cx, comparableOutputs.Cx, tolerances.CxAbs);
+        var cy = CreateMetricReview(referencePoint.Cy, comparableOutputs.Cy, tolerances.CyAbs);
         var exceedsTolerance = lift.Exceeded || drag.Exceeded || cx.Exceeded || cy.Exceeded;
 
         return new BenchmarkPointReview(
@@ -219,6 +220,24 @@ public sealed class BenchmarkRunner
             RemainingMargin: null,
             Evaluated: false,
             Exceeded: false);
+    }
+
+    private readonly record struct BenchmarkComparableOutputs(
+        double LiftCoefficient,
+        double DragCoefficient,
+        double Cx,
+        double Cy)
+    {
+        public static BenchmarkComparableOutputs From(SingleRunResult outputs)
+        {
+            ArgumentNullException.ThrowIfNull(outputs);
+
+            return new BenchmarkComparableOutputs(
+                LiftCoefficient: outputs.Cy,
+                DragCoefficient: outputs.Cx,
+                Cx: outputs.Cx,
+                Cy: outputs.Cy);
+        }
     }
 
     private static BenchmarkObservedStatus MapExpectedStatus(SolveTerminalStatus status)

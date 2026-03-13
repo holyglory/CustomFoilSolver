@@ -14,6 +14,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Numerics.Tests\Fixtures\Validation\benchmark-manifest.json"
                       Link="Benchmarks\Fixtures\Validation\benchmark-manifest.json" />
+    <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Numerics.Tests\Fixtures\Validation\benchmark-promotion-manifest.json"
+                      Link="Benchmarks\Fixtures\Validation\benchmark-promotion-manifest.json" />
     <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Numerics.Tests\Fixtures\Validation\benchmark-convergence-manifest.json"
                       Link="Benchmarks\Fixtures\Validation\benchmark-convergence-manifest.json" />
     <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Numerics.Tests\Fixtures\Validation\naca0012-tmr-reference.json"

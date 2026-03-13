@@ -11,6 +11,7 @@ public enum BenchmarkGateReasonCode
     BlockingCriteriaSatisfied,
     AwaitingConvergenceEvidence,
     AwaitingSolverFidelity,
+    AwaitingPaired,
     PublicReferenceDrift,
 }
 

@@ -25,12 +25,14 @@ public sealed class BenchmarkCatalog
 
     private readonly Lazy<IReadOnlyList<BenchmarkCaseDefinition>> cases;
     private readonly Lazy<IReadOnlyList<BenchmarkConvergenceEvidenceEntry>> convergenceEvidence;
+    private readonly Lazy<IReadOnlyList<BenchmarkPromotionTarget>> promotionTargets;
     private readonly Lazy<IReadOnlyList<GeometryFixtureDefinition>> geometryFixtures;
 
     public BenchmarkCatalog()
     {
         cases = new Lazy<IReadOnlyList<BenchmarkCaseDefinition>>(LoadCasesCore);
         convergenceEvidence = new Lazy<IReadOnlyList<BenchmarkConvergenceEvidenceEntry>>(LoadConvergenceEvidenceCore);
+        promotionTargets = new Lazy<IReadOnlyList<BenchmarkPromotionTarget>>(LoadPromotionTargetsCore);
         geometryFixtures = new Lazy<IReadOnlyList<GeometryFixtureDefinition>>(LoadGeometryFixturesCore);
     }
 
@@ -59,6 +61,16 @@ public sealed class BenchmarkCatalog
             benchmarkCase.AnglesOfAttackDegrees.ToArray(),
             familyFingerprint,
             CreateConvergenceLevels(benchmarkCase, familyFingerprint));
+    }
+
+    public IReadOnlyList<BenchmarkPromotionTarget> LoadPromotionTargets()
+    {
+        return promotionTargets.Value;
+    }
+
+    public BenchmarkPromotionTarget GetPromotionTarget(BenchmarkPromotionRole role)
+    {
+        return LoadPromotionTargets().Single(candidate => candidate.Role == role);
     }
 
     public BenchmarkPromotionEligibility GetPromotionEligibility(string caseId)
@@ -169,6 +181,35 @@ public sealed class BenchmarkCatalog
         var manifest = DeserializeResource<BenchmarkConvergenceEvidenceManifest>(
             $"{ValidationResourcePrefix}.benchmark-convergence-manifest.json");
         return manifest.Cases.ToArray();
+    }
+
+    private IReadOnlyList<BenchmarkPromotionTarget> LoadPromotionTargetsCore()
+    {
+        var manifest = DeserializeResource<BenchmarkPromotionTargetManifest>(
+            $"{ValidationResourcePrefix}.benchmark-promotion-manifest.json");
+        var targets = manifest.Targets.ToArray();
+
+        foreach (var role in Enum.GetValues<BenchmarkPromotionRole>())
+        {
+            if (targets.Count(candidate => candidate.Role == role) != 1)
+            {
+                throw new InvalidOperationException(
+                    $"Promotion target manifest must contain exactly one '{role}' target.");
+            }
+        }
+
+        foreach (var target in targets)
+        {
+            var defaultCase = GetCase(target.DefaultCaseId);
+            var selectedCase = GetCase(target.SelectedCaseId);
+            target.ValidateSelection(
+                defaultCase,
+                ResolvePromotionRole(defaultCase),
+                selectedCase,
+                ResolvePromotionRole(selectedCase));
+        }
+
+        return targets;
     }
 
     private IReadOnlyList<GeometryFixtureDefinition> LoadGeometryFixturesCore()
@@ -362,6 +403,19 @@ public sealed class BenchmarkCatalog
                 definition.GateReasonCode,
                 definition.GateReason),
             definition.Tolerances);
+    }
+
+    private BenchmarkPromotionRole ResolvePromotionRole(BenchmarkCaseDefinition benchmarkCase)
+    {
+        ArgumentNullException.ThrowIfNull(benchmarkCase);
+
+        var fixture = geometryFixtures.Value.Single(candidate => string.Equals(candidate.Name, benchmarkCase.GeometryCase, StringComparison.Ordinal));
+        return fixture.Kind switch
+        {
+            "single-dat" => BenchmarkPromotionRole.SingleElement,
+            "section-json" => BenchmarkPromotionRole.MultiElement,
+            _ => throw new InvalidOperationException($"Unsupported geometry fixture kind '{fixture.Kind}' for promotion-target role resolution."),
+        };
     }
 
     private BenchmarkPromotionEligibility EvaluatePromotionEligibility(BenchmarkCaseDefinition benchmarkCase)

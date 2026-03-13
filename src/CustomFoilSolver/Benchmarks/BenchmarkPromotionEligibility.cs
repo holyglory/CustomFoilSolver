@@ -3,6 +3,7 @@ namespace CustomFoilSolver.Benchmarks;
 public enum BenchmarkPromotionEligibilityStatus
 {
     ReportOnly,
+    ReadyButHeld,
     Eligible,
     MissingEvidence,
     StaleEvidence,
@@ -91,6 +92,18 @@ public sealed record BenchmarkPromotionEligibility(
 
         if (benchmarkCase.IsReportOnly)
         {
+            if (readyEvidence && benchmarkCase.GatePolicy.ReasonCode == BenchmarkGateReasonCode.AwaitingPaired)
+            {
+                return new BenchmarkPromotionEligibility(
+                    benchmarkCase.CaseId,
+                    benchmarkCase.GateMode,
+                    ConfigurationAccepted: true,
+                    BlockingEligible: true,
+                    BenchmarkPromotionEligibilityStatus.ReadyButHeld,
+                    "Report-only configuration is valid, matching ready convergence evidence exists, and the lane is held only until its paired promotion target is also ready.",
+                    evidence);
+            }
+
             return new BenchmarkPromotionEligibility(
                 benchmarkCase.CaseId,
                 benchmarkCase.GateMode,

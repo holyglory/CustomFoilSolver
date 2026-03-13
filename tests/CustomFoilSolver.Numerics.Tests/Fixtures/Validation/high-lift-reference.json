@@ -8,15 +8,15 @@
       "expectedRuntimeStatus": "Stalled",
       "lift": 3.12,
       "drag": 0.031,
-      "cx": 0.464918,
-      "cy": 3.085322,
+      "cx": 0.031,
+      "cy": 3.12,
       "notes": "Digitized from the experimental Geometry A, Re=9,000,000 lift curve and drag polar in NASA TM-112858 Figure 3.",
       "sourceReference": {
         "sourceId": "NASA-HIGH-LIFT-GEOM-A-RE9M-FIG3",
         "citation": "Klausmeyer and Lin, Comparative Results From a CFD Challenge Over a 2D Three-Element High-Lift Airfoil, NASA TM-112858, Figure 3",
         "sourceUrl": "https://ntrs.nasa.gov/api/citations/19970027380/downloads/19970027380.pdf",
         "extractedFrom": "Figure 3 experimental polyline for Geometry A at Re=9,000,000, alpha=8 degrees",
-        "extractionMethod": "Lift and drag were digitized from the published experimental curve in Figure 3. Cx and Cy are rotated from Cd and Cl using the published alpha to match the runtime comparison frame.",
+        "extractionMethod": "Lift and drag were digitized from the published experimental curve in Figure 3 as coefficient-space Cl and Cd anchors. The benchmark review keeps Cx and Cy on that same freestream-axis coefficient basis, so Cx matches drag coefficient and Cy matches lift coefficient in the shipped runtime surface.",
         "notes": "The workshop memo does not tabulate the force points on this page, so the checked-in coefficients are figure-derived anchors rather than table rows."
       }
     },
@@ -25,15 +25,15 @@
       "expectedRuntimeStatus": "Stalled",
       "lift": 3.575,
       "drag": 0.03575,
-      "cx": 0.778253,
-      "cy": 3.489445,
+      "cx": 0.03575,
+      "cy": 3.575,
       "notes": "Interpolated internal mid-lane point between the published 8 and 16 degree experimental anchors from NASA TM-112858 Figure 3.",
       "sourceReference": {
         "sourceId": "NASA-HIGH-LIFT-GEOM-A-RE9M-FIG3",
         "citation": "Klausmeyer and Lin, Comparative Results From a CFD Challenge Over a 2D Three-Element High-Lift Airfoil, NASA TM-112858, Figure 3",
         "sourceUrl": "https://ntrs.nasa.gov/api/citations/19970027380/downloads/19970027380.pdf",
         "extractedFrom": "Figure 3 experimental polyline for Geometry A at Re=9,000,000, linearly interpolated between alpha=8 and alpha=16 anchors",
-        "extractionMethod": "The current internal three-point lane keeps a 12 degree comparison point. Lift and drag are linear interpolations between the published 8 and 16 degree experimental anchors, and Cx/Cy are rotated from the interpolated Cd/Cl pair using 12 degrees.",
+        "extractionMethod": "The current internal three-point lane keeps a 12 degree comparison point. Lift and drag are linear interpolations between the published 8 and 16 degree experimental anchors, and Cx/Cy stay on that same freestream-axis coefficient basis so they match the shipped runtime comparison surface.",
         "notes": "This keeps the existing benchmark breadth while making the interpolation explicit and reviewable in Git."
       }
     },
@@ -42,15 +42,15 @@
       "expectedRuntimeStatus": "Stalled",
       "lift": 4.03,
       "drag": 0.0405,
-      "cx": 1.14975,
-      "cy": 3.862721,
+      "cx": 0.0405,
+      "cy": 4.03,
       "notes": "Digitized from the experimental Geometry A, Re=9,000,000 lift curve and drag polar in NASA TM-112858 Figure 3.",
       "sourceReference": {
         "sourceId": "NASA-HIGH-LIFT-GEOM-A-RE9M-FIG3",
         "citation": "Klausmeyer and Lin, Comparative Results From a CFD Challenge Over a 2D Three-Element High-Lift Airfoil, NASA TM-112858, Figure 3",
         "sourceUrl": "https://ntrs.nasa.gov/api/citations/19970027380/downloads/19970027380.pdf",
         "extractedFrom": "Figure 3 experimental polyline for Geometry A at Re=9,000,000, alpha=16 degrees",
-        "extractionMethod": "Lift and drag were digitized from the published experimental curve in Figure 3. Cx and Cy are rotated from Cd and Cl using the published alpha to match the runtime comparison frame.",
+        "extractionMethod": "Lift and drag were digitized from the published experimental curve in Figure 3 as coefficient-space Cl and Cd anchors. The benchmark review keeps Cx and Cy on that same freestream-axis coefficient basis, so Cx matches drag coefficient and Cy matches lift coefficient in the shipped runtime surface.",
         "notes": "The 16 degree point is the upper attached-flow anchor used by the current internal gating lane."
       }
     }

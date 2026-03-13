@@ -8,15 +8,15 @@
       "expectedRuntimeStatus": "Stalled",
       "lift": -0.0013,
       "drag": 0.00811,
-      "cx": 0.008109,
-      "cy": -0.001306,
+      "cx": 0.00811,
+      "cy": -0.0013,
       "notes": "Directly transcribed from the 180 grit Ladson experimental dataset closest to zero incidence.",
       "sourceReference": {
         "sourceId": "NASA-TMR-NACA0012-LADSON-180-GRIT",
         "citation": "Ladson experimental data mirrored by the NASA Turbulence Modeling Resource NACA 0012 validation case",
         "sourceUrl": "https://tmbwg.github.io/turbmodels/NACA0012_validation/CLCD_Ladson_expdata.dat",
         "extractedFrom": "CLCD_Ladson_expdata.dat, zone \"180 grit\", alpha=0.04 row",
-        "extractionMethod": "Lift and drag are transcribed directly from the published dataset row. Cx and Cy are rotated from Cd and Cl using the same extracted alpha in degrees to match the runtime comparison frame.",
+        "extractionMethod": "Lift and drag are transcribed directly from the published dataset row as coefficient-space Cl and Cd anchors. The benchmark review keeps Cx and Cy on that same freestream-axis coefficient basis, so Cx matches drag coefficient and Cy matches lift coefficient in the shipped runtime surface.",
         "notes": "The source dataset publishes alpha rather than a rounded nominal target, so the checked-in point keeps the exact 0.04 degree entry."
       }
     },
@@ -25,15 +25,15 @@
       "expectedRuntimeStatus": "Stalled",
       "lift": 0.4365,
       "drag": 0.00814,
-      "cx": 0.039024,
-      "cy": 0.434828,
+      "cx": 0.00814,
+      "cy": 0.4365,
       "notes": "Directly transcribed attached-flow point from the 180 grit Ladson experimental dataset.",
       "sourceReference": {
         "sourceId": "NASA-TMR-NACA0012-LADSON-180-GRIT",
         "citation": "Ladson experimental data mirrored by the NASA Turbulence Modeling Resource NACA 0012 validation case",
         "sourceUrl": "https://tmbwg.github.io/turbmodels/NACA0012_validation/CLCD_Ladson_expdata.dat",
         "extractedFrom": "CLCD_Ladson_expdata.dat, zone \"180 grit\", alpha=4.06 row",
-        "extractionMethod": "Lift and drag are transcribed directly from the published dataset row. Cx and Cy are rotated from Cd and Cl using the same extracted alpha in degrees to match the runtime comparison frame.",
+        "extractionMethod": "Lift and drag are transcribed directly from the published dataset row as coefficient-space Cl and Cd anchors. The benchmark review keeps Cx and Cy on that same freestream-axis coefficient basis, so Cx matches drag coefficient and Cy matches lift coefficient in the shipped runtime surface.",
         "notes": "This point retains the published 4.06 degree incidence rather than rounding to 4 degrees."
       }
     },
@@ -42,15 +42,15 @@
       "expectedRuntimeStatus": "Stalled",
       "lift": 0.8689,
       "drag": 0.00985,
-      "cx": 0.132031,
-      "cy": 0.858867,
+      "cx": 0.00985,
+      "cy": 0.8689,
       "notes": "Directly transcribed pre-stall point from the 180 grit Ladson experimental dataset.",
       "sourceReference": {
         "sourceId": "NASA-TMR-NACA0012-LADSON-180-GRIT",
         "citation": "Ladson experimental data mirrored by the NASA Turbulence Modeling Resource NACA 0012 validation case",
         "sourceUrl": "https://tmbwg.github.io/turbmodels/NACA0012_validation/CLCD_Ladson_expdata.dat",
         "extractedFrom": "CLCD_Ladson_expdata.dat, zone \"180 grit\", alpha=8.09 row",
-        "extractionMethod": "Lift and drag are transcribed directly from the published dataset row. Cx and Cy are rotated from Cd and Cl using the same extracted alpha in degrees to match the runtime comparison frame.",
+        "extractionMethod": "Lift and drag are transcribed directly from the published dataset row as coefficient-space Cl and Cd anchors. The benchmark review keeps Cx and Cy on that same freestream-axis coefficient basis, so Cx matches drag coefficient and Cy matches lift coefficient in the shipped runtime surface.",
         "notes": "The source dataset point is kept at 8.09 degrees because that is the published experimental row closest to the original internal 8 degree lane."
       }
     }

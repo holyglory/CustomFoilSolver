@@ -105,6 +105,13 @@ public sealed class BenchmarkArtifactWriter
                         point.ComparisonOutputs.Cy,
                         point.ComparisonOutputs.ReferenceArea,
                     },
+                comparisonCoefficients = new
+                {
+                    lift = point.Lift.RuntimeValue,
+                    drag = point.Drag.RuntimeValue,
+                    cx = point.Cx.RuntimeValue,
+                    cy = point.Cy.RuntimeValue,
+                },
                 metrics = new
                 {
                     lift = ToSerializableMetric(point.Lift),

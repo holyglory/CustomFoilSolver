@@ -1,0 +1,18 @@
+{
+  "targets": [
+    {
+      "role": "SingleElement",
+      "defaultCaseId": "naca0012-tmr-wt",
+      "selectedCaseId": "naca0012-tmr-wt",
+      "selectionRationale": "Phase 10 starts from the shipped single-element public wind-tunnel lane and only permits a later replacement through checked-in reviewable metadata.",
+      "replacement": null
+    },
+    {
+      "role": "MultiElement",
+      "defaultCaseId": "high-lift-public",
+      "selectedCaseId": "high-lift-public",
+      "selectionRationale": "Phase 10 starts from the shipped multi-element public wind-tunnel lane and only permits a later replacement through checked-in reviewable metadata.",
+      "replacement": null
+    }
+  ]
+}
