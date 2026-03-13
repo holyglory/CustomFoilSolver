@@ -16,7 +16,7 @@ CustomFoilSolver shipped v1.0 with a stable host-facing API and reportable valid
 - Decimal phases remain available later for urgent insertions between planned phases
 
 - [x] **Phase 8: Benchmark Promotion Contract** - Make benchmark conditions, status, and pass/fail policy explicit and reviewable.
-- [ ] **Phase 9: Convergence Evidence** - Require and expose convergence evidence before any candidate benchmark can become blocking.
+- [x] **Phase 9: Convergence Evidence** - Require and expose convergence evidence before any candidate benchmark can become blocking.
 - [ ] **Phase 10: Promoted Case Fidelity** - Improve solver fidelity until one single-element and one multi-element reference case can credibly pass as blocking.
 - [ ] **Phase 11: Blocking Gate Stability** - Keep promoted blocking lanes stable under ongoing automated regression checks.
 
@@ -48,9 +48,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] `09-01-PLAN.md` - Add the strict four-level benchmark convergence-study execution surface
-- [ ] `09-02-PLAN.md` - Add convergence verdicts, diagnostics, and synchronized review artifacts
-- [ ] `09-03-PLAN.md` - Enforce convergence evidence as a prerequisite for future `Blocking` benchmark promotion
+- [x] `09-01-PLAN.md` - Add the strict four-level benchmark convergence-study execution surface
+- [x] `09-02-PLAN.md` - Add convergence verdicts, diagnostics, and synchronized review artifacts
+- [x] `09-03-PLAN.md` - Enforce convergence evidence as a prerequisite for future `Blocking` benchmark promotion
 
 ### Phase 10: Promoted Case Fidelity
 **Goal**: Users can trust promoted blocking benchmarks on both a single-element and a multi-element reference case.
@@ -76,6 +76,6 @@ Plans:
 |-------|-----------|----------------|--------|-----------|
 | 1-7 | v1.0 MVP | 30/30 | Complete | 2026-03-12 |
 | 8. Benchmark Promotion Contract | v1.1 Fidelity | 3/3 | Complete | 2026-03-12 |
-| 9. Convergence Evidence | v1.1 Fidelity | 0/3 | Planned | - |
+| 9. Convergence Evidence | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
 | 10. Promoted Case Fidelity | v1.1 Fidelity | 0/TBD | Not started | - |
 | 11. Blocking Gate Stability | v1.1 Fidelity | 0/TBD | Not started | - |

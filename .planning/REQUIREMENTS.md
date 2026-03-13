@@ -15,9 +15,9 @@ Requirements for milestone `v1.1 Fidelity`.
 
 ### Convergence Evidence
 
-- [ ] **CONV-01**: User can generate convergence evidence for benchmark quantities of interest across a defined grid family
-- [ ] **CONV-02**: User can review discretization-uncertainty or convergence diagnostics for a candidate blocking benchmark case
-- [ ] **CONV-03**: User cannot promote a benchmark case to `Blocking` when required convergence evidence is missing or inconclusive
+- [x] **CONV-01**: User can generate convergence evidence for benchmark quantities of interest across a defined grid family
+- [x] **CONV-02**: User can review discretization-uncertainty or convergence diagnostics for a candidate blocking benchmark case
+- [x] **CONV-03**: User cannot promote a benchmark case to `Blocking` when required convergence evidence is missing or inconclusive
 
 ### Solver Fidelity
 
@@ -61,9 +61,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BENC-01 | Phase 8 | Complete |
 | BENC-02 | Phase 8 | Complete |
 | BENC-03 | Phase 8 | Complete |
-| CONV-01 | Phase 9 | Pending |
-| CONV-02 | Phase 9 | Pending |
-| CONV-03 | Phase 9 | Pending |
+| CONV-01 | Phase 9 | Complete |
+| CONV-02 | Phase 9 | Complete |
+| CONV-03 | Phase 9 | Complete |
 | FIDL-01 | Phase 10 | Pending |
 | FIDL-02 | Phase 10 | Pending |
 | FIDL-03 | Phase 11 | Pending |
@@ -75,4 +75,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-12*
-*Last updated: 2026-03-12 after roadmap creation*
+*Last updated: 2026-03-13 after Phase 9 verification*
