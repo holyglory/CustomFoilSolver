@@ -19,6 +19,8 @@ public sealed class BenchmarkRunTests
         Assert.Equal("naca0012-tmr-wt", result.BenchmarkCase.CaseId);
         Assert.Equal(BenchmarkGateMode.ReportOnly, result.GateMode);
         Assert.False(result.BlocksAutomation);
+        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, result.GatePolicy.ReasonCode);
+        Assert.Contains("paired", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(0.15, result.Conditions.PublishedMachNumber, 12);
         Assert.Equal(6_000_000.0, result.Conditions.PublishedReynoldsNumber, 3);
         Assert.Equal(3, result.Points.Count);
@@ -26,19 +28,16 @@ public sealed class BenchmarkRunTests
 
         Assert.All(result.Points, point =>
         {
-            Assert.Equal(BenchmarkObservedStatus.Stalled, point.ActualStatus);
-            Assert.Contains(point.Status, new[]
-            {
-                BenchmarkPointReviewStatus.Passed,
-                BenchmarkPointReviewStatus.ToleranceExceeded,
-            });
+            Assert.Equal(BenchmarkObservedStatus.Converged, point.ActualStatus);
+            Assert.Equal(BenchmarkPointReviewStatus.Passed, point.Status);
             Assert.IsType<SingleCaseSolveResult.Completed>(point.Result);
             Assert.NotNull(point.Outcome);
             Assert.NotNull(point.ComparisonOutputs);
             Assert.NotEmpty(point.Outcome!.Evidence.ResidualHistory);
-            Assert.Equal(
-                result.BenchmarkCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall,
-                point.Outcome.Evidence.Termination.TriggerIteration);
+            Assert.InRange(
+                point.Outcome.Evidence.Termination.TriggerIteration,
+                result.BenchmarkCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeConvergence,
+                result.BenchmarkCase.IterationCap);
             Assert.True(point.Outcome.Evidence.Termination.MinimumIterationsSatisfied);
             Assert.Equal(result.BenchmarkCase.IterationCap, point.Outcome.Provenance.IterationCap);
             Assert.Equal(result.Conditions.ReferenceChordMeters, point.Conditions.ReferenceChordMeters, 12);
@@ -54,8 +53,10 @@ public sealed class BenchmarkRunTests
             Assert.Equal(point.Reference.Lift, point.Reference.Cy, 12);
         });
 
-        Assert.False(result.Passed);
-        Assert.True(result.ToleranceExceededPointCount > 0);
+        Assert.True(result.Passed);
+        Assert.Equal(0, result.ToleranceExceededPointCount);
+        Assert.Equal(0, result.RuntimeStatusProblemCount);
+        Assert.Equal(0, result.FailedPointCount);
     }
 
     [Fact]

@@ -17,8 +17,8 @@ public sealed class BenchmarkCatalogTests
 
         var singleElementCase = Assert.Single(cases, candidate => candidate.CaseId == "naca0012-tmr-wt");
         Assert.Equal(BenchmarkGateMode.ReportOnly, singleElementCase.GateMode);
-        Assert.Equal(BenchmarkGateReasonCode.PublicReferenceDrift, singleElementCase.GatePolicy.ReasonCode);
-        Assert.Contains("drift", singleElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, singleElementCase.GatePolicy.ReasonCode);
+        Assert.Contains("paired", singleElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(BenchmarkSourceKind.WindTunnel, singleElementCase.ReferenceSource.Kind);
         Assert.Equal(0.15, singleElementCase.ConditionMapping.PublishedMachNumber, 12);
         Assert.Equal(6_000_000.0, singleElementCase.ConditionMapping.PublishedReynoldsNumber, 3);
@@ -31,6 +31,8 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(1.0, singleElementCase.CandidateTuning.MeshOperatingPointHint.TargetWallYPlus, 12);
         Assert.Equal(4, singleElementCase.CandidateTuning.Solver.WarmStartIterations);
         Assert.Equal(12, singleElementCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall);
+        Assert.NotNull(singleElementCase.CandidateTuning.Solver.TerminationCriteria.ConvergedL2MassResidualThreshold);
+        Assert.Equal(0.03, singleElementCase.CandidateTuning.Solver.TerminationCriteria.ConvergedL2MassResidualThreshold!.Value, 12);
 
         var multiElementCase = Assert.Single(cases, candidate => candidate.CaseId == "high-lift-public");
         Assert.Equal(BenchmarkGateMode.ReportOnly, multiElementCase.GateMode);
@@ -130,10 +132,10 @@ public sealed class BenchmarkCatalogTests
         var multiEligibility = catalog.GetPromotionEligibility("high-lift-public");
 
         Assert.True(singleEligibility.ConfigurationAccepted);
-        Assert.False(singleEligibility.BlockingEligible);
-        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReportOnly, singleEligibility.Status);
+        Assert.True(singleEligibility.BlockingEligible);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReadyButHeld, singleEligibility.Status);
         Assert.NotNull(singleEligibility.Evidence);
-        Assert.Equal(BenchmarkConvergenceVerdict.Inconclusive, singleEligibility.Evidence!.Verdict);
+        Assert.Equal(BenchmarkConvergenceVerdict.Ready, singleEligibility.Evidence!.Verdict);
 
         Assert.True(multiEligibility.ConfigurationAccepted);
         Assert.False(multiEligibility.BlockingEligible);

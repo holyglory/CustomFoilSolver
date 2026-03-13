@@ -28,6 +28,7 @@ Phase 5 established benchmark trust in an offline validation lane. Phase 8 promo
 - Candidate tuning is shared by the shipped benchmark runner and the convergence-study runner. If that tuning changes, the benchmark case and convergence-family fingerprints must change with it so readiness evidence cannot silently go stale.
 - Report-only cases may still carry tracked convergence evidence entries, but those entries do not by themselves change the gate mode.
 - `AwaitingPaired` is the honest report-only reason for a lane that already has matching ready convergence evidence but is still held until the paired lane is also ready to promote.
+- Phase 10's selected single-element lane currently uses that exact `AwaitingPaired` state: `naca0012-tmr-wt` now passes its declared public-reference case with matching `Ready` convergence evidence, but it is not promoted early while the paired multi-element lane still drifts.
 - Phase 10's fidelity foundation allows benchmark candidates to delay premature `Stalled` classification through source-owned termination criteria. That makes later promotion work use the real shipped runtime path rather than a hidden benchmark-only solver mode.
 - Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
 - Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.

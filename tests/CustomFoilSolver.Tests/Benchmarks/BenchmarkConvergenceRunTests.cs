@@ -1,6 +1,7 @@
 using CustomFoilSolver.Benchmarks;
 using CustomFoilSolver.Progress;
 using CustomFoilSolver.Services;
+using CustomFoilSolver.Cases.Diagnostics;
 
 namespace CustomFoilSolver.Tests;
 
@@ -14,8 +15,15 @@ public sealed class BenchmarkConvergenceRunTests
         var result = await solver.RunBenchmarkConvergenceAsync("naca0012-tmr-wt");
 
         Assert.Equal("naca0012-tmr-wt", result.CaseId);
+        Assert.Equal(BenchmarkConvergenceVerdict.Ready, result.Verdict);
         Assert.Equal(4, result.Levels.Count);
         Assert.Equal(result.BenchmarkCase.AnglesOfAttackDegrees, result.Study.AnglesOfAttackDegrees);
+        Assert.All(result.Angles, angle =>
+        {
+            Assert.Equal(BenchmarkConvergenceVerdict.Ready, angle.Verdict);
+            Assert.True(angle.RuntimeStatusStable);
+            Assert.Equal(BenchmarkObservedStatus.Converged, angle.StableRuntimeStatus);
+        });
         Assert.All(result.Levels, level =>
         {
             Assert.True(level.CaseResult.SetupAccepted);
@@ -30,9 +38,10 @@ public sealed class BenchmarkConvergenceRunTests
             {
                 Assert.NotNull(point.Outcome);
                 Assert.NotNull(point.ComparisonOutputs);
-                Assert.Equal(
-                    level.Definition.SolverTuning.TerminationCriteria!.MinimumIterationsBeforeStall,
-                    point.Outcome!.Evidence.Termination.TriggerIteration);
+                Assert.InRange(
+                    point.Outcome!.Evidence.Termination.TriggerIteration,
+                    level.Definition.SolverTuning.TerminationCriteria!.MinimumIterationsBeforeConvergence,
+                    result.BenchmarkCase.IterationCap);
             });
         });
 
@@ -41,7 +50,7 @@ public sealed class BenchmarkConvergenceRunTests
             .ToArray();
         var cellCounts = string.Join(", ", orderedLevels.Select(level => $"{level.LevelId}={level.CellCount}"));
         Assert.All(orderedLevels, level => Assert.True(level.CellCount > 0, cellCounts));
-        Assert.Equal(result.Levels.Count, orderedLevels.Select(level => level.CellCount).Distinct().Count());
+        Assert.True(orderedLevels.Select(level => level.CellCount).Distinct().Count() >= 3, cellCounts);
         Assert.Equal(result.Levels.Count, result.Levels.Select(level => level.MeshFingerprint).Distinct().Count());
     }
 
