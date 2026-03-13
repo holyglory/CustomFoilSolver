@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CustomFoilSolver.Benchmarks;
 using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Meshing.Contracts;
 using CustomFoilSolver.Numerics.Results;
@@ -174,6 +175,7 @@ internal sealed record ValidationBenchmarkCaseDefinition(
     ValidationBenchmarkConditionMapping ConditionMapping,
     IReadOnlyList<double> AnglesOfAttackDegrees,
     int IterationCap,
+    BenchmarkCandidateTuning? CandidateTuning,
     ValidationBenchmarkGateMode GateMode,
     ValidationBenchmarkGateReasonCode GateReasonCode,
     string GateReason,
@@ -200,6 +202,8 @@ internal sealed record ValidationBenchmarkCaseDefinition(
     public int IterationCap { get; } = IterationCap > 0
         ? IterationCap
         : throw new ArgumentOutOfRangeException(nameof(IterationCap), "Iteration cap must be positive.");
+
+    public BenchmarkCandidateTuning CandidateTuning { get; } = CandidateTuning ?? BenchmarkCandidateTuning.Default;
 
     public bool IsBlockingGate => GateMode == ValidationBenchmarkGateMode.Blocking;
 
@@ -378,6 +382,7 @@ internal sealed class ValidationBenchmarkHarness
         var resolvedConditions = benchmarkCase.ConditionMapping.Resolve(medium);
         var referenceByAngle = referenceData.Points.ToDictionary(point => point.AngleOfAttackDegrees);
         var points = new List<ValidationBenchmarkPointResult>(benchmarkCase.AnglesOfAttackDegrees.Count);
+        var solverOptions = benchmarkCase.CandidateTuning.Solver.CreateOptions(benchmarkCase.IterationCap);
 
         foreach (var angle in benchmarkCase.AnglesOfAttackDegrees)
         {
@@ -387,12 +392,15 @@ internal sealed class ValidationBenchmarkHarness
                 benchmarkCase.MediumPreset,
                 resolvedConditions.SpeedMetersPerSecond,
                 angle,
+                physicalReferenceChordOverride: null,
+                meshOverrides: benchmarkCase.CandidateTuning.MeshOverrides,
+                meshOperatingPointHint: benchmarkCase.CandidateTuning.MeshOperatingPointHint,
                 out var topology);
             var request = TurbulentRunRequest.Create(simulationCase, benchmarkCase.ModelKind);
             var solveState = solver.Run(
                 request,
                 topology,
-                new TurbulentFlowSolverOptions(IterationCount: benchmarkCase.IterationCap));
+                solverOptions);
             var outcome = solver.CreateSingleRunOutcome(solveState);
             var comparisonOutputs = outcome.Outputs;
             if (comparisonOutputs is null)
@@ -444,11 +452,12 @@ internal sealed class ValidationBenchmarkHarness
                 "Runtime status matched the benchmark expectation, but no finite comparison outputs were available.");
         }
 
+        var comparableOutputs = ValidationBenchmarkComparableOutputs.From(comparisonOutputs);
         var metrics = new ValidationPointMetrics(
-            Math.Abs(comparisonOutputs.Lift - reference.Lift),
-            Math.Abs(comparisonOutputs.Drag - reference.Drag),
-            Math.Abs(comparisonOutputs.Cx - reference.Cx),
-            Math.Abs(comparisonOutputs.Cy - reference.Cy));
+            Math.Abs(comparableOutputs.LiftCoefficient - reference.Lift),
+            Math.Abs(comparableOutputs.DragCoefficient - reference.Drag),
+            Math.Abs(comparableOutputs.Cx - reference.Cx),
+            Math.Abs(comparableOutputs.Cy - reference.Cy));
         var toleranceMargins = CreateToleranceMargins(metrics, tolerances);
         var exceedsTolerance =
             toleranceMargins.Lift.Exceeded
@@ -492,6 +501,24 @@ internal sealed class ValidationBenchmarkHarness
             actualAbsError,
             allowedAbs - actualAbsError,
             actualAbsError > allowedAbs);
+    }
+
+    private readonly record struct ValidationBenchmarkComparableOutputs(
+        double LiftCoefficient,
+        double DragCoefficient,
+        double Cx,
+        double Cy)
+    {
+        public static ValidationBenchmarkComparableOutputs From(SingleRunResult outputs)
+        {
+            ArgumentNullException.ThrowIfNull(outputs);
+
+            return new ValidationBenchmarkComparableOutputs(
+                outputs.Cy,
+                outputs.Cx,
+                outputs.Cx,
+                outputs.Cy);
+        }
     }
 
     private static string ValidationFixtureRoot()

@@ -2,6 +2,55 @@ using CustomFoilSolver.Numerics.Results;
 
 namespace CustomFoilSolver.Numerics.Solvers;
 
+public sealed record TurbulentTerminationCriteria(
+    int MinimumIterationsBeforeConvergence = 3,
+    int MinimumIterationsBeforeStall = 3,
+    int ResidualWindow = 3,
+    int ForceWindow = 3,
+    double ConvergedResidualRatioThreshold = 0.15,
+    double StallResidualRatioThreshold = 0.90,
+    double DivergedResidualRatioThreshold = 8.0,
+    double ConvergedForceDeltaThreshold = 1.0e-3)
+{
+    public static TurbulentTerminationCriteria Default { get; } = new();
+
+    public int MinimumIterationsBeforeConvergence { get; } = MinimumIterationsBeforeConvergence > 0
+        ? MinimumIterationsBeforeConvergence
+        : throw new ArgumentOutOfRangeException(nameof(MinimumIterationsBeforeConvergence), "Minimum iterations before convergence must be positive.");
+
+    public int MinimumIterationsBeforeStall { get; } = MinimumIterationsBeforeStall > 0
+        ? MinimumIterationsBeforeStall
+        : throw new ArgumentOutOfRangeException(nameof(MinimumIterationsBeforeStall), "Minimum iterations before stall must be positive.");
+
+    public int ResidualWindow { get; } = ResidualWindow > 0
+        ? ResidualWindow
+        : throw new ArgumentOutOfRangeException(nameof(ResidualWindow), "Residual window must be positive.");
+
+    public int ForceWindow { get; } = ForceWindow > 0
+        ? ForceWindow
+        : throw new ArgumentOutOfRangeException(nameof(ForceWindow), "Force window must be positive.");
+
+    public double ConvergedResidualRatioThreshold { get; } = ConvergedResidualRatioThreshold >= 0.0
+        && double.IsFinite(ConvergedResidualRatioThreshold)
+        ? ConvergedResidualRatioThreshold
+        : throw new ArgumentOutOfRangeException(nameof(ConvergedResidualRatioThreshold), "Converged residual ratio threshold must be finite and zero or greater.");
+
+    public double StallResidualRatioThreshold { get; } = StallResidualRatioThreshold >= 0.0
+        && double.IsFinite(StallResidualRatioThreshold)
+        ? StallResidualRatioThreshold
+        : throw new ArgumentOutOfRangeException(nameof(StallResidualRatioThreshold), "Stall residual ratio threshold must be finite and zero or greater.");
+
+    public double DivergedResidualRatioThreshold { get; } = DivergedResidualRatioThreshold > 0.0
+        && double.IsFinite(DivergedResidualRatioThreshold)
+        ? DivergedResidualRatioThreshold
+        : throw new ArgumentOutOfRangeException(nameof(DivergedResidualRatioThreshold), "Diverged residual ratio threshold must be finite and positive.");
+
+    public double ConvergedForceDeltaThreshold { get; } = ConvergedForceDeltaThreshold >= 0.0
+        && double.IsFinite(ConvergedForceDeltaThreshold)
+        ? ConvergedForceDeltaThreshold
+        : throw new ArgumentOutOfRangeException(nameof(ConvergedForceDeltaThreshold), "Converged force delta threshold must be finite and zero or greater.");
+}
+
 public sealed record TurbulentTerminationDecision(
     bool ShouldStop,
     SolveTerminalStatus TerminalStatus,
@@ -9,22 +58,16 @@ public sealed record TurbulentTerminationDecision(
 
 public sealed class TurbulentTerminationClassifier
 {
-    private const int MinimumIterations = 3;
-    private const int ResidualWindow = 3;
-    private const int ForceWindow = 3;
-    private const double ConvergedResidualRatioThreshold = 0.15;
-    private const double StallResidualRatioThreshold = 0.90;
-    private const double DivergedResidualRatioThreshold = 8.0;
-    private const double ConvergedForceDeltaThreshold = 1.0e-3;
-
     public TurbulentTerminationDecision Evaluate(
         IReadOnlyList<TurbulentIterationSample> iterationHistory,
         IReadOnlyList<SingleRunForceSample> forceHistory,
         int iterationLimit,
+        TurbulentTerminationCriteria? criteria = null,
         bool invalidStateDetected = false)
     {
         ArgumentNullException.ThrowIfNull(iterationHistory);
         ArgumentNullException.ThrowIfNull(forceHistory);
+        criteria ??= TurbulentTerminationCriteria.Default;
 
         if (iterationHistory.Count == 0 && !invalidStateDetected)
         {
@@ -51,61 +94,81 @@ public sealed class TurbulentTerminationClassifier
                 SolveTerminalStatus.Diverged,
                 "InvalidState",
                 triggerIteration,
-                minimumIterationsSatisfied: iterationHistory.Count >= MinimumIterations,
+                minimumIterationsSatisfied: iterationHistory.Count >= criteria.MinimumIterationsBeforeConvergence,
                 residualImprovementRatio: null,
                 maximumRecentForceDelta: null,
-                runawayGrowthRatio: null);
+                runawayGrowthRatio: null,
+                residualWindow: 0,
+                forceWindow: 0);
         }
 
-        var minimumIterationsSatisfied = iterationHistory.Count >= MinimumIterations;
-        double? residualImprovementRatio = minimumIterationsSatisfied
-            ? ComputeResidualImprovementRatio(iterationHistory)
+        var residualWindow = Math.Min(criteria.ResidualWindow, iterationHistory.Count);
+        var forceWindow = Math.Min(criteria.ForceWindow, forceHistory.Count);
+        var convergenceMinimumIterationsSatisfied = iterationHistory.Count >= criteria.MinimumIterationsBeforeConvergence;
+        var stallMinimumIterationsSatisfied = iterationHistory.Count >= criteria.MinimumIterationsBeforeStall;
+        double? residualImprovementRatio = convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied
+            ? ComputeResidualImprovementRatio(iterationHistory, residualWindow)
             : null;
-        double? maximumRecentForceDelta = minimumIterationsSatisfied
-            ? ComputeMaximumRecentForceDelta(forceHistory)
+        double? maximumRecentForceDelta = convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied
+            ? ComputeMaximumRecentForceDelta(forceHistory, forceWindow)
             : null;
-        double? runawayGrowthRatio = minimumIterationsSatisfied
-            ? ComputeRunawayGrowthRatio(iterationHistory)
+        double? runawayGrowthRatio = convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied
+            ? ComputeRunawayGrowthRatio(iterationHistory, residualWindow)
             : null;
+        var divergenceThreshold = criteria.DivergedResidualRatioThreshold;
+        var convergedResidualThreshold = criteria.ConvergedResidualRatioThreshold;
+        var convergedForceThreshold = criteria.ConvergedForceDeltaThreshold;
+        var stallResidualThreshold = criteria.StallResidualRatioThreshold;
 
-        if (runawayGrowthRatio is >= DivergedResidualRatioThreshold)
+        if (runawayGrowthRatio is not null
+            && runawayGrowthRatio.Value >= divergenceThreshold)
         {
             return Stop(
                 SolveTerminalStatus.Diverged,
                 "RunawayResidualGrowth",
                 triggerIteration,
-                minimumIterationsSatisfied,
+                convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied,
                 residualImprovementRatio,
                 maximumRecentForceDelta,
-                runawayGrowthRatio);
+                runawayGrowthRatio,
+                residualWindow,
+                forceWindow);
         }
 
-        if (minimumIterationsSatisfied
-            && residualImprovementRatio is <= ConvergedResidualRatioThreshold
-            && maximumRecentForceDelta is <= ConvergedForceDeltaThreshold)
+        if (convergenceMinimumIterationsSatisfied
+            && residualImprovementRatio is not null
+            && maximumRecentForceDelta is not null
+            && residualImprovementRatio.Value <= convergedResidualThreshold
+            && maximumRecentForceDelta.Value <= convergedForceThreshold)
         {
             return Stop(
                 SolveTerminalStatus.Converged,
                 "ResidualAndForceWindowSatisfied",
                 triggerIteration,
-                minimumIterationsSatisfied,
+                minimumIterationsSatisfied: true,
                 residualImprovementRatio,
                 maximumRecentForceDelta,
-                runawayGrowthRatio);
+                runawayGrowthRatio,
+                residualWindow,
+                forceWindow);
         }
 
-        if (minimumIterationsSatisfied
-            && residualImprovementRatio is >= StallResidualRatioThreshold
-            && runawayGrowthRatio is < DivergedResidualRatioThreshold)
+        if (stallMinimumIterationsSatisfied
+            && residualImprovementRatio is not null
+            && residualImprovementRatio.Value >= stallResidualThreshold
+            && runawayGrowthRatio is not null
+            && runawayGrowthRatio.Value < divergenceThreshold)
         {
             return Stop(
                 SolveTerminalStatus.Stalled,
                 "ResidualPlateauDetected",
                 triggerIteration,
-                minimumIterationsSatisfied,
+                minimumIterationsSatisfied: true,
                 residualImprovementRatio,
                 maximumRecentForceDelta,
-                runawayGrowthRatio);
+                runawayGrowthRatio,
+                residualWindow,
+                forceWindow);
         }
 
         if (triggerIteration >= iterationLimit)
@@ -114,10 +177,12 @@ public sealed class TurbulentTerminationClassifier
                 SolveTerminalStatus.IterationLimitReached,
                 "IterationCapReached",
                 triggerIteration,
-                minimumIterationsSatisfied,
+                minimumIterationsSatisfied: convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied,
                 residualImprovementRatio,
                 maximumRecentForceDelta,
-                runawayGrowthRatio);
+                runawayGrowthRatio,
+                residualWindow,
+                forceWindow);
         }
 
         return new TurbulentTerminationDecision(
@@ -126,9 +191,9 @@ public sealed class TurbulentTerminationClassifier
             new SingleRunTerminationEvidence(
                 SolveTerminalStatus.IterationLimitReached,
                 "Continue",
-                ResidualWindow,
-                ForceWindow,
-                minimumIterationsSatisfied,
+                residualWindow,
+                forceWindow,
+                convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied,
                 residualImprovementRatio,
                 maximumRecentForceDelta,
                 runawayGrowthRatio,
@@ -142,7 +207,9 @@ public sealed class TurbulentTerminationClassifier
         bool minimumIterationsSatisfied,
         double? residualImprovementRatio,
         double? maximumRecentForceDelta,
-        double? runawayGrowthRatio)
+        double? runawayGrowthRatio,
+        int residualWindow,
+        int forceWindow)
     {
         return new TurbulentTerminationDecision(
             true,
@@ -150,8 +217,8 @@ public sealed class TurbulentTerminationClassifier
             new SingleRunTerminationEvidence(
                 status,
                 reasonCode,
-                ResidualWindow,
-                ForceWindow,
+                residualWindow,
+                forceWindow,
                 minimumIterationsSatisfied,
                 residualImprovementRatio,
                 maximumRecentForceDelta,
@@ -159,23 +226,29 @@ public sealed class TurbulentTerminationClassifier
                 triggerIteration));
     }
 
-    private static double ComputeResidualImprovementRatio(IReadOnlyList<TurbulentIterationSample> history)
+    private static double ComputeResidualImprovementRatio(
+        IReadOnlyList<TurbulentIterationSample> history,
+        int residualWindow)
     {
-        var window = history.Skip(Math.Max(0, history.Count - ResidualWindow)).ToArray();
+        var window = history.Skip(Math.Max(0, history.Count - residualWindow)).ToArray();
         var baseline = Math.Max(window[0].MaximumMassResidual, 1.0e-12);
         return window[^1].MaximumMassResidual / baseline;
     }
 
-    private static double ComputeRunawayGrowthRatio(IReadOnlyList<TurbulentIterationSample> history)
+    private static double ComputeRunawayGrowthRatio(
+        IReadOnlyList<TurbulentIterationSample> history,
+        int residualWindow)
     {
-        var window = history.Skip(Math.Max(0, history.Count - ResidualWindow)).ToArray();
-        var baseline = Math.Max(window[0].MaximumMassResidual, 1.0e-12);
-        return window[^1].MaximumMassResidual / baseline;
+        var window = history.Skip(Math.Max(0, history.Count - residualWindow)).ToArray();
+        var minimumResidual = Math.Max(window.Min(sample => sample.MaximumMassResidual), 1.0e-12);
+        return window[^1].MaximumMassResidual / minimumResidual;
     }
 
-    private static double ComputeMaximumRecentForceDelta(IReadOnlyList<SingleRunForceSample> history)
+    private static double ComputeMaximumRecentForceDelta(
+        IReadOnlyList<SingleRunForceSample> history,
+        int forceWindow)
     {
-        var window = history.Skip(Math.Max(0, history.Count - ForceWindow)).ToArray();
+        var window = history.Skip(Math.Max(0, history.Count - forceWindow)).ToArray();
         var deltas = new List<double>(window.Length - 1);
         for (var index = 1; index < window.Length; index++)
         {

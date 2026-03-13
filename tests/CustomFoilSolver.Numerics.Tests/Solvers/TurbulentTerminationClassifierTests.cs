@@ -55,6 +55,33 @@ public sealed class TurbulentTerminationClassifierTests
     }
 
     [Fact]
+    public void Evaluate_respects_configured_minimum_iterations_before_stall()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0),
+            Residual(2, 0.96),
+            Residual(3, 0.95),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+            Force(2, 0.11, 0.52),
+            Force(3, 0.12, 0.54),
+        };
+        var criteria = new TurbulentTerminationCriteria(
+            MinimumIterationsBeforeConvergence: 3,
+            MinimumIterationsBeforeStall: 6);
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10, criteria);
+
+        Assert.False(result.ShouldStop);
+        Assert.Equal("Continue", result.Evidence.ReasonCode);
+        Assert.Equal(3, result.Evidence.TriggerIteration);
+    }
+
+    [Fact]
     public void Evaluate_returns_diverged_for_invalid_or_runaway_state()
     {
         var classifier = new TurbulentTerminationClassifier();

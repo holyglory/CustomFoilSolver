@@ -39,6 +39,8 @@ internal static class NumericsTestCaseFactory
             speedMetersPerSecond,
             angleOfAttackDegrees,
             physicalReferenceChordOverride: null,
+            meshOverrides: null,
+            meshOperatingPointHint: null,
             out topology);
     }
 
@@ -51,8 +53,31 @@ internal static class NumericsTestCaseFactory
         double? physicalReferenceChordOverride,
         out ControlVolumeMesh topology)
     {
+        return CreateSimulationCase(
+            geometryCase,
+            preset,
+            mediumPreset,
+            speedMetersPerSecond,
+            angleOfAttackDegrees,
+            physicalReferenceChordOverride,
+            meshOverrides: null,
+            meshOperatingPointHint: null,
+            out topology);
+    }
+
+    public static SimulationCase CreateSimulationCase(
+        string geometryCase,
+        MeshGenerationPreset preset,
+        WorkingMediumPreset mediumPreset,
+        double speedMetersPerSecond,
+        double angleOfAttackDegrees,
+        double? physicalReferenceChordOverride,
+        MeshGenerationOverrides? meshOverrides,
+        MeshOperatingPointHint? meshOperatingPointHint,
+        out ControlVolumeMesh topology)
+    {
         var geometry = ImportAcceptedCase(geometryCase, physicalReferenceChordOverride);
-        var meshResult = new SectionMesher().Generate(new MeshGenerationRequest(geometry, preset));
+        var meshResult = new SectionMesher().Generate(new MeshGenerationRequest(geometry, preset, meshOverrides, meshOperatingPointHint));
         Assert.True(
             meshResult.Accepted && meshResult.Mesh is not null,
             $"Expected accepted mesh for geometry '{geometryCase}' with preset '{preset}', but got diagnostics: errors=[{string.Join(", ", meshResult.Diagnostics.Errors.Select(error => error.Code))}] events=[{string.Join(", ", meshResult.Diagnostics.Events.Select(evt => evt.Code))}]");

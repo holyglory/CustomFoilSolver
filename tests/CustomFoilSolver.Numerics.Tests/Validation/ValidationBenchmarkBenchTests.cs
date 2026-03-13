@@ -22,6 +22,8 @@ public sealed class ValidationBenchmarkBenchTests
             Assert.True(benchmarkCase.ConditionMapping.PublishedReynoldsNumber > 0.0);
             Assert.True(benchmarkCase.ConditionMapping.RuntimeReferenceChordMeters > 0.0);
             Assert.NotEmpty(benchmarkCase.AnglesOfAttackDegrees);
+            Assert.NotNull(benchmarkCase.CandidateTuning.MeshOperatingPointHint);
+            Assert.NotNull(benchmarkCase.CandidateTuning.Solver.TerminationCriteria);
         }
     }
 
@@ -117,6 +119,7 @@ public sealed class ValidationBenchmarkBenchTests
         Assert.Contains("blocking gate", docs, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("report-only", docs, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("gate mode", docs, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("candidate tuning", docs, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

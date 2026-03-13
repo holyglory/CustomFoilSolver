@@ -22,10 +22,17 @@ public sealed class BenchmarkConvergenceRunTests
             Assert.Equal(result.FamilyFingerprint, level.FamilyFingerprint);
             Assert.Equal(level.Definition.LevelId, level.LevelId);
             Assert.Equal(result.BenchmarkCase.AnglesOfAttackDegrees.Count, level.Points.Count);
+            Assert.NotNull(level.Definition.MeshOperatingPointHint);
+            Assert.Equal(
+                result.BenchmarkCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall,
+                level.Definition.SolverTuning.TerminationCriteria!.MinimumIterationsBeforeStall);
             Assert.All(level.Points, point =>
             {
                 Assert.NotNull(point.Outcome);
                 Assert.NotNull(point.ComparisonOutputs);
+                Assert.Equal(
+                    level.Definition.SolverTuning.TerminationCriteria!.MinimumIterationsBeforeStall,
+                    point.Outcome!.Evidence.Termination.TriggerIteration);
             });
         });
 

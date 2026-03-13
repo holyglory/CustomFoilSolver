@@ -15,7 +15,8 @@ namespace CustomFoilSolver.Numerics.Solvers;
 public sealed record TurbulentFlowSolverOptions(
     int IterationCount = 6,
     double? RelaxationFactor = null,
-    int WarmStartIterations = 3)
+    int WarmStartIterations = 3,
+    TurbulentTerminationCriteria? TerminationCriteria = null)
 {
     public int IterationCount { get; } = IterationCount > 0
         ? IterationCount
@@ -30,6 +31,8 @@ public sealed record TurbulentFlowSolverOptions(
     public int WarmStartIterations { get; } = WarmStartIterations >= 0
         ? WarmStartIterations
         : throw new ArgumentOutOfRangeException(nameof(WarmStartIterations), "Warm-start iterations must be zero or greater.");
+
+    public TurbulentTerminationCriteria TerminationCriteria { get; } = TerminationCriteria ?? TurbulentTerminationCriteria.Default;
 }
 
 public sealed class TurbulentFlowSolver
@@ -92,7 +95,8 @@ public sealed class TurbulentFlowSolver
         var effectiveOptions = options ?? new TurbulentFlowSolverOptions(
             IterationCount: 6,
             RelaxationFactor: model.DefaultRelaxationFactor,
-            WarmStartIterations: 3);
+            WarmStartIterations: 3,
+            TerminationCriteria: null);
         var baseline = steadyWarmStartSolver.Run(
             request.Case,
             mesh,
@@ -145,7 +149,8 @@ public sealed class TurbulentFlowSolver
         var effectiveOptions = options ?? new TurbulentFlowSolverOptions(
             IterationCount: 6,
             RelaxationFactor: model.DefaultRelaxationFactor,
-            WarmStartIterations: 0);
+            WarmStartIterations: 0,
+            TerminationCriteria: null);
         var freestreamBoundary = FreestreamBoundaryCondition.Create(mesh, request.Case, flowModel);
         var warnings = MergeWarnings(
             warmStartSeed.Warnings,
@@ -196,7 +201,8 @@ public sealed class TurbulentFlowSolver
             new TurbulentFlowSolverOptions(
                 IterationCount: additionalIterations,
                 RelaxationFactor: model.DefaultRelaxationFactor,
-                WarmStartIterations: 0),
+                WarmStartIterations: 0,
+                TerminationCriteria: null),
             restartHandle.Warnings,
             model,
             cancellationToken);
@@ -286,6 +292,7 @@ public sealed class TurbulentFlowSolver
                 forceHistory,
                 boundaryZoneMassFluxes,
                 effectiveIterationLimit,
+                options.TerminationCriteria,
                 fields,
                 turbulence,
                 out terminalDecision))
@@ -299,6 +306,7 @@ public sealed class TurbulentFlowSolver
                 forceHistory,
                 boundaryZoneMassFluxes,
                 effectiveIterationLimit,
+                options.TerminationCriteria,
                 fields,
                 turbulence,
                 out terminalDecision))
@@ -312,6 +320,7 @@ public sealed class TurbulentFlowSolver
                 forceHistory,
                 boundaryZoneMassFluxes,
                 effectiveIterationLimit,
+                options.TerminationCriteria,
                 fields,
                 turbulence,
                 out terminalDecision))
@@ -327,6 +336,7 @@ public sealed class TurbulentFlowSolver
                 forceHistory,
                 boundaryZoneMassFluxes,
                 effectiveIterationLimit,
+                options.TerminationCriteria,
                 fields,
                 turbulence,
                 out terminalDecision))
@@ -347,6 +357,7 @@ public sealed class TurbulentFlowSolver
                 forceHistory,
                 boundaryZoneMassFluxes,
                 effectiveIterationLimit,
+                options.TerminationCriteria,
                 fields,
                 turbulence,
                 turbulenceMetrics,
@@ -361,6 +372,7 @@ public sealed class TurbulentFlowSolver
                     history,
                     forceHistory,
                     effectiveIterationLimit,
+                    options.TerminationCriteria,
                     invalidStateDetected: true);
                 break;
             }
@@ -379,6 +391,7 @@ public sealed class TurbulentFlowSolver
                     history,
                     forceHistory,
                     effectiveIterationLimit,
+                    options.TerminationCriteria,
                     invalidStateDetected: true);
                 break;
             }
@@ -395,7 +408,11 @@ public sealed class TurbulentFlowSolver
                 validForceSummary.Cx,
                 validForceSummary.Cy));
 
-            terminalDecision = terminationClassifier.Evaluate(history, forceHistory, effectiveIterationLimit);
+            terminalDecision = terminationClassifier.Evaluate(
+                history,
+                forceHistory,
+                effectiveIterationLimit,
+                options.TerminationCriteria);
             if (terminalDecision.ShouldStop)
             {
                 break;
@@ -415,7 +432,8 @@ public sealed class TurbulentFlowSolver
         var resolvedDecision = terminalDecision ?? terminationClassifier.Evaluate(
             historySnapshot,
             forceHistorySnapshot,
-            effectiveIterationLimit);
+            effectiveIterationLimit,
+            options.TerminationCriteria);
         var restartHandle = new TurbulentRestartHandle(
             request,
             mesh,
@@ -672,12 +690,14 @@ public sealed class TurbulentFlowSolver
     private TurbulentTerminationDecision CreateInvalidStateDecision(
         IReadOnlyList<TurbulentIterationSample> history,
         IReadOnlyList<SingleRunForceSample> forceHistory,
-        int effectiveIterationLimit)
+        int effectiveIterationLimit,
+        TurbulentTerminationCriteria criteria)
     {
         return terminationClassifier.Evaluate(
             history,
             forceHistory,
             effectiveIterationLimit,
+            criteria,
             invalidStateDetected: true);
     }
 
@@ -686,6 +706,7 @@ public sealed class TurbulentFlowSolver
         IReadOnlyList<SingleRunForceSample> forceHistory,
         IReadOnlyList<double> boundaryZoneMassFluxes,
         int effectiveIterationLimit,
+        TurbulentTerminationCriteria criteria,
         FlowFieldState fields,
         TurbulenceFieldState turbulence,
         out TurbulentTerminationDecision? terminalDecision)
@@ -695,6 +716,7 @@ public sealed class TurbulentFlowSolver
             forceHistory,
             boundaryZoneMassFluxes,
             effectiveIterationLimit,
+            criteria,
             fields,
             turbulence,
             turbulenceMetrics: null,
@@ -706,6 +728,7 @@ public sealed class TurbulentFlowSolver
         IReadOnlyList<SingleRunForceSample> forceHistory,
         IReadOnlyList<double> boundaryZoneMassFluxes,
         int effectiveIterationLimit,
+        TurbulentTerminationCriteria criteria,
         FlowFieldState fields,
         TurbulenceFieldState turbulence,
         TurbulenceStepMetrics? turbulenceMetrics,
@@ -716,7 +739,7 @@ public sealed class TurbulentFlowSolver
             || HasInvalidBoundaryMassFluxState(boundaryZoneMassFluxes)
             || HasInvalidTurbulenceMetrics(turbulenceMetrics))
         {
-            terminalDecision = CreateInvalidStateDecision(history, forceHistory, effectiveIterationLimit);
+            terminalDecision = CreateInvalidStateDecision(history, forceHistory, effectiveIterationLimit, criteria);
             return true;
         }
 

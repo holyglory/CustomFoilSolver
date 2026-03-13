@@ -75,6 +75,7 @@ internal sealed class ValidationBenchmarkReportWriter
                 result.BenchmarkCase.ConditionMapping.Notes),
             result.BenchmarkCase.AnglesOfAttackDegrees.ToArray(),
             result.BenchmarkCase.IterationCap,
+            result.BenchmarkCase.CandidateTuning,
             new BenchmarkGatePolicy(
                 MapGateMode(result.BenchmarkCase.GateMode),
                 MapGateReasonCode(result.BenchmarkCase.GateReasonCode),
@@ -124,8 +125,8 @@ internal sealed class ValidationBenchmarkReportWriter
                     point.Outcome),
                 point.Outcome,
                 point.ComparisonOutputs,
-                ToMetricReview(point.Reference.Lift, point.Tolerances.LiftAbs, point.ComparisonOutputs?.Lift, point.Metrics?.LiftAbsError, point.ToleranceMargins?.Lift.RemainingAbs, point.ToleranceMargins?.Lift.Exceeded ?? false),
-                ToMetricReview(point.Reference.Drag, point.Tolerances.DragAbs, point.ComparisonOutputs?.Drag, point.Metrics?.DragAbsError, point.ToleranceMargins?.Drag.RemainingAbs, point.ToleranceMargins?.Drag.Exceeded ?? false),
+                ToMetricReview(point.Reference.Lift, point.Tolerances.LiftAbs, point.ComparisonOutputs?.Cy, point.Metrics?.LiftAbsError, point.ToleranceMargins?.Lift.RemainingAbs, point.ToleranceMargins?.Lift.Exceeded ?? false),
+                ToMetricReview(point.Reference.Drag, point.Tolerances.DragAbs, point.ComparisonOutputs?.Cx, point.Metrics?.DragAbsError, point.ToleranceMargins?.Drag.RemainingAbs, point.ToleranceMargins?.Drag.Exceeded ?? false),
                 ToMetricReview(point.Reference.Cx, point.Tolerances.CxAbs, point.ComparisonOutputs?.Cx, point.Metrics?.CxAbsError, point.ToleranceMargins?.Cx.RemainingAbs, point.ToleranceMargins?.Cx.Exceeded ?? false),
                 ToMetricReview(point.Reference.Cy, point.Tolerances.CyAbs, point.ComparisonOutputs?.Cy, point.Metrics?.CyAbsError, point.ToleranceMargins?.Cy.RemainingAbs, point.ToleranceMargins?.Cy.Exceeded ?? false)))
             .ToArray();

@@ -36,6 +36,11 @@ public sealed class BenchmarkRunTests
             Assert.NotNull(point.Outcome);
             Assert.NotNull(point.ComparisonOutputs);
             Assert.NotEmpty(point.Outcome!.Evidence.ResidualHistory);
+            Assert.Equal(
+                result.BenchmarkCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall,
+                point.Outcome.Evidence.Termination.TriggerIteration);
+            Assert.True(point.Outcome.Evidence.Termination.MinimumIterationsSatisfied);
+            Assert.Equal(result.BenchmarkCase.IterationCap, point.Outcome.Provenance.IterationCap);
             Assert.Equal(result.Conditions.ReferenceChordMeters, point.Conditions.ReferenceChordMeters, 12);
             Assert.Equal(point.Reference.ExpectedRuntimeStatus, point.Outcome.Status);
             Assert.True(point.Lift.Evaluated);
@@ -76,6 +81,9 @@ public sealed class BenchmarkRunTests
             Assert.Equal(BenchmarkObservedStatus.Stalled, point.ActualStatus);
             Assert.NotNull(point.ComparisonOutputs);
             Assert.Equal(3, point.ComparisonOutputs!.CpByBody.Count);
+            Assert.Equal(
+                result.BenchmarkCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall,
+                point.Outcome!.Evidence.Termination.TriggerIteration);
             Assert.Contains(point.Status, new[]
             {
                 BenchmarkPointReviewStatus.Passed,
