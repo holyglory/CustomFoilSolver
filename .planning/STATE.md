@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
 status: in_progress
-last_updated: "2026-03-13T22:44:00+02:00"
+last_updated: "2026-03-13T22:56:09+02:00"
 progress:
   total_phases: 4
   completed_phases: 3
-  total_plans: 11
+  total_plans: 14
   completed_plans: 11
 ---
 
@@ -23,9 +23,9 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 ## Current Position
 
 Phase: 11 of 11 (Blocking Gate Stability)
-Plan: Not started in current phase
-Status: In progress - Phase 10 is complete and verified; Phase 11 planning has not started yet
-Last activity: 2026-03-13 - Gathered Phase 11 context around blocking-gate failure policy and failure evidence expectations
+Plan: Planned (11-01 through 11-03)
+Status: In progress - Phase 10 is complete and verified; Phase 11 planning is complete and execution is ready
+Last activity: 2026-03-13 - Planned blocking-gate stability around the promoted pair, immediate-fail semantics, and failure-evidence retention
 
 Progress: [##########] 100%
 
@@ -65,6 +65,8 @@ See `PROJECT.md` for the validated decision log and current milestone goals.
 - The selected multi-element lane `high-lift-public` now passes its full public benchmark case on the shipped path, has matching `Ready` convergence evidence, and is promoted as a blocking lane.
 - Convergence readiness now keys on bounded fine-to-extra-fine drift; late non-monotonic trends remain visible in diagnostics, but they do not block readiness by themselves once the final refinement change is already inside tolerance.
 - Phase 10's final paired blocking program is explicit and source-owned: exactly one selected single-element lane and exactly one selected multi-element lane are blocking together.
+- Phase 11 is planned as three sequential slices: promoted-pair stability execution and failure classification, full failure-evidence bundling with latest-failure retention, then final regression and documentation hardening.
+- Phase 11 keeps the stability surface intentionally narrow: the promoted pair stays the only blocking suite, every declared miss is blocking, and infrastructure faults remain separately labeled from benchmark drift.
 
 ### Pending Todos
 
@@ -72,12 +74,11 @@ None currently.
 
 ### Blockers/Concerns
 
-- No open Phase 10 blocker remains; the paired blocking benchmark program is now live.
-- Phase 11 still needs to harden the promoted blocking lanes against future regression drift and ongoing solver changes.
-- Phase 11 context now exists; the next step is planning how to harden the promoted blocking pair against future regression drift.
+- No open blocker is known before Phase 11 execution.
+- Phase 11 execution now needs to implement the promoted-pair stability runner, failure-evidence bundle, and final blocking-gate regression contract.
 
 ## Session Continuity
 
-Last session: 2026-03-13 22:34 +02:00
-Stopped at: Gathered Phase 11 context; next step is to plan Phase 11
+Last session: 2026-03-13 22:56 +02:00
+Stopped at: Planned Phase 11; next step is to execute the three blocking-gate stability plans
 Resume file: None

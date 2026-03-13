@@ -75,7 +75,12 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. User can run automated regression checks and see promoted blocking benchmark lanes stay green when no fidelity regression is introduced.
   2. User can detect solver regressions through failing promoted blocking lanes before benchmark trust silently degrades.
-**Plans**: TBD
+**Plans**: 3 plans
+
+Plans:
+- [ ] `11-01-PLAN.md` - Add the promoted-pair blocking stability runner with immediate-fail and typed failure classification
+- [ ] `11-02-PLAN.md` - Add full blocking-failure artifacts, benchmark plus convergence fingerprints, and latest-failure retention
+- [ ] `11-03-PLAN.md` - Freeze the blocking-gate stability contract in tests, docs, and phase-close verification
 
 ## Progress
 
@@ -85,4 +90,4 @@ Plans:
 | 8. Benchmark Promotion Contract | v1.1 Fidelity | 3/3 | Complete | 2026-03-12 |
 | 9. Convergence Evidence | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
 | 10. Promoted Case Fidelity | v1.1 Fidelity | 5/5 | Complete | 2026-03-13 |
-| 11. Blocking Gate Stability | v1.1 Fidelity | 0/TBD | Not started | - |
+| 11. Blocking Gate Stability | v1.1 Fidelity | 0/3 | Planned | - |
