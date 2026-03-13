@@ -21,6 +21,8 @@ Phase 5 established benchmark trust in an offline validation lane. Phase 8 promo
 - Those artifacts must also echo the case gate mode so reviewers can distinguish blocking benchmark failures from report-only observations without cross-referencing the manifest.
 - `BenchmarkCaseRunResult` is the canonical in-memory review payload, and `BenchmarkArtifactWriter` projects JSON/Markdown/CSV directly from that typed surface so contract semantics do not fork between automation and human review.
 - Phase 8 defines the benchmark-promotion contract, not the proof that a case deserves promotion. Convergence evidence remains Phase 9 work, and solver-fidelity promotion remains Phase 10 work.
+- Phase 9 adds a companion `benchmark-convergence-manifest.json` contract. Any future case that claims `Blocking` authority must have matching, current, `Ready` convergence evidence keyed to the benchmark case fingerprint and convergence-family fingerprint.
+- Report-only cases may still carry tracked convergence evidence entries, but those entries do not by themselves change the gate mode.
 - Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
 - Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.
 - Each gating run emits four sibling artifacts from the same comparison payload: JSON summary, Markdown report, CSV table, and paired-polar SVG.

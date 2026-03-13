@@ -32,7 +32,7 @@
       "iterationCap": 12,
       "gateMode": "ReportOnly",
       "gateReasonCode": "PublicReferenceDrift",
-      "gateReason": "The checked-in single-element public-reference lane still drifts outside the declared tolerance envelope, so it remains diagnostic until later fidelity phases improve and promote it.",
+      "gateReason": "The checked-in single-element public-reference lane still drifts outside the declared tolerance envelope, and Phase 9 convergence readiness is tracked separately, so it remains diagnostic until later fidelity phases improve and promote it.",
       "tolerances": {
         "liftAbs": 0.12,
         "dragAbs": 0.01,
@@ -72,7 +72,7 @@
       "iterationCap": 12,
       "gateMode": "ReportOnly",
       "gateReasonCode": "PublicReferenceDrift",
-      "gateReason": "The checked-in multi-element public-reference lane still drifts outside the declared tolerance envelope, so it remains diagnostic until later fidelity phases improve and promote it.",
+      "gateReason": "The checked-in multi-element public-reference lane still drifts outside the declared tolerance envelope, and Phase 9 convergence readiness is tracked separately, so it remains diagnostic until later fidelity phases improve and promote it.",
       "tolerances": {
         "liftAbs": 0.35,
         "dragAbs": 0.015,

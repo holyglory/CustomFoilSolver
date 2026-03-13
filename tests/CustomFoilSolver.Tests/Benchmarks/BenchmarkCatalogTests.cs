@@ -75,4 +75,25 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal("NASA TMR 2DMEA", multiRequest.Geometry.SectionName);
         Assert.Equal(multiElementCase.ConditionMapping.RuntimeReferenceChordMeters, multiRequest.Geometry.PhysicalReferenceChord, 12);
     }
+
+    [Fact]
+    public void Promotion_eligibility_keeps_current_public_reference_cases_report_only_until_ready_evidence_exists()
+    {
+        var catalog = new BenchmarkCatalog();
+
+        var singleEligibility = catalog.GetPromotionEligibility("naca0012-tmr-wt");
+        var multiEligibility = catalog.GetPromotionEligibility("high-lift-public");
+
+        Assert.True(singleEligibility.ConfigurationAccepted);
+        Assert.False(singleEligibility.BlockingEligible);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReportOnly, singleEligibility.Status);
+        Assert.NotNull(singleEligibility.Evidence);
+        Assert.Equal(BenchmarkConvergenceVerdict.Inconclusive, singleEligibility.Evidence!.Verdict);
+
+        Assert.True(multiEligibility.ConfigurationAccepted);
+        Assert.False(multiEligibility.BlockingEligible);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReportOnly, multiEligibility.Status);
+        Assert.NotNull(multiEligibility.Evidence);
+        Assert.Equal(BenchmarkConvergenceVerdict.Inconclusive, multiEligibility.Evidence!.Verdict);
+    }
 }
