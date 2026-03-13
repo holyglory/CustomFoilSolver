@@ -62,3 +62,46 @@
 
 1. v1.0 establishes the baseline; future milestones should confirm which lessons generalize.
 2. Milestone audits are the right place to catch documentation and traceability drift before archive.
+
+---
+
+## Milestone: v1.1 - Fidelity
+
+**Shipped:** 2026-03-13  
+**Phases:** 4 | **Plans:** 14 | **Sessions:** 1
+
+### What Was Built
+
+- Source-owned benchmark catalog, runner, review payloads, and benchmark artifacts on the shipped library surface
+- Strict four-level convergence studies with typed readiness verdicts and fingerprinted readiness manifests
+- Paired blocking public-reference benchmark gates for one single-element and one multi-element lane
+- Dedicated blocking-gate stability runner with immediate-fail behavior and fingerprint-aware failure bundles
+
+### What Worked
+
+- Separating contract, convergence, fidelity, and stability into four phases kept trust work reviewable instead of collapsing it into one vague “improve benchmarks” bucket.
+- Source-owned manifests plus typed result payloads made cross-phase verification much easier because the same promoted pair could be checked from multiple angles without translation glue.
+- Honest replanning in Phase 10 prevented fake milestone progress when the real blocker was solver fidelity rather than contract plumbing.
+
+### What Was Inefficient
+
+- Parallel test runs on Windows still caused build-output lock contention around `testhost`, which repeatedly forced sequential reruns for heavy benchmark lanes.
+- Some doc assertions were phrase-sensitive enough that a tiny wording mismatch caused a late verification rerun even though the implemented behavior was already correct.
+
+### Patterns Established
+
+- Benchmark promotion should be gated by explicit readiness evidence and then frozen by small authoritative blocking suites.
+- Failure review is better when expected-versus-actual deltas and contract fingerprints appear before raw runtime detail.
+- Trust-focused milestones benefit from keeping the blocking corpus intentionally small until each lane is earned honestly.
+
+### Key Lessons
+
+1. Treat promoted benchmark lanes as product features, not just validation fixtures. Once they block automation, they need their own execution, artifacts, and docs.
+2. Readable deterministic fingerprints are worth the verbosity because they make promotion and stability audits possible directly from Git state.
+3. On Windows, plan benchmark-heavy verification as serialized lanes unless you intentionally isolate build outputs.
+
+### Cost Observations
+
+- Model mix: quality-profile primary workflow with direct execution and limited fallback when specialized agents were unavailable
+- Sessions: 1
+- Notable: milestone stayed honest by replanning around real fidelity blockers instead of weakening the gate definition

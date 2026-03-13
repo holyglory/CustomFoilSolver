@@ -22,3 +22,25 @@
 - `milestones/v1.0-MILESTONE-AUDIT.md`
 
 ---
+
+## v1.1 Fidelity (Shipped: 2026-03-13)
+
+**Phases completed:** 4 phases, 14 plans, 28 tasks  
+**Git range:** `v1.0..a8051d6`  
+**Codebase at ship:** ~19.8k C# LOC across 162 `.cs` files
+
+**Delivered:** A shipped benchmark-trust milestone that turns validation from report-only review into a small blocking benchmark program with convergence evidence, promoted public-reference lanes, and stability gating.
+
+**Key accomplishments:**
+- Promoted the benchmark catalog, runner, and review artifacts onto the shipped library surface with explicit gate mode, rationale, provenance, and metric-level evidence.
+- Added strict four-level convergence studies, typed readiness verdicts, and a companion readiness manifest that blocks dishonest `Blocking` promotion.
+- Improved solver fidelity until one single-element lane (`naca0012-tmr-wt`) and one multi-element lane (`high-lift-public`) both passed as paired `Blocking` gates.
+- Added dedicated blocking-suite execution with immediate-fail semantics, typed drift-vs-infrastructure classification, and full latest-failure evidence bundles.
+- Kept the benchmark trust path coherent across manifests, host APIs, docs, and regression suites.
+
+**Archives:**
+- `milestones/v1.1-ROADMAP.md`
+- `milestones/v1.1-REQUIREMENTS.md`
+- `v1.1-MILESTONE-AUDIT.md`
+
+---

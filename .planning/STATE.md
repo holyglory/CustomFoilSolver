@@ -2,8 +2,8 @@
 gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
-status: in_progress
-last_updated: "2026-03-13T23:39:00+02:00"
+status: completed
+last_updated: "2026-03-13T23:55:00+02:00"
 progress:
   total_phases: 4
   completed_phases: 4
@@ -18,14 +18,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-03-12)
 
 **Core value:** Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library, especially for cases where XFoil is too fragile or fails to converge.
-**Current focus:** Milestone v1.1 closeout
+**Current focus:** Milestone archived; next milestone not started
 
 ## Current Position
 
 Phase: 11 of 11 (Blocking Gate Stability)
 Plan: Phase complete
-Status: In progress - Phase 11 is complete and verified; milestone closeout is next
-Last activity: 2026-03-13 - Audited milestone v1.1 Fidelity against phase verification reports and cross-phase benchmark integration
+Status: Complete - Milestone v1.1 is archived and tagged locally
+Last activity: 2026-03-13 - Archived milestone v1.1, removed the live milestone-scoped requirements file, and prepared for the next milestone
 
 Progress: [##########] 100%
 
@@ -76,10 +76,11 @@ None currently.
 ### Blockers/Concerns
 
 - No open blocker is known in the current milestone.
-- Milestone `v1.1 Fidelity` audit passed and the milestone is ready for closeout.
+- No open blocker is known.
+- The repository is between milestones; start the next one with `$gsd-new-milestone`.
 
 ## Session Continuity
 
 Last session: 2026-03-13 23:39 +02:00
-Stopped at: Milestone audit passed; next step is milestone closeout
+Stopped at: Milestone v1.1 archived; next step is next-milestone definition
 Resume file: None
