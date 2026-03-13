@@ -15,6 +15,7 @@ Produce trustworthy 2D airfoil coefficients and polars in a .NET-native library,
 - Delivered 11 total phases, 44 plans, and 37 validated milestone requirements across the two shipped milestones.
 - Current implementation is a CPU-first 2D external-aero stack with source-owned benchmark contracts, convergence studies, paired blocking public-reference gates, and dedicated blocking-gate stability evidence.
 - Current codebase is about 19.8k C# LOC across 162 C# source and test files.
+- Next milestone focus: richer field-level visualization and export without destabilizing the shipped host-facing solver contract.
 
 ## Requirements
 
@@ -79,9 +80,9 @@ The next milestones are no longer about whether the basic solver or benchmark ar
 
 ## Next Milestone Goals
 
-- Expand benchmark credibility beyond the current promoted pair without weakening the gate bar
-- Add richer field and visualization outputs so validation and engineering review are less coefficient-only
-- Improve throughput and execution efficiency while keeping the embedded `.NET` library posture
+- Add opt-in cell-centered field export and stable post-processing formats for solved cases
+- Add validation-oriented field and surface-review artifacts without bloating the default solve contract
+- Keep benchmark expansion, broader physics, and GPU work deferred while the visualization surface settles
 
 ## Milestone Archives
 
@@ -91,4 +92,4 @@ The next milestones are no longer about whether the basic solver or benchmark ar
 - [v1.1 requirements](/D:/Agents/CustomFoilSolver/.planning/milestones/v1.1-REQUIREMENTS.md)
 
 ---
-*Last updated: 2026-03-13 after v1.1 milestone completion*
+*Last updated: 2026-03-14 after starting v1.2 milestone definition*
