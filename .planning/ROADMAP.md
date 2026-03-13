@@ -17,7 +17,7 @@ CustomFoilSolver shipped v1.0 with a stable host-facing API and reportable valid
 
 - [x] **Phase 8: Benchmark Promotion Contract** - Make benchmark conditions, status, and pass/fail policy explicit and reviewable.
 - [x] **Phase 9: Convergence Evidence** - Require and expose convergence evidence before any candidate benchmark can become blocking.
-- [ ] **Phase 10: Promoted Case Fidelity** - Improve solver fidelity until one single-element and one multi-element reference case can credibly pass as blocking.
+- [x] **Phase 10: Promoted Case Fidelity** - Improve solver fidelity until one single-element and one multi-element reference case can credibly pass as blocking.
 - [ ] **Phase 11: Blocking Gate Stability** - Keep promoted blocking lanes stable under ongoing automated regression checks.
 
 ## Phase Details
@@ -66,7 +66,7 @@ Plans:
 - [x] `10-02-PLAN.md` - Add convergence-capable benchmark candidate tuning and honest runtime termination behavior before lane-level promotion
 - [x] `10-03-PLAN.md` - Make the selected single-element lane genuinely promotion-ready or replace it honestly if evidence demands it
 - [x] `10-04-PLAN.md` - Make the selected multi-element lane physically credible and promotion-ready, or replace it honestly if evidence demands it
-- [ ] `10-05-PLAN.md` - Promote both selected ready lanes to `Blocking` together and freeze the paired gate contract
+- [x] `10-05-PLAN.md` - Promote both selected ready lanes to `Blocking` together and freeze the paired gate contract
 
 ### Phase 11: Blocking Gate Stability
 **Goal**: Users can rely on promoted blocking lanes staying dependable as solver changes continue.
@@ -84,5 +84,5 @@ Plans:
 | 1-7 | v1.0 MVP | 30/30 | Complete | 2026-03-12 |
 | 8. Benchmark Promotion Contract | v1.1 Fidelity | 3/3 | Complete | 2026-03-12 |
 | 9. Convergence Evidence | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
-| 10. Promoted Case Fidelity | v1.1 Fidelity | 4/5 | In Progress | - |
+| 10. Promoted Case Fidelity | v1.1 Fidelity | 5/5 | Complete | 2026-03-13 |
 | 11. Blocking Gate Stability | v1.1 Fidelity | 0/TBD | Not started | - |
