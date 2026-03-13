@@ -35,17 +35,23 @@ public sealed class ValidationBenchmarkConvergenceBenchTests
         Assert.Equal((result.Angles.Count * result.Metrics.Count) + 1, csvLines.Length);
         Assert.Contains("Per-Metric Summary", markdown, StringComparison.Ordinal);
         Assert.Contains(result.CaseId, markdown, StringComparison.Ordinal);
+        Assert.Contains("familyFingerprint", csvLines[0], StringComparison.Ordinal);
+        Assert.Contains(result.FamilyFingerprint, csvLines[1], StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Selected_multi_element_lane_reports_ready_convergence_evidence_on_the_shipped_path()
     {
         var solver = new CustomFoilSolverFacade();
+        var catalog = new BenchmarkCatalog();
 
         var result = await solver.RunBenchmarkConvergenceAsync("high-lift-public");
+        var eligibility = catalog.GetPromotionEligibility("high-lift-public");
 
         Assert.Equal("high-lift-public", result.CaseId);
         Assert.Equal(BenchmarkConvergenceVerdict.Ready, result.Verdict);
+        Assert.NotNull(eligibility.Evidence);
+        Assert.Equal(result.FamilyFingerprint, eligibility.Evidence!.FamilyFingerprint);
         Assert.All(result.Angles, angle =>
         {
             Assert.Equal(BenchmarkConvergenceVerdict.Ready, angle.Verdict);

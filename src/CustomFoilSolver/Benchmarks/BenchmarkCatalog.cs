@@ -77,6 +77,15 @@ public sealed class BenchmarkCatalog
         return LoadPromotionTargets().Single(candidate => candidate.Role == role);
     }
 
+    public IReadOnlyList<BenchmarkCaseDefinition> LoadBlockingSuiteCases()
+    {
+        return LoadPromotionTargets()
+            .OrderBy(candidate => candidate.Role)
+            .Select(candidate => GetCase(candidate.SelectedCaseId))
+            .Where(candidate => candidate.IsBlockingGate)
+            .ToArray();
+    }
+
     public BenchmarkPromotionEligibility GetPromotionEligibility(string caseId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(caseId);

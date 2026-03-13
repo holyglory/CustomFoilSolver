@@ -23,7 +23,7 @@ public sealed record BenchmarkArtifacts(
         ? null
         : PairedPolarPlotPath;
 
-    public int PointCount { get; } = PointCount > 0
+    public int PointCount { get; } = PointCount >= 0
         ? PointCount
-        : throw new ArgumentOutOfRangeException(nameof(PointCount), "Point count must be positive.");
+        : throw new ArgumentOutOfRangeException(nameof(PointCount), "Point count must be zero or greater.");
 }

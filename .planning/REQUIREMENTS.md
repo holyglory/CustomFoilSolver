@@ -23,7 +23,7 @@ Requirements for milestone `v1.1 Fidelity`.
 
 - [x] **FIDL-01**: User can rely on at least one single-element public-reference benchmark case that passes as a `Blocking` automated gate
 - [x] **FIDL-02**: User can rely on at least one multi-element public-reference benchmark case that passes as a `Blocking` automated gate
-- [ ] **FIDL-03**: User can keep promoted benchmark gates stable under automated regression checks as solver changes land
+- [x] **FIDL-03**: User can keep promoted benchmark gates stable under automated regression checks as solver changes land
 
 ## v2 Requirements
 
@@ -66,7 +66,7 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CONV-03 | Phase 9 | Complete |
 | FIDL-01 | Phase 10 | Complete |
 | FIDL-02 | Phase 10 | Complete |
-| FIDL-03 | Phase 11 | Pending |
+| FIDL-03 | Phase 11 | Complete |
 
 **Coverage:**
 - v1 requirements: 9 total
@@ -75,4 +75,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-12*
-*Last updated: 2026-03-13 after Phase 10 verification*
+*Last updated: 2026-03-13 after Phase 11 verification*

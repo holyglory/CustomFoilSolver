@@ -144,6 +144,9 @@ public sealed class ValidationBenchmarkBenchTests
         Assert.Contains("report-only", docs, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("gate mode", docs, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("candidate tuning", docs, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("expected-versus-actual", docs, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("latest failure bundle", docs, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("convergence-family fingerprint", docs, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

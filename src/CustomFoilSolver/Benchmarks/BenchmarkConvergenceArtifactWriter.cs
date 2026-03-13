@@ -201,7 +201,7 @@ public sealed class BenchmarkConvergenceArtifactWriter
     private static string BuildCsv(BenchmarkConvergenceStudyResult result)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("alphaDegrees,angleVerdict,metric,metricVerdict,runtimeStatusStable,stableRuntimeStatus,allowedAbsoluteError,coarseValue,mediumValue,fineValue,extraFineValue,coarseToMediumAbsDelta,mediumToFineAbsDelta,fineToExtraFineAbsDelta,fineToPreviousDeltaRatio,fineDeltaToToleranceRatio,stepDeltasNonIncreasing,fineDeltaWithinReadyThreshold,reasons");
+        builder.AppendLine("caseId,familyFingerprint,alphaDegrees,angleVerdict,metric,metricVerdict,runtimeStatusStable,stableRuntimeStatus,allowedAbsoluteError,coarseValue,mediumValue,fineValue,extraFineValue,coarseToMediumAbsDelta,mediumToFineAbsDelta,fineToExtraFineAbsDelta,fineToPreviousDeltaRatio,fineDeltaToToleranceRatio,stepDeltasNonIncreasing,fineDeltaWithinReadyThreshold,reasons");
 
         foreach (var angle in result.Angles)
         {
@@ -210,7 +210,7 @@ public sealed class BenchmarkConvergenceArtifactWriter
                 var values = metric.Values.ToArray();
                 builder.AppendLine(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{angle.AngleOfAttackDegrees:G},{angle.Verdict},{metric.Metric},{metric.Verdict},{angle.RuntimeStatusStable},{CsvEscape(angle.StableRuntimeStatus?.ToString() ?? string.Empty)},{metric.AllowedAbsoluteError:G},{FormatCsvMetric(values[0].Value)},{FormatCsvMetric(values[1].Value)},{FormatCsvMetric(values[2].Value)},{FormatCsvMetric(values[3].Value)},{FormatCsvMetric(metric.CoarseToMediumAbsoluteDelta)},{FormatCsvMetric(metric.MediumToFineAbsoluteDelta)},{FormatCsvMetric(metric.FineToExtraFineAbsoluteDelta)},{FormatCsvMetric(metric.FineToPreviousDeltaRatio)},{FormatCsvMetric(metric.FineDeltaToToleranceRatio)},{metric.StepDeltasNonIncreasing},{metric.FineDeltaWithinReadyThreshold},{CsvEscape(metric.Detail)}"));
+                    $"{result.CaseId},{CsvEscape(result.FamilyFingerprint)},{angle.AngleOfAttackDegrees:G},{angle.Verdict},{metric.Metric},{metric.Verdict},{angle.RuntimeStatusStable},{CsvEscape(angle.StableRuntimeStatus?.ToString() ?? string.Empty)},{metric.AllowedAbsoluteError:G},{FormatCsvMetric(values[0].Value)},{FormatCsvMetric(values[1].Value)},{FormatCsvMetric(values[2].Value)},{FormatCsvMetric(values[3].Value)},{FormatCsvMetric(metric.CoarseToMediumAbsoluteDelta)},{FormatCsvMetric(metric.MediumToFineAbsoluteDelta)},{FormatCsvMetric(metric.FineToExtraFineAbsoluteDelta)},{FormatCsvMetric(metric.FineToPreviousDeltaRatio)},{FormatCsvMetric(metric.FineDeltaToToleranceRatio)},{metric.StepDeltasNonIncreasing},{metric.FineDeltaWithinReadyThreshold},{CsvEscape(metric.Detail)}"));
             }
         }
 

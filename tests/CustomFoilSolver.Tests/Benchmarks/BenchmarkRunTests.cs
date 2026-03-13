@@ -113,6 +113,18 @@ public sealed class BenchmarkRunTests
         Assert.Equal(typeof(Task<BenchmarkCaseRunResult>), method.ReturnType);
     }
 
+    [Fact]
+    public async Task RunBlockingBenchmarkSuiteAsync_matches_the_current_promoted_blocking_pair()
+    {
+        var solver = new CustomFoilSolverFacade();
+
+        var result = await solver.RunBlockingBenchmarkSuiteAsync();
+
+        Assert.True(result.Passed);
+        Assert.Equal(["naca0012-tmr-wt", "high-lift-public"], result.Cases.Select(candidate => candidate.CaseId).ToArray());
+        Assert.All(result.Cases, candidate => Assert.True(candidate.RunResult!.BlocksAutomation));
+    }
+
     private sealed class CallbackProgress<T>(Action<T> callback) : IProgress<T>
     {
         private readonly Action<T> callback = callback ?? throw new ArgumentNullException(nameof(callback));

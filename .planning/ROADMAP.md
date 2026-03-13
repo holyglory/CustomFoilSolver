@@ -18,7 +18,7 @@ CustomFoilSolver shipped v1.0 with a stable host-facing API and reportable valid
 - [x] **Phase 8: Benchmark Promotion Contract** - Make benchmark conditions, status, and pass/fail policy explicit and reviewable.
 - [x] **Phase 9: Convergence Evidence** - Require and expose convergence evidence before any candidate benchmark can become blocking.
 - [x] **Phase 10: Promoted Case Fidelity** - Improve solver fidelity until one single-element and one multi-element reference case can credibly pass as blocking.
-- [ ] **Phase 11: Blocking Gate Stability** - Keep promoted blocking lanes stable under ongoing automated regression checks.
+- [x] **Phase 11: Blocking Gate Stability** - Keep promoted blocking lanes stable under ongoing automated regression checks.
 
 ## Phase Details
 
@@ -78,9 +78,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] `11-01-PLAN.md` - Add the promoted-pair blocking stability runner with immediate-fail and typed failure classification
-- [ ] `11-02-PLAN.md` - Add full blocking-failure artifacts, benchmark plus convergence fingerprints, and latest-failure retention
-- [ ] `11-03-PLAN.md` - Freeze the blocking-gate stability contract in tests, docs, and phase-close verification
+- [x] `11-01-PLAN.md` - Add the promoted-pair blocking stability runner with immediate-fail and typed failure classification
+- [x] `11-02-PLAN.md` - Add full blocking-failure artifacts, benchmark plus convergence fingerprints, and latest-failure retention
+- [x] `11-03-PLAN.md` - Freeze the blocking-gate stability contract in tests, docs, and phase-close verification
 
 ## Progress
 
@@ -90,4 +90,4 @@ Plans:
 | 8. Benchmark Promotion Contract | v1.1 Fidelity | 3/3 | Complete | 2026-03-12 |
 | 9. Convergence Evidence | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
 | 10. Promoted Case Fidelity | v1.1 Fidelity | 5/5 | Complete | 2026-03-13 |
-| 11. Blocking Gate Stability | v1.1 Fidelity | 0/3 | Planned | - |
+| 11. Blocking Gate Stability | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |

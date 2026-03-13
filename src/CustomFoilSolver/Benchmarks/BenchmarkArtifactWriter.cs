@@ -71,6 +71,8 @@ public sealed class BenchmarkArtifactWriter
                 publishedReynoldsNumber = result.Conditions.PublishedReynoldsNumber,
                 speedPolicy = result.Conditions.SpeedPolicy,
             },
+            setupAccepted = result.SetupAccepted,
+            setupFailure = result.SetupFailure?.GetType().Name,
             points = result.Points.Select(point => new
             {
                 alphaDegrees = point.AngleOfAttackDegrees,
@@ -151,12 +153,21 @@ public sealed class BenchmarkArtifactWriter
         builder.AppendLine($"- Gate Reason: `{result.GatePolicy.ReasonCode}` - {result.GatePolicy.Reason}");
         builder.AppendLine($"- Gate Effect: {(result.BlocksAutomation ? "Blocking automation when this case fails." : "Report-only, non-blocking diagnostic output.")}");
         builder.AppendLine($"- Gate Result: `{(result.Passed ? "Passed" : "Failed")}`");
+        builder.AppendLine($"- Setup Accepted: `{result.SetupAccepted}`");
         if (!string.IsNullOrWhiteSpace(pairedPolarPlotPath))
         {
             builder.AppendLine($"- Paired Polar Plot: `{pairedPolarPlotPath}`");
         }
 
         builder.AppendLine();
+        if (!result.SetupAccepted)
+        {
+            builder.AppendLine("## Setup Failure");
+            builder.AppendLine();
+            builder.AppendLine($"- Result Type: `{result.SetupFailure!.GetType().Name}`");
+            builder.AppendLine();
+        }
+
         builder.AppendLine("| Alpha | Gate Status | Actual Status | Expected Status | Lift Error | Drag Error | Cx Error | Cy Error |");
         builder.AppendLine("|-------|-------------|---------------|-----------------|-----------:|-----------:|---------:|---------:|");
 

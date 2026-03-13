@@ -86,6 +86,17 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
             cancellationToken);
     }
 
+    public Task<BlockingBenchmarkSuiteResult> RunBlockingBenchmarkSuiteAsync(
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Run(
+            () => new BlockingBenchmarkSuiteRunner(this).RunAsync(progress, cancellationToken),
+            cancellationToken);
+    }
+
     internal PreparedRunArtifacts Prepare(
         GeometryImportRequest geometryRequest,
         MeshGenerationPreset meshPreset,

@@ -30,6 +30,10 @@ Phase 5 established benchmark trust in an offline validation lane. Phase 8 promo
 - `AwaitingPaired` is the honest report-only reason for a lane that already has matching ready convergence evidence but is still held until the paired lane is also ready to promote.
 - Phase 10's final paired blocking program promotes exactly one selected single-element lane and one selected multi-element lane together. The current shipped pair is `naca0012-tmr-wt` plus `high-lift-public`, and both now use `BlockingCriteriaSatisfied` with matching current `Ready` convergence evidence.
 - Phase 10's fidelity foundation allows benchmark candidates to delay premature `Stalled` classification through source-owned termination criteria. That makes later promotion work use the real shipped runtime path rather than a hidden benchmark-only solver mode.
+- Phase 11 freezes a dedicated promoted-pair stability runner. It executes only the two blocking lanes, and any declared miss fails automation immediately without a confirmation rerun.
+- Phase 11 labels promoted-pair failures as either benchmark drift or infrastructure fault. Both fail automation, but reviewers must be able to distinguish runtime or coefficient regression from environment breakage.
+- Failed blocking runs must emit the full local failure bundle, led by expected-versus-actual differences and carrying both the benchmark fingerprint and the convergence-family fingerprint used for that gate decision.
+- The default local retention rule for promoted blocking failures keeps only the latest failure bundle under the stability output root.
 - Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
 - Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.
 - Each gating run emits four sibling artifacts from the same comparison payload: JSON summary, Markdown report, CSV table, and paired-polar SVG.

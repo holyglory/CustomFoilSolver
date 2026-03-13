@@ -25,4 +25,8 @@ public interface ICustomFoilSolver
         string caseId,
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
+
+    Task<BlockingBenchmarkSuiteResult> RunBlockingBenchmarkSuiteAsync(
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default);
 }
