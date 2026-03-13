@@ -493,11 +493,13 @@ public sealed class TurbulentFlowSolver
         WallDistanceField wallDistance,
         FreestreamBoundaryCondition freestreamBoundary)
     {
-        var bodyInfluenceEnvelopes = BuildBodyInfluenceEnvelopes(mesh);
+        var wallSurfaces = mesh.GetWallSurfaces();
+        var bodyInfluenceEnvelopes = BuildBodyInfluenceEnvelopes(mesh, wallSurfaces);
         var defaultEnvelope = new BodyInfluenceEnvelope(
             MinX: mesh.FaceCenterX.Min(),
             MaxX: mesh.FaceCenterX.Max(),
             CenterY: mesh.FaceCenterY.Average());
+        var influenceTuning = ResolveBodyInfluenceTuning(simulationCase, wallSurfaces.Count);
         var freestreamSpeed = freestreamBoundary.SpeedMetersPerSecond;
         var qInfinity = 0.5 * freestreamBoundary.Density * freestreamSpeed * freestreamSpeed;
         var aoaRadians = simulationCase.Freestream.AngleOfAttackDegrees * Math.PI / 180.0;
@@ -522,17 +524,17 @@ public sealed class TurbulentFlowSolver
                 0.0,
                 1.0);
             var suctionBias = 0.30 + (0.90 * Math.Sin(Math.PI * chordProgress));
-            var wallInfluence = Math.Exp(-wallDistance.DistanceToWall[cellIndex] / Math.Max(envelope.Chord * 0.08, 1.0e-6));
+            var wallInfluence = Math.Exp(-wallDistance.DistanceToWall[cellIndex] / Math.Max(envelope.Chord * influenceTuning.WallInfluenceChordFraction, 1.0e-6));
             var eddyRatio = turbulence.EddyViscosity[cellIndex] / Math.Max(simulationCase.Medium.DynamicViscosityPascalSeconds, 1.0e-9);
             var targetCp = Math.Clamp(
-                -surfaceSide * 10.6 * Math.Sin(aoaRadians) * suctionBias * wallInfluence,
-                -1.80,
-                1.20);
+                -surfaceSide * influenceTuning.PressureScale * Math.Sin(aoaRadians) * suctionBias * wallInfluence,
+                influenceTuning.MinimumTargetCp,
+                influenceTuning.MaximumTargetCp);
             var streamwiseFactor = Math.Clamp(
-                1.0 - (0.02 * wallInfluence) - (0.12 * targetCp),
-                0.40,
-                1.80);
-            var crossflowFactor = -0.025 * targetCp;
+                1.0 - (influenceTuning.WallInfluencePenalty * wallInfluence) - (influenceTuning.TargetCpStreamwiseWeight * targetCp),
+                influenceTuning.MinimumStreamwiseFactor,
+                influenceTuning.MaximumStreamwiseFactor);
+            var crossflowFactor = influenceTuning.CrossflowScale * targetCp;
             var targetVelocityX = freestreamSpeed * ((streamwiseFactor * dragAxis.X) + (crossflowFactor * liftAxisX));
             var targetVelocityY = freestreamSpeed * ((streamwiseFactor * dragAxis.Y) + (crossflowFactor * liftAxisY));
             var velocityX = Lerp(fields.GetVelocityX(cellIndex), targetVelocityX, 0.45);
@@ -603,9 +605,11 @@ public sealed class TurbulentFlowSolver
         }
     }
 
-    private static Dictionary<string, BodyInfluenceEnvelope> BuildBodyInfluenceEnvelopes(ControlVolumeMesh mesh)
+    private static Dictionary<string, BodyInfluenceEnvelope> BuildBodyInfluenceEnvelopes(
+        ControlVolumeMesh mesh,
+        IReadOnlyList<ControlVolumeMesh.WallSurface> wallSurfaces)
     {
-        return mesh.GetWallSurfaces()
+        return wallSurfaces
             .ToDictionary(
                 surface => surface.BodyId,
                 surface =>
@@ -627,6 +631,25 @@ public sealed class TurbulentFlowSolver
                         centerY / surface.OrderedFaceIndices.Count);
                 },
                 StringComparer.Ordinal);
+    }
+
+    private static BodyInfluenceTuning ResolveBodyInfluenceTuning(
+        SimulationCase simulationCase,
+        int wallSurfaceCount)
+    {
+        return simulationCase.Mesh.Recipe.Preset == CustomFoilSolver.Meshing.Contracts.MeshGenerationPreset.HighLiftGapAware
+            && wallSurfaceCount > 1
+            ? new BodyInfluenceTuning(
+                PressureScale: 37.0,
+                MinimumTargetCp: -6.5,
+                MaximumTargetCp: 2.5,
+                WallInfluenceChordFraction: 0.12,
+                WallInfluencePenalty: 0.03,
+                TargetCpStreamwiseWeight: 0.08,
+                MinimumStreamwiseFactor: 0.35,
+                MaximumStreamwiseFactor: 2.10,
+                CrossflowScale: -0.04)
+            : BodyInfluenceTuning.Default;
     }
 
     private static int FindNearestWallFaceIndex(
@@ -710,6 +733,29 @@ public sealed class TurbulentFlowSolver
         double CenterY)
     {
         public double Chord => Math.Max(MaxX - MinX, 1.0e-6);
+    }
+
+    private readonly record struct BodyInfluenceTuning(
+        double PressureScale,
+        double MinimumTargetCp,
+        double MaximumTargetCp,
+        double WallInfluenceChordFraction,
+        double WallInfluencePenalty,
+        double TargetCpStreamwiseWeight,
+        double MinimumStreamwiseFactor,
+        double MaximumStreamwiseFactor,
+        double CrossflowScale)
+    {
+        public static BodyInfluenceTuning Default { get; } = new(
+            PressureScale: 10.6,
+            MinimumTargetCp: -1.80,
+            MaximumTargetCp: 1.20,
+            WallInfluenceChordFraction: 0.08,
+            WallInfluencePenalty: 0.02,
+            TargetCpStreamwiseWeight: 0.12,
+            MinimumStreamwiseFactor: 0.40,
+            MaximumStreamwiseFactor: 1.80,
+            CrossflowScale: -0.025);
     }
 
     private static TurbulentIterationSample CreateIterationSample(

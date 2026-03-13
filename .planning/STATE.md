@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
 status: in_progress
-last_updated: "2026-03-13T19:37:15+02:00"
+last_updated: "2026-03-13T22:11:47+02:00"
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 11
-  completed_plans: 9
+  completed_plans: 10
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 ## Current Position
 
 Phase: 10 of 11 (Promoted Case Fidelity)
-Plan: 3 of 5 in current phase
-Status: In progress - 10-01 through 10-03 complete; 10-04 is re-planned around multi-body credibility first, then final multi-element lane selection
-Last activity: 2026-03-13 - Re-planned 10-04 around multi-body force credibility and same-role replacement fallback after the selected high-lift lane kept stalling with strongly negative lift
+Plan: 4 of 5 in current phase
+Status: In progress - 10-01 through 10-04 complete; 10-05 remains to flip the ready pair to final blocking status
+Last activity: 2026-03-13 - Completed 10-04 by making the selected high-lift lane physically credible, passing, and backed by matching Ready convergence evidence
 
-Progress: [########--] 82%
+Progress: [#########-] 91%
 
 ## Performance Metrics
 
@@ -62,8 +62,8 @@ See `PROJECT.md` for the validated decision log and current milestone goals.
 - Benchmark candidate tuning is now source-owned and shared across benchmark and convergence execution through checked-in mesh overrides, operating-point hints, solver tuning, and termination criteria.
 - The selected public lanes now use a tuned stall floor of 12 iterations on the benchmark path, while the untuned generic path still stalls at 3 iterations.
 - The selected single-element lane `naca0012-tmr-wt` now passes its full public benchmark case on the shipped path, has matching `Ready` convergence evidence, and remains honestly `AwaitingPaired`.
-- The remaining Phase 10 blocker is the selected multi-element lane, not the single-element lane.
-- `10-04` now starts by proving the shipped multi-element benchmark path is physically credible before making a keep-or-replace decision for the selected lane.
+- The selected multi-element lane `high-lift-public` now passes its full public benchmark case on the shipped path, has matching `Ready` convergence evidence, and remains honestly `AwaitingPaired`.
+- Convergence readiness now keys on bounded fine-to-extra-fine drift; late non-monotonic trends remain visible in diagnostics, but they do not block readiness by themselves once the final refinement change is already inside tolerance.
 
 ### Pending Todos
 
@@ -71,14 +71,12 @@ None currently.
 
 ### Blockers/Concerns
 
-- The selected multi-element public benchmark lane still fails the public-reference tolerance envelope by a wide margin and does not yet carry matching `Ready` convergence evidence.
-- Current direct evidence: `high-lift-public` still returns `Stalled` at alphas `8`, `12`, and `16`, with `Cy` around `-2.63`, `-2.33`, and `-2.18` against references `3.12`, `3.575`, and `4.03`.
-- Delaying stall detection to `50` and `200` iterations and switching between `HighLiftGapAware` / `ValidationFarfield` plus `SstKOmega` / `StandardKOmega` did not clear the blocker; the lane still terminates as `ResidualPlateauDetected`.
-- The remaining Phase 10 risk is multi-element force-path credibility or deeper physics fidelity, not benchmark metadata or single-element readiness.
-- Promotion-target governance, candidate tuning, and single-element readiness are complete; `10-04` now explicitly starts with multi-body force-path credibility before any honest same-role replacement decision.
+- Phase 10 is no longer blocked on raw solver fidelity for the selected benchmark pair; both selected lanes are now passing and carry matching `Ready` convergence evidence.
+- The remaining Phase 10 work is governance-only: `10-05` must flip both selected lanes to `Blocking` together and freeze the paired gate semantics without leaving any one-sided promotion loophole.
+- Phase 11 still needs to harden the promoted blocking lanes against future regression drift after the paired flip lands.
 
 ## Session Continuity
 
-Last session: 2026-03-13 19:14 +02:00
-Stopped at: Re-planned `10-04` around multi-body credibility and honest same-role replacement fallback; next execution target is the revised 10-04 plan
+Last session: 2026-03-13 22:11 +02:00
+Stopped at: Completed `10-04`; next execution target is `10-05` to promote the ready single-element and multi-element lanes to `Blocking` together
 Resume file: None

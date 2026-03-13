@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Tests.TestSupport;
 
 namespace CustomFoilSolver.Numerics.Tests.Validation;
@@ -74,6 +75,29 @@ public sealed class ValidationBenchmarkBenchTests
             Assert.Equal(singleElementCase.ConditionMapping.RuntimeReferenceChordMeters, point.Conditions.ReferenceChordMeters, 12);
             Assert.NotNull(point.Outcome.Provenance);
             Assert.NotEmpty(point.Outcome.Evidence.ResidualHistory);
+        });
+    }
+
+    [Fact]
+    public void Selected_multi_element_report_only_lane_passes_with_converged_status_and_grouped_body_outputs()
+    {
+        var manifest = ValidationBenchmarkHarness.LoadManifest();
+        var harness = new ValidationBenchmarkHarness();
+        var multiElementCase = Assert.Single(manifest.Cases, candidate => candidate.CaseId == "high-lift-public");
+
+        var result = harness.RunCase(multiElementCase);
+
+        Assert.True(result.Passed);
+        Assert.Equal(ValidationBenchmarkGateMode.ReportOnly, result.BenchmarkCase.GateMode);
+        Assert.Equal(ValidationBenchmarkGateReasonCode.AwaitingPaired, result.BenchmarkCase.GateReasonCode);
+        Assert.All(result.Points, point =>
+        {
+            Assert.Equal(ValidationComparisonStatus.Passed, point.Status);
+            Assert.Equal(SolveTerminalStatus.Converged, point.Outcome.Status);
+            Assert.NotNull(point.ComparisonOutputs);
+            Assert.Equal(3, point.ComparisonOutputs!.CpByBody.Count);
+            Assert.True(point.ComparisonOutputs.Cy > 0.0);
+            Assert.True(point.ComparisonOutputs.Cx >= 0.0);
         });
     }
 
@@ -211,7 +235,7 @@ public sealed class ValidationBenchmarkBenchTests
     }
 
     [Fact]
-    public void Declared_blocking_cases_must_pass_while_report_only_cases_remain_diagnostic()
+    public void Declared_blocking_cases_must_pass_and_ready_report_only_cases_can_pass_without_claiming_blocking_authority()
     {
         var manifest = ValidationBenchmarkHarness.LoadManifest();
         var harness = new ValidationBenchmarkHarness();
@@ -224,11 +248,10 @@ public sealed class ValidationBenchmarkBenchTests
             .Select(harness.RunCase)
             .ToArray();
 
-        Assert.NotEmpty(reportOnlyResults);
         Assert.All(blockingResults, result => Assert.True(result.Passed, $"Blocking benchmark case '{result.BenchmarkCase.CaseId}' must pass its declared gate."));
-        Assert.Contains(
-            reportOnlyResults.SelectMany(result => result.Points),
-            point => point.Status != ValidationComparisonStatus.Passed);
+        Assert.All(
+            reportOnlyResults.Where(result => result.BenchmarkCase.GateReasonCode == ValidationBenchmarkGateReasonCode.AwaitingPaired),
+            result => Assert.True(result.Passed, $"Ready-but-held report-only case '{result.BenchmarkCase.CaseId}' must already pass before the final paired promotion."));
     }
 
     private static string RepoRoot()

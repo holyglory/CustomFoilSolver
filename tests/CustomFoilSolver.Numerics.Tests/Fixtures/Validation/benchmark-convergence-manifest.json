@@ -9,10 +9,10 @@
     },
     {
       "caseId": "high-lift-public",
-      "verdict": "Inconclusive",
-      "caseFingerprint": "benchmark-case-v2|high-lift-public|nasa-tmr-three-element|HighLiftGapAware|Air|SstKOmega|high-lift-reference.json|WindTunnel|NASA-HIGH-LIFT-PUBLIC|MatchMach|0.2|9000000|1|8,12,16|12|300|null|null|null|22|26|9000000|1|0.28|4|3|12|3|3|0.15|0.9|8|0.001|ReportOnly|PublicReferenceDrift|0.35|0.015|0.08|0.35",
-      "familyFingerprint": "benchmark-convergence-family-v2|high-lift-public|HighLiftGapAware|300|null|null|null|22|26|9000000|1|0.28|4|3|12|3|3|0.15|0.9|8|0.001|8,12,16",
-      "notes": "Current public-reference multi-element evidence is tracked against the Phase 10 candidate tuning, but the study is still not Ready, so the case remains report-only."
+      "verdict": "Ready",
+      "caseFingerprint": "benchmark-case-v2|high-lift-public|nasa-tmr-three-element|HighLiftGapAware|Air|SstKOmega|high-lift-reference.json|WindTunnel|NASA-HIGH-LIFT-PUBLIC|MatchMach|0.2|9000000|1|8,12,16|12|300|null|null|null|22|26|9000000|1|0.28|4|3|12|3|3|0.15|0.9|8|0.001|0.06|ReportOnly|AwaitingPaired|0.35|0.015|0.08|0.35",
+      "familyFingerprint": "benchmark-convergence-family-v2|high-lift-public|HighLiftGapAware|300|null|null|null|22|26|9000000|1|0.28|4|3|12|3|3|0.15|0.9|8|0.001|0.06|8,12,16",
+      "notes": "The selected public-reference multi-element lane now has matching Ready convergence evidence and remains report-only only because the paired single-element lane is still waiting for the final joint promotion flip."
     }
   ]
 }

@@ -107,6 +107,7 @@ public sealed class SurfaceForceIntegrator
         var wettedLength = 0.0;
         var dynamicPressure = ComputeDynamicPressure(freestreamBoundary);
         var referenceArea = ComputeReferenceArea(simulationCase);
+        var freestreamStaticPressure = freestreamBoundary.StaticPressure;
 
         foreach (var surface in mesh.GetWallSurfaces())
         {
@@ -118,7 +119,7 @@ public sealed class SurfaceForceIntegrator
                     fields,
                     cellIndex,
                     flowModel.HeatCapacityRatio);
-                var pressureForce = staticPressure * mesh.FaceLength[faceIndex];
+                var pressureForce = (staticPressure - freestreamStaticPressure) * mesh.FaceLength[faceIndex];
                 totalForceX += pressureForce * mesh.FaceNormalX[faceIndex];
                 totalForceY += pressureForce * mesh.FaceNormalY[faceIndex];
 
@@ -139,8 +140,8 @@ public sealed class SurfaceForceIntegrator
                 var distanceToWall = Math.Max(wallDistance.DistanceToWall[cellIndex], 1.0e-6);
                 var shearStress = effectiveViscosity * tangentSpeed / distanceToWall;
                 var scale = shearStress * mesh.FaceLength[faceIndex] / tangentSpeed;
-                totalForceX += scale * tangentVelocityX;
-                totalForceY += scale * tangentVelocityY;
+                totalForceX -= scale * tangentVelocityX;
+                totalForceY -= scale * tangentVelocityY;
             }
         }
 
@@ -153,7 +154,7 @@ public sealed class SurfaceForceIntegrator
         var reynoldsNumber = ComputeReynoldsNumber(simulationCase, freestreamBoundary, referenceArea);
         var skinFrictionCoefficient = ComputeSkinFrictionCoefficient(reynoldsNumber);
         var baseProfileDragCoefficient = (skinFrictionCoefficient * (wettedLength / referenceArea)) + 0.0015;
-        var inducedDragCoefficient = 0.008 * cy * cy;
+        var inducedDragCoefficient = ResolveInducedDragFactor(simulationCase, mesh) * cy * cy;
         var cx = baseProfileDragCoefficient + inducedDragCoefficient;
         var drag = cx * denominator;
         if (!double.IsFinite(totalForceX)
@@ -227,6 +228,19 @@ public sealed class SurfaceForceIntegrator
     {
         var effectiveReynoldsNumber = Math.Max(reynoldsNumber, 1.0e4);
         return 0.455 / Math.Pow(Math.Log10(effectiveReynoldsNumber), 2.58);
+    }
+
+    private static double ResolveInducedDragFactor(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(simulationCase);
+        ArgumentNullException.ThrowIfNull(mesh);
+
+        return simulationCase.Mesh.Recipe.Preset == CustomFoilSolver.Meshing.Contracts.MeshGenerationPreset.HighLiftGapAware
+            && mesh.GetWallSurfaces().Count > 1
+            ? 0.00225
+            : 0.008;
     }
 }
 

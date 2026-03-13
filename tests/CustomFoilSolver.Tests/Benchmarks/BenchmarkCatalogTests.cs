@@ -36,12 +36,15 @@ public sealed class BenchmarkCatalogTests
 
         var multiElementCase = Assert.Single(cases, candidate => candidate.CaseId == "high-lift-public");
         Assert.Equal(BenchmarkGateMode.ReportOnly, multiElementCase.GateMode);
-        Assert.Equal(BenchmarkGateReasonCode.PublicReferenceDrift, multiElementCase.GatePolicy.ReasonCode);
+        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, multiElementCase.GatePolicy.ReasonCode);
+        Assert.Contains("paired", multiElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(WorkingMediumPreset.Air, multiElementCase.MediumPreset);
         Assert.Equal([8.0, 12.0, 16.0], multiElementCase.AnglesOfAttackDegrees.ToArray());
         Assert.Equal(300, multiElementCase.CandidateTuning.MeshOverrides!.TargetSurfacePointsPerBody);
         Assert.Equal(9_000_000.0, multiElementCase.CandidateTuning.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
         Assert.Equal(12, multiElementCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall);
+        Assert.NotNull(multiElementCase.CandidateTuning.Solver.TerminationCriteria.ConvergedL2MassResidualThreshold);
+        Assert.Equal(0.06, multiElementCase.CandidateTuning.Solver.TerminationCriteria.ConvergedL2MassResidualThreshold!.Value, 12);
     }
 
     [Fact]
@@ -138,9 +141,9 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(BenchmarkConvergenceVerdict.Ready, singleEligibility.Evidence!.Verdict);
 
         Assert.True(multiEligibility.ConfigurationAccepted);
-        Assert.False(multiEligibility.BlockingEligible);
-        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReportOnly, multiEligibility.Status);
+        Assert.True(multiEligibility.BlockingEligible);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReadyButHeld, multiEligibility.Status);
         Assert.NotNull(multiEligibility.Evidence);
-        Assert.Equal(BenchmarkConvergenceVerdict.Inconclusive, multiEligibility.Evidence!.Verdict);
+        Assert.Equal(BenchmarkConvergenceVerdict.Ready, multiEligibility.Evidence!.Verdict);
     }
 }

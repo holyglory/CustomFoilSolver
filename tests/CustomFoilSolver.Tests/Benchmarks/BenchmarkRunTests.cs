@@ -71,6 +71,9 @@ public sealed class BenchmarkRunTests
         Assert.True(result.SetupAccepted);
         Assert.Equal("high-lift-public", result.BenchmarkCase.CaseId);
         Assert.Equal(BenchmarkGateMode.ReportOnly, result.GateMode);
+        Assert.False(result.BlocksAutomation);
+        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, result.GatePolicy.ReasonCode);
+        Assert.Contains("paired", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1.0, result.Conditions.ReferenceChordMeters, 12);
         Assert.Equal(3, result.Points.Count);
         Assert.Contains(progressUpdates, update => update.Stage == SolverProgressStage.ImportingGeometry);
@@ -79,18 +82,23 @@ public sealed class BenchmarkRunTests
 
         Assert.All(result.Points, point =>
         {
-            Assert.Equal(BenchmarkObservedStatus.Stalled, point.ActualStatus);
+            Assert.Equal(BenchmarkObservedStatus.Converged, point.ActualStatus);
             Assert.NotNull(point.ComparisonOutputs);
             Assert.Equal(3, point.ComparisonOutputs!.CpByBody.Count);
-            Assert.Equal(
-                result.BenchmarkCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall,
-                point.Outcome!.Evidence.Termination.TriggerIteration);
-            Assert.Contains(point.Status, new[]
-            {
-                BenchmarkPointReviewStatus.Passed,
-                BenchmarkPointReviewStatus.ToleranceExceeded,
-            });
+            Assert.Equal(point.Reference.ExpectedRuntimeStatus, point.Outcome!.Status);
+            Assert.InRange(
+                point.Outcome!.Evidence.Termination.TriggerIteration,
+                result.BenchmarkCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeConvergence,
+                result.BenchmarkCase.IterationCap);
+            Assert.Equal(BenchmarkPointReviewStatus.Passed, point.Status);
+            Assert.True(point.Cy.RuntimeValue > 0.0);
+            Assert.True(point.Cx.RuntimeValue >= 0.0);
         });
+
+        Assert.True(result.Passed);
+        Assert.Equal(0, result.ToleranceExceededPointCount);
+        Assert.Equal(0, result.RuntimeStatusProblemCount);
+        Assert.Equal(0, result.FailedPointCount);
     }
 
     [Fact]

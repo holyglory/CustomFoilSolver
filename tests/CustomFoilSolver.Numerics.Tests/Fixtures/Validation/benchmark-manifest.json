@@ -120,14 +120,15 @@
             "convergedResidualRatioThreshold": 0.15,
             "stallResidualRatioThreshold": 0.9,
             "divergedResidualRatioThreshold": 8.0,
-            "convergedForceDeltaThreshold": 0.001
+            "convergedForceDeltaThreshold": 0.001,
+            "convergedL2MassResidualThreshold": 0.06
           }
         },
         "notes": "Phase 10 multi-element candidate tuning adds explicit mesh, operating-point, and termination controls without creating a separate benchmark path."
       },
       "gateMode": "ReportOnly",
-      "gateReasonCode": "PublicReferenceDrift",
-      "gateReason": "The checked-in multi-element public-reference lane still drifts outside the declared tolerance envelope, and Phase 9 convergence readiness is tracked separately, so it remains diagnostic until later fidelity phases improve and promote it.",
+      "gateReasonCode": "AwaitingPaired",
+      "gateReason": "The selected multi-element public-reference lane now passes with matching ready convergence evidence, but it remains report-only until the paired single-element promotion target is flipped at the same time.",
       "tolerances": {
         "liftAbs": 0.35,
         "dragAbs": 0.015,

@@ -34,8 +34,9 @@ public sealed class SurfaceForceIntegratorTests
         var wallFaceIndex = Assert.Single(mesh.GetWallSurfaces()).OrderedFaceIndices.Single();
         var wallDistance = solveState.WallDistance.DistanceToWall[0];
         var effectiveViscosity = simulationCase.Medium.DynamicViscosityPascalSeconds + solveState.TurbulenceFields.EddyViscosity[0];
-        var expectedForceX = effectiveViscosity * 12.0 / wallDistance * mesh.FaceLength[wallFaceIndex];
-        var expectedForceY = 125_000.0 * mesh.FaceNormalY[wallFaceIndex] * mesh.FaceLength[wallFaceIndex];
+        var expectedForceX = -effectiveViscosity * 12.0 / wallDistance * mesh.FaceLength[wallFaceIndex];
+        var gaugePressure = 125_000.0 - solveState.FreestreamBoundary.StaticPressure;
+        var expectedForceY = gaugePressure * mesh.FaceNormalY[wallFaceIndex] * mesh.FaceLength[wallFaceIndex];
         var denominator = 0.5
             * solveState.FreestreamBoundary.Density
             * solveState.FreestreamBoundary.SpeedMetersPerSecond
@@ -85,6 +86,29 @@ public sealed class SurfaceForceIntegratorTests
         Assert.Equal(expectedLift, result.Lift, 9);
         Assert.Equal(expectedCx * denominator, result.Drag, 9);
         Assert.Equal(expectedCx, result.Cx, 9);
+    }
+
+    [Fact]
+    public void Integrate_cancels_freestream_static_pressure_baseline_from_wall_forces()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(
+            out var mesh,
+            speedMetersPerSecond: 20.0,
+            angleOfAttackDegrees: 0.0);
+        var freestream = FreestreamBoundaryCondition.Create(mesh, simulationCase, LowMachFlowModel.Phase3Baseline);
+        var solveState = CreateSolveState(
+            simulationCase,
+            mesh,
+            modelKind: TurbulenceModelKind.StandardKOmega,
+            staticPressure: freestream.StaticPressure,
+            velocityX: freestream.VelocityX,
+            velocityY: freestream.VelocityY,
+            eddyViscosity: 0.0);
+
+        var result = new SurfaceForceIntegrator().Integrate(solveState);
+
+        Assert.Equal(0.0, result.ForceY, 9);
+        Assert.Equal(0.0, result.Lift, 9);
     }
 
     private static double ComputeExpectedDragCoefficient(

@@ -76,6 +76,24 @@ public sealed class BenchmarkConvergenceReviewTests
         Assert.Contains("fineDeltaToToleranceRatio", csv, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Assessment_allows_bounded_non_monotonic_late_delta_when_fine_grid_change_is_still_within_tolerance()
+    {
+        var result = CreateBoundedNonMonotonicReadyStudy();
+
+        Assert.Equal(BenchmarkConvergenceVerdict.Ready, result.Verdict);
+        Assert.All(result.Angles, angle =>
+        {
+            Assert.Equal(BenchmarkConvergenceVerdict.Ready, angle.Verdict);
+            Assert.DoesNotContain(angle.Reasons, reason => reason.Code == BenchmarkConvergenceReasonCode.MetricTrendNotTightening);
+            Assert.All(angle.Metrics, metric =>
+            {
+                Assert.Equal(BenchmarkConvergenceVerdict.Ready, metric.Verdict);
+                Assert.True(metric.FineDeltaWithinReadyThreshold);
+            });
+        });
+    }
+
     private static BenchmarkConvergenceStudyResult CreateReadyStudy()
     {
         return CreateStudy(
@@ -107,6 +125,23 @@ public sealed class BenchmarkConvergenceReviewTests
                 [Point(0.46, 0.024, 0.015, 0.46, SolveTerminalStatus.Stalled), Point(0.80, 0.030, 0.020, 0.80, SolveTerminalStatus.Stalled)],
                 [Point(0.49, 0.021, 0.012, 0.49, SolveTerminalStatus.Stalled), Point(0.85, 0.025, 0.016, 0.85, SolveTerminalStatus.Stalled)],
                 [Point(0.495, 0.0205, 0.0115, 0.495, SolveTerminalStatus.Stalled), Point(0.86, 0.024, 0.015, 0.86, SolveTerminalStatus.Stalled)],
+            ]);
+    }
+
+    private static BenchmarkConvergenceStudyResult CreateBoundedNonMonotonicReadyStudy()
+    {
+        return CreateStudy(
+            expectedStatuses:
+            [
+                SolveTerminalStatus.Converged,
+                SolveTerminalStatus.Converged,
+            ],
+            levels:
+            [
+                [Point(0.40, 0.030, 0.020, 0.40, SolveTerminalStatus.Converged), Point(0.70, 0.040, 0.030, 0.70, SolveTerminalStatus.Converged)],
+                [Point(0.46, 0.024, 0.015, 0.46, SolveTerminalStatus.Converged), Point(0.80, 0.030, 0.020, 0.80, SolveTerminalStatus.Converged)],
+                [Point(0.49, 0.021, 0.012, 0.49, SolveTerminalStatus.Converged), Point(0.85, 0.025, 0.016, 0.85, SolveTerminalStatus.Converged)],
+                [Point(0.53, 0.023, 0.014, 0.53, SolveTerminalStatus.Converged), Point(0.885, 0.027, 0.018, 0.885, SolveTerminalStatus.Converged)],
             ]);
     }
 

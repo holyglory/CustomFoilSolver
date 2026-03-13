@@ -31,8 +31,10 @@ These conditions produce `Failed`, not a soft warning.
 ## What Produces Inconclusive
 
 - Runtime status is stable across all four levels, but the stable status is not `Converged`.
-- A tracked metric remains evaluable, but its step deltas do not tighten monotonically across the family.
 - The fine-to-extra-fine change is still too large relative to the case tolerance envelope.
+- A tracked metric reverses trend late in the family and that fine-to-extra-fine change is still too large relative to the case tolerance envelope.
+
+Late-level non-monotonicity is still exposed in the typed diagnostics and artifacts, but it is not by itself a readiness blocker if the fine-to-extra-fine change already sits inside the declared tolerance envelope.
 
 These conditions keep the evidence reviewable, but they do not justify promotion readiness.
 

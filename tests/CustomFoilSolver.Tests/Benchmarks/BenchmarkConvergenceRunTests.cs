@@ -64,13 +64,22 @@ public sealed class BenchmarkConvergenceRunTests
         var result = await solver.RunBenchmarkConvergenceAsync("high-lift-public", progress);
 
         Assert.Equal("high-lift-public", result.CaseId);
+        Assert.Equal(BenchmarkConvergenceVerdict.Ready, result.Verdict);
         Assert.Equal(4, result.Levels.Count);
+        Assert.All(result.Angles, angle =>
+        {
+            Assert.Equal(BenchmarkConvergenceVerdict.Ready, angle.Verdict);
+            Assert.True(angle.RuntimeStatusStable);
+            Assert.Equal(BenchmarkObservedStatus.Converged, angle.StableRuntimeStatus);
+        });
         Assert.All(result.Levels, level =>
         {
             Assert.True(level.CaseResult.SetupAccepted);
             Assert.Equal(3, level.Points.Count);
             Assert.All(level.Points, point =>
             {
+                Assert.Equal(BenchmarkObservedStatus.Converged, point.ActualStatus);
+                Assert.Equal(BenchmarkPointReviewStatus.Passed, point.Status);
                 Assert.NotNull(point.ComparisonOutputs);
                 Assert.Equal(3, point.ComparisonOutputs!.CpByBody.Count);
             });

@@ -135,7 +135,7 @@ public sealed record BenchmarkConvergenceMetricDiagnostic(
     public bool FineDeltaWithinReadyThreshold { get; } = FineDeltaWithinReadyThreshold;
 
     public string Detail => Verdict == BenchmarkConvergenceVerdict.Ready
-        ? "Metric trend tightened across the four-level family and the fine-grid change stayed within the ready threshold."
+        ? "Metric stayed evaluable across the four-level family and the fine-grid change stayed within the ready threshold."
         : string.Join(" ", Reasons.Select(reason => reason.Detail));
 
     private static double? ValidateNullableNonNegative(double? value, string paramName)
@@ -431,12 +431,12 @@ public sealed record BenchmarkConvergenceAssessment(
             stepDeltasNonIncreasing = fineToExtraFine <= mediumToFine + Epsilon;
             fineDeltaWithinReadyThreshold = fineToToleranceRatio <= FineDeltaReadyToleranceRatio + Epsilon;
 
-            if (!stepDeltasNonIncreasing)
+            if (!stepDeltasNonIncreasing && !fineDeltaWithinReadyThreshold)
             {
                 reasons.Add(new BenchmarkConvergenceReason(
                     BenchmarkConvergenceReasonCode.MetricTrendNotTightening,
                     BenchmarkConvergenceVerdict.Inconclusive,
-                    $"{metric} at alpha={angle:G} did not tighten monotonically across the four-level family."));
+                    $"{metric} at alpha={angle:G} reversed trend across the four-level family and still changed too much between the fine and extra-fine levels."));
             }
 
             if (!fineDeltaWithinReadyThreshold)

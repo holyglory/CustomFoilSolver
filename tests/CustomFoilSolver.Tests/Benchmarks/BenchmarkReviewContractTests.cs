@@ -60,11 +60,16 @@ public sealed class BenchmarkReviewContractTests
 
         Assert.Equal(result.GateMode.ToString(), jsonRoot.GetProperty("gateMode").GetString());
         Assert.Equal(result.GatePolicy.ReasonCode.ToString(), jsonRoot.GetProperty("gateReasonCode").GetString());
+        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, result.GatePolicy.ReasonCode);
+        Assert.True(result.Passed);
+        Assert.Equal(0, result.ToleranceExceededPointCount);
+        Assert.Equal(0, result.RuntimeStatusProblemCount);
         Assert.Equal(result.Points.Count, jsonRoot.GetProperty("points").GetArrayLength());
         Assert.True(jsonRoot.GetProperty("points")[0].GetProperty("metrics").TryGetProperty("lift", out _));
         Assert.Contains("Gate Reason", markdown, StringComparison.Ordinal);
         Assert.Contains("Remaining Margin", markdown, StringComparison.Ordinal);
         Assert.Contains("report-only", markdown, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("paired", markdown, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("gateReasonCode", csv, StringComparison.Ordinal);
         Assert.Contains("liftRemainingMargin", csv, StringComparison.Ordinal);
     }
