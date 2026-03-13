@@ -59,13 +59,14 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. User can rely on at least one single-element public-reference benchmark case that passes as a `Blocking` automated gate.
   2. User can rely on at least one multi-element public-reference benchmark case that passes as a `Blocking` automated gate.
-**Plans**: 4 plans
+**Plans**: 5 plans
 
 Plans:
 - [x] `10-01-PLAN.md` - Add promotion-target governance and paired-hold gate semantics
-- [ ] `10-02-PLAN.md` - Make the selected single-element lane promotion-ready on the real benchmark and convergence path
-- [ ] `10-03-PLAN.md` - Make the selected multi-element lane promotion-ready on the real benchmark and convergence path
-- [ ] `10-04-PLAN.md` - Promote both selected ready lanes to `Blocking` together and freeze the paired gate contract
+- [ ] `10-02-PLAN.md` - Add convergence-capable benchmark candidate tuning and honest runtime termination behavior before lane-level promotion
+- [ ] `10-03-PLAN.md` - Make the selected single-element lane genuinely promotion-ready or replace it honestly if evidence demands it
+- [ ] `10-04-PLAN.md` - Make the selected multi-element lane genuinely promotion-ready or replace it honestly if evidence demands it
+- [ ] `10-05-PLAN.md` - Promote both selected ready lanes to `Blocking` together and freeze the paired gate contract
 
 ### Phase 11: Blocking Gate Stability
 **Goal**: Users can rely on promoted blocking lanes staying dependable as solver changes continue.
@@ -83,5 +84,5 @@ Plans:
 | 1-7 | v1.0 MVP | 30/30 | Complete | 2026-03-12 |
 | 8. Benchmark Promotion Contract | v1.1 Fidelity | 3/3 | Complete | 2026-03-12 |
 | 9. Convergence Evidence | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
-| 10. Promoted Case Fidelity | v1.1 Fidelity | 1/4 | In Progress | - |
+| 10. Promoted Case Fidelity | v1.1 Fidelity | 1/5 | In Progress | - |
 | 11. Blocking Gate Stability | v1.1 Fidelity | 0/TBD | Not started | - |
