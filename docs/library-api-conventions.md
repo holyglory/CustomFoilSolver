@@ -110,6 +110,27 @@ Current shipped public-reference cases remain `ReportOnly`. A point can still re
 
 `BenchmarkArtifactWriter` is the optional projection layer for benchmark review artifacts. JSON, Markdown, and CSV outputs are derived from the same `BenchmarkCaseRunResult` payload rather than recomputing gate semantics in a second reporting path.
 
+## Phase 9 Convergence Surface
+
+`ICustomFoilSolver.RunBenchmarkConvergenceAsync(...)` is the additive host entrypoint for benchmark convergence evidence. Callers still pass only the shipped benchmark `caseId`; the library derives the strict four-level family from the source-owned benchmark catalog and returns one `BenchmarkConvergenceStudyResult`.
+
+The convergence result keeps both raw and reviewed evidence visible:
+
+- `Levels` preserve the level-by-level execution payload, mesh fingerprint, cell count, and point reviews.
+- `Verdict` and `Reasons` provide the compact case-level readiness decision.
+- `Angles` expose per-angle runtime-status stability and metric diagnostics.
+- `Metrics` expose one cross-angle summary each for `Lift`, `Drag`, `Cx`, and `Cy`.
+
+Phase 9 readiness stays intentionally narrow:
+
+- `Ready` means candidate for later promotion review only.
+- `Inconclusive` means the study is reviewable but not promotion-grade.
+- `Failed` means the study does not provide trustworthy convergence evidence.
+
+`Ready` does not automatically promote any benchmark case to `Blocking`.
+
+`BenchmarkConvergenceArtifactWriter` is the optional projection layer for convergence review outputs. JSON, Markdown, CSV, and SVG plots are derived from the same `BenchmarkConvergenceStudyResult` payload rather than recalculating verdict semantics in a second reporting path.
+
 ## Progress Semantics
 
 Progress remains milestone-based. Sweep point updates carry both request-order metadata (`SweepPointIndex`, `SweepPointCount`, `AngleOfAttackDegrees`) and execution-order metadata (`SweepExecutionIndex`, `SweepAttemptNumber`) so sorted execution, retries, and warm-start path dependence are visible during long-running sweeps.

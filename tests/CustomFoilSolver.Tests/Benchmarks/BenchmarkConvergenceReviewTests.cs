@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CustomFoilSolver.Benchmarks;
 using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Cases.Diagnostics;
@@ -40,6 +41,39 @@ public sealed class BenchmarkConvergenceReviewTests
             Assert.Equal(BenchmarkObservedStatus.Stalled, angle.StableRuntimeStatus);
             Assert.Equal(BenchmarkConvergenceVerdict.Inconclusive, angle.Verdict);
         });
+    }
+
+    [Fact]
+    public void Artifact_writer_projects_ready_study_into_synchronized_files()
+    {
+        var result = CreateReadyStudy();
+        var writer = new BenchmarkConvergenceArtifactWriter();
+        var outputRoot = Path.Combine(
+            Path.GetTempPath(),
+            "CustomFoilSolver.BenchmarkConvergenceContracts",
+            Guid.NewGuid().ToString("N"));
+
+        var artifacts = writer.WriteStudyArtifacts(result, outputRoot);
+
+        Assert.True(File.Exists(artifacts.JsonSummaryPath));
+        Assert.True(File.Exists(artifacts.MarkdownReportPath));
+        Assert.True(File.Exists(artifacts.CsvPath));
+        Assert.Equal(4, artifacts.PlotPaths.Count);
+        Assert.All(artifacts.PlotPaths, path => Assert.True(File.Exists(path)));
+        Assert.Equal(result.Levels.Count, artifacts.LevelCount);
+        Assert.Equal(result.Angles.Count, artifacts.AngleCount);
+
+        var jsonRoot = JsonDocument.Parse(File.ReadAllText(artifacts.JsonSummaryPath)).RootElement;
+        var markdown = File.ReadAllText(artifacts.MarkdownReportPath);
+        var csv = File.ReadAllText(artifacts.CsvPath);
+
+        Assert.Equal(result.Verdict.ToString(), jsonRoot.GetProperty("verdict").GetString());
+        Assert.Equal(result.Angles.Count, jsonRoot.GetProperty("angles").GetArrayLength());
+        Assert.Equal(result.Metrics.Count, jsonRoot.GetProperty("metrics").GetArrayLength());
+        Assert.Contains("candidate for promotion", markdown, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Per-Angle Diagnostics", markdown, StringComparison.Ordinal);
+        Assert.Contains("fineToExtraFineAbsDelta", csv, StringComparison.Ordinal);
+        Assert.Contains("fineDeltaToToleranceRatio", csv, StringComparison.Ordinal);
     }
 
     private static BenchmarkConvergenceStudyResult CreateReadyStudy()
