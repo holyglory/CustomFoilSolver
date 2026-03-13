@@ -24,11 +24,13 @@ public sealed class BenchmarkCatalog
     };
 
     private readonly Lazy<IReadOnlyList<BenchmarkCaseDefinition>> cases;
+    private readonly Lazy<IReadOnlyList<BenchmarkConvergenceEvidenceEntry>> convergenceEvidence;
     private readonly Lazy<IReadOnlyList<GeometryFixtureDefinition>> geometryFixtures;
 
     public BenchmarkCatalog()
     {
         cases = new Lazy<IReadOnlyList<BenchmarkCaseDefinition>>(LoadCasesCore);
+        convergenceEvidence = new Lazy<IReadOnlyList<BenchmarkConvergenceEvidenceEntry>>(LoadConvergenceEvidenceCore);
         geometryFixtures = new Lazy<IReadOnlyList<GeometryFixtureDefinition>>(LoadGeometryFixturesCore);
     }
 
@@ -49,11 +51,7 @@ public sealed class BenchmarkCatalog
         ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
 
         var benchmarkCase = GetCase(caseId);
-        var familyFingerprint = BenchmarkConvergenceFingerprint.Create(
-            "benchmark-convergence-family-v1",
-            benchmarkCase.CaseId,
-            benchmarkCase.MeshPreset.ToString(),
-            string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)));
+        var familyFingerprint = CreateFamilyFingerprint(benchmarkCase);
 
         return new BenchmarkConvergenceStudyDefinition(
             benchmarkCase.CaseId,
@@ -61,6 +59,13 @@ public sealed class BenchmarkCatalog
             benchmarkCase.AnglesOfAttackDegrees.ToArray(),
             familyFingerprint,
             CreateConvergenceLevels(benchmarkCase, familyFingerprint));
+    }
+
+    public BenchmarkPromotionEligibility GetPromotionEligibility(string caseId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
+
+        return EvaluatePromotionEligibility(GetCase(caseId));
     }
 
     public BenchmarkReferenceData LoadReferenceData(BenchmarkCaseDefinition benchmarkCase)
@@ -142,9 +147,28 @@ public sealed class BenchmarkCatalog
     private IReadOnlyList<BenchmarkCaseDefinition> LoadCasesCore()
     {
         var manifest = DeserializeResource<CatalogManifest>($"{ValidationResourcePrefix}.benchmark-manifest.json");
-        return manifest.Cases
+        var benchmarkCases = manifest.Cases
             .Select(MapCaseDefinition)
             .ToArray();
+
+        foreach (var benchmarkCase in benchmarkCases)
+        {
+            var eligibility = EvaluatePromotionEligibility(benchmarkCase);
+            if (!eligibility.ConfigurationAccepted)
+            {
+                throw new InvalidOperationException(
+                    $"Benchmark case '{benchmarkCase.CaseId}' is configured as {benchmarkCase.GateMode}, but {eligibility.Detail}");
+            }
+        }
+
+        return benchmarkCases;
+    }
+
+    private IReadOnlyList<BenchmarkConvergenceEvidenceEntry> LoadConvergenceEvidenceCore()
+    {
+        var manifest = DeserializeResource<BenchmarkConvergenceEvidenceManifest>(
+            $"{ValidationResourcePrefix}.benchmark-convergence-manifest.json");
+        return manifest.Cases.ToArray();
     }
 
     private IReadOnlyList<GeometryFixtureDefinition> LoadGeometryFixturesCore()
@@ -338,5 +362,60 @@ public sealed class BenchmarkCatalog
                 definition.GateReasonCode,
                 definition.GateReason),
             definition.Tolerances);
+    }
+
+    private BenchmarkPromotionEligibility EvaluatePromotionEligibility(BenchmarkCaseDefinition benchmarkCase)
+    {
+        var caseFingerprint = CreateCaseFingerprint(benchmarkCase);
+        var familyFingerprint = CreateFamilyFingerprint(benchmarkCase);
+        var evidence = convergenceEvidence.Value
+            .SingleOrDefault(candidate => string.Equals(candidate.CaseId, benchmarkCase.CaseId, StringComparison.Ordinal));
+
+        return BenchmarkPromotionEligibility.Evaluate(
+            benchmarkCase,
+            caseFingerprint,
+            familyFingerprint,
+            evidence);
+    }
+
+    internal static string CreateCaseFingerprint(BenchmarkCaseDefinition benchmarkCase)
+    {
+        ArgumentNullException.ThrowIfNull(benchmarkCase);
+
+        return string.Join(
+            "|",
+            "benchmark-case-v1",
+            benchmarkCase.CaseId,
+            benchmarkCase.GeometryCase,
+            benchmarkCase.MeshPreset,
+            benchmarkCase.MediumPreset,
+            benchmarkCase.ModelKind,
+            benchmarkCase.ReferenceDataPath,
+            benchmarkCase.ReferenceSource.Kind,
+            benchmarkCase.ReferenceSource.SourceId,
+            benchmarkCase.ConditionMapping.SpeedPolicy,
+            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.ConditionMapping.PublishedMachNumber),
+            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.ConditionMapping.PublishedReynoldsNumber),
+            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.ConditionMapping.RuntimeReferenceChordMeters),
+            string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)),
+            benchmarkCase.IterationCap.ToString(),
+            benchmarkCase.GateMode.ToString(),
+            benchmarkCase.GatePolicy.ReasonCode.ToString(),
+            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.LiftAbs),
+            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.DragAbs),
+            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.CxAbs),
+            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.CyAbs));
+    }
+
+    internal static string CreateFamilyFingerprint(BenchmarkCaseDefinition benchmarkCase)
+    {
+        ArgumentNullException.ThrowIfNull(benchmarkCase);
+
+        return string.Join(
+            "|",
+            "benchmark-convergence-family-v1",
+            benchmarkCase.CaseId,
+            benchmarkCase.MeshPreset,
+            string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)));
     }
 }

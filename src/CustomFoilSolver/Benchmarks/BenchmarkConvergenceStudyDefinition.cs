@@ -73,6 +73,6 @@ internal static class BenchmarkConvergenceFingerprint
 
     public static string FormatDouble(double value)
     {
-        return value.ToString("G17", CultureInfo.InvariantCulture);
+        return value.ToString("R", CultureInfo.InvariantCulture);
     }
 }

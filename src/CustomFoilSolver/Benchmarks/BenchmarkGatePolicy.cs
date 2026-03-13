@@ -32,4 +32,6 @@ public sealed record BenchmarkGatePolicy(
         : Reason;
 
     public bool BlocksAutomation => Mode == BenchmarkGateMode.Blocking;
+
+    public bool RequiresConvergenceEvidence => Mode == BenchmarkGateMode.Blocking;
 }
