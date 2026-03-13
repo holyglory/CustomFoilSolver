@@ -32,6 +32,18 @@ public sealed class BenchmarkCatalogTests
     }
 
     [Fact]
+    public void LoadPromotionTargets_returns_the_current_selected_single_and_multi_element_pair()
+    {
+        var catalog = new BenchmarkCatalog();
+
+        var targets = catalog.LoadPromotionTargets();
+
+        Assert.Equal(2, targets.Count);
+        Assert.Contains(targets, target => target.Role == BenchmarkPromotionRole.SingleElement && target.SelectedCaseId == "naca0012-tmr-wt");
+        Assert.Contains(targets, target => target.Role == BenchmarkPromotionRole.MultiElement && target.SelectedCaseId == "high-lift-public");
+    }
+
+    [Fact]
     public void LoadReferenceData_preserves_point_level_source_reference_and_gate_alignment()
     {
         var catalog = new BenchmarkCatalog();

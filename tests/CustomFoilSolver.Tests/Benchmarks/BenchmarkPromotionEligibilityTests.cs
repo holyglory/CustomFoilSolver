@@ -104,7 +104,36 @@ public sealed class BenchmarkPromotionEligibilityTests
         Assert.Equal(BenchmarkPromotionEligibilityStatus.Eligible, eligibility.Status);
     }
 
-    private static BenchmarkCaseDefinition CreateCase(BenchmarkGateMode gateMode)
+    [Fact]
+    public void Report_only_case_with_ready_evidence_and_paired_hold_reason_is_ready_but_held()
+    {
+        var benchmarkCase = CreateCase(
+            BenchmarkGateMode.ReportOnly,
+            BenchmarkGateReasonCode.AwaitingPaired,
+            "Single-element lane is ready, but the paired multi-element lane is not ready yet.");
+        var evidence = new BenchmarkConvergenceEvidenceEntry(
+            benchmarkCase.CaseId,
+            BenchmarkConvergenceVerdict.Ready,
+            "case-fingerprint",
+            "family-fingerprint",
+            "Ready evidence.");
+
+        var eligibility = BenchmarkPromotionEligibility.Evaluate(
+            benchmarkCase,
+            "case-fingerprint",
+            "family-fingerprint",
+            evidence);
+
+        Assert.True(eligibility.ConfigurationAccepted);
+        Assert.True(eligibility.BlockingEligible);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReadyButHeld, eligibility.Status);
+        Assert.Contains("paired", eligibility.Detail, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static BenchmarkCaseDefinition CreateCase(
+        BenchmarkGateMode gateMode,
+        BenchmarkGateReasonCode? reasonCode = null,
+        string? reason = null)
     {
         return new BenchmarkCaseDefinition(
             "synthetic-case",
@@ -132,12 +161,12 @@ public sealed class BenchmarkPromotionEligibilityTests
             IterationCap: 8,
             new BenchmarkGatePolicy(
                 gateMode,
-                gateMode == BenchmarkGateMode.Blocking
+                reasonCode ?? (gateMode == BenchmarkGateMode.Blocking
                     ? BenchmarkGateReasonCode.BlockingCriteriaSatisfied
-                    : BenchmarkGateReasonCode.AwaitingConvergenceEvidence,
-                gateMode == BenchmarkGateMode.Blocking
+                    : BenchmarkGateReasonCode.AwaitingConvergenceEvidence),
+                reason ?? (gateMode == BenchmarkGateMode.Blocking
                     ? "Synthetic blocking gate."
-                    : "Synthetic report-only gate."),
+                    : "Synthetic report-only gate.")),
             new BenchmarkMetricTolerances(0.1, 0.01, 0.01, 0.1));
     }
 }

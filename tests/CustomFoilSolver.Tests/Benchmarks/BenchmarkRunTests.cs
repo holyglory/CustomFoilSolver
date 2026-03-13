@@ -27,7 +27,11 @@ public sealed class BenchmarkRunTests
         Assert.All(result.Points, point =>
         {
             Assert.Equal(BenchmarkObservedStatus.Stalled, point.ActualStatus);
-            Assert.Equal(BenchmarkPointReviewStatus.ToleranceExceeded, point.Status);
+            Assert.Contains(point.Status, new[]
+            {
+                BenchmarkPointReviewStatus.Passed,
+                BenchmarkPointReviewStatus.ToleranceExceeded,
+            });
             Assert.IsType<SingleCaseSolveResult.Completed>(point.Result);
             Assert.NotNull(point.Outcome);
             Assert.NotNull(point.ComparisonOutputs);
@@ -38,7 +42,15 @@ public sealed class BenchmarkRunTests
             Assert.True(point.Drag.Evaluated);
             Assert.True(point.Cx.Evaluated);
             Assert.True(point.Cy.Evaluated);
+            Assert.NotNull(point.ComparisonOutputs);
+            Assert.Equal(point.ComparisonOutputs!.Cy, point.Lift.RuntimeValue!.Value, 12);
+            Assert.Equal(point.ComparisonOutputs.Cx, point.Drag.RuntimeValue!.Value, 12);
+            Assert.Equal(point.Reference.Drag, point.Reference.Cx, 12);
+            Assert.Equal(point.Reference.Lift, point.Reference.Cy, 12);
         });
+
+        Assert.False(result.Passed);
+        Assert.True(result.ToleranceExceededPointCount > 0);
     }
 
     [Fact]

@@ -5,7 +5,9 @@ Phase 5 established benchmark trust in an offline validation lane. Phase 8 promo
 - Wind-tunnel or other public experimental references are preferred whenever they exist for a benchmark lane.
 - XFoil-style fallbacks are allowed only when experimental data is absent, and the chosen source kind must stay explicit in the manifest, reference fixture, and generated reports.
 - Benchmark manifests are semantic. Each case declares its source pedigree, geometry fixture, mesh preset, turbulence model, angle list, tolerance bands, and the published operating conditions it is trying to represent.
+- Promotion target selection is source-owned in `benchmark-promotion-manifest.json`. Phase 10 keeps exactly one selected single-element lane and one selected multi-element lane in scope, even if a last-resort replacement is approved later.
 - Each checked-in reference point records point-level provenance in Git: the public source identifier, citation, URL, the exact table/figure region that was transcribed, and extraction notes explaining any interpolation or coefficient-frame conversion.
+- Public reference `Lift` and `Drag` values are coefficient-space `Cl`/`Cd` anchors. Raw runtime `SingleRunResult.Lift` and `.Drag` remain dimensional forces, so benchmark comparisons use the runtime coefficient fields rather than reinterpreting the single-run result contract.
 - Published `Mach`, `Re`, and `alpha` inputs must be mapped explicitly into the runtime case surface. The manifest records the chosen speed-lock policy, runtime reference chord, and notes explaining which published quantity was preserved exactly.
 - Benchmark cases reuse the existing test-side geometry import, meshing, and `SimulationCase` creation path. Phase 5 does not add a public sweep API.
 - Every benchmark case declares a `gateMode` plus explicit gate rationale (`gateReasonCode` and `gateReason`). `Blocking` means the case is trusted enough to fail automation whenever the benchmark case result is false. `ReportOnly` means the case still emits the same comparison payload and artifacts, but it does not claim merge-blocking authority yet.
@@ -23,6 +25,7 @@ Phase 5 established benchmark trust in an offline validation lane. Phase 8 promo
 - Phase 8 defines the benchmark-promotion contract, not the proof that a case deserves promotion. Convergence evidence remains Phase 9 work, and solver-fidelity promotion remains Phase 10 work.
 - Phase 9 adds a companion `benchmark-convergence-manifest.json` contract. Any future case that claims `Blocking` authority must have matching, current, `Ready` convergence evidence keyed to the benchmark case fingerprint and convergence-family fingerprint.
 - Report-only cases may still carry tracked convergence evidence entries, but those entries do not by themselves change the gate mode.
+- `AwaitingPaired` is the honest report-only reason for a lane that already has matching ready convergence evidence but is still held until the paired lane is also ready to promote.
 - Semantic regression drift against repo fixtures and public-reference validation drift are related but distinct. The benchmark bench is for public-reference trust checks, not a replacement for lower-level semantic regression coverage.
 - Benchmark artifacts live under test output directories and tooling outputs, not inside runtime DTOs.
 - Each gating run emits four sibling artifacts from the same comparison payload: JSON summary, Markdown report, CSV table, and paired-polar SVG.
