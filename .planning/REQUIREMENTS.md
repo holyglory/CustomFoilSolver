@@ -9,8 +9,8 @@ Requirements for milestone `v1.2 Visualization`.
 
 ### Field Export
 
-- [ ] **VIS-01**: User can export cell-centered flow fields for a solved case, including at least velocity components, speed magnitude, pressure, `k`, and `omega`
-- [ ] **VIS-02**: User can write those fields to a stable post-processing format suitable for external visualization tools
+- [x] **VIS-01**: User can export cell-centered flow fields for a solved case, including at least velocity components, speed magnitude, pressure, `k`, and `omega`
+- [x] **VIS-02**: User can write those fields to a stable post-processing format suitable for external visualization tools
 
 ### Surface And Review Artifacts
 
@@ -52,8 +52,8 @@ Deferred beyond milestone `v1.2`.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| VIS-01 | Phase 12 | Pending |
-| VIS-02 | Phase 12 | Pending |
+| VIS-01 | Phase 12 | Complete |
+| VIS-02 | Phase 12 | Complete |
 | VIS-03 | Phase 13 | Pending |
 | VIS-04 | Phase 13 | Pending |
 | VIS-05 | Phase 14 | Pending |

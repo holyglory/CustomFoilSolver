@@ -12,6 +12,7 @@ using CustomFoilSolver.Numerics.Solvers;
 using CustomFoilSolver.Polar;
 using CustomFoilSolver.Pipeline;
 using CustomFoilSolver.Progress;
+using CustomFoilSolver.Visualization;
 
 namespace CustomFoilSolver.Services;
 
@@ -57,6 +58,19 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
 
         return Task.Run(
             () => RunPolarCore(request, progress, cancellationToken),
+            cancellationToken);
+    }
+
+    public Task<FieldExportResult> ExportSingleCaseAsync(
+        SingleCaseFieldExportRequest request,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Run(
+            () => ExportSingleCaseCore(request, progress, cancellationToken),
             cancellationToken);
     }
 
@@ -256,6 +270,74 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         Report(progress, SolverProgressStage.AssemblingResult, 5, "Assembling result.");
 
         return CreateCompletedResult(preflight.Diagnostics.Warnings, outcome);
+    }
+
+    private FieldExportResult ExportSingleCaseCore(
+        SingleCaseFieldExportRequest request,
+        IProgress<SolverProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var prepared = Prepare(
+            request.Geometry,
+            request.MeshPreset,
+            request.MeshOverrides,
+            request.MeshOperatingPointHint,
+            progress,
+            cancellationToken,
+            out var geometryResult,
+            out var meshResult);
+        if (prepared is null)
+        {
+            return meshResult is not null
+                ? new FieldExportResult.MeshRejected(geometryResult!, meshResult)
+                : new FieldExportResult.GeometryRejected(geometryResult!);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.ValidatingCase, 3, "Validating flow case.");
+        var preflight = SimulationCase.TryCreate(
+            prepared.Mesh.Mesh!,
+            request.Medium,
+            request.Freestream);
+        if (!preflight.Accepted || preflight.Case is null)
+        {
+            return new FieldExportResult.CaseRejected(prepared.Geometry, prepared.Mesh, preflight);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.Solving, 4, "Running turbulence solve.");
+        var runRequest = TurbulentRunRequest.Create(
+            preflight.Case,
+            request.ModelKind,
+            request.Initialization);
+        var solveState = RunPreparedSolve(
+            runRequest,
+            prepared.Topology,
+            request.SolverOptions,
+            warmStartSeed: null,
+            cancellationToken);
+        var outcome = turbulentFlowSolver.CreateSingleRunOutcome(solveState);
+        var warnings = MergeWarnings(preflight.Diagnostics.Warnings, outcome.Warnings);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.AssemblingResult, 5, "Writing field export artifacts.");
+
+        if (outcome.Status != SolveTerminalStatus.Converged || outcome.Outputs is null)
+        {
+            return new FieldExportResult.NotConverged(outcome.Status, warnings, outcome);
+        }
+
+        var snapshot = turbulentFlowSolver.CreateFieldExportSnapshot(solveState);
+        var artifacts = new FieldExportWriter().Write(
+            snapshot,
+            request.OutputRoot,
+            request.ExportId ?? request.Geometry.SectionName ?? "single-case");
+
+        return new FieldExportResult.Completed(
+            artifacts,
+            outcome.Outputs,
+            warnings,
+            outcome);
     }
 
     private PolarSweepRunResult RunPolarCore(

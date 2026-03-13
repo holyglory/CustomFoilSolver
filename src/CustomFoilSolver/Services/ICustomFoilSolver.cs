@@ -11,6 +11,11 @@ public interface ICustomFoilSolver
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
 
+    Task<FieldExportResult> ExportSingleCaseAsync(
+        SingleCaseFieldExportRequest request,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
     Task<PolarSweepRunResult> RunPolarAsync(
         PolarSweepRequest request,
         IProgress<SolverProgress>? progress = null,

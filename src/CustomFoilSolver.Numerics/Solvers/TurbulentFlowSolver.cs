@@ -2,6 +2,7 @@ using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Cases.Diagnostics;
 using CustomFoilSolver.Meshing.Domain;
 using CustomFoilSolver.Numerics.BoundaryConditions;
+using CustomFoilSolver.Numerics.Export;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Operators;
@@ -223,6 +224,13 @@ public sealed class TurbulentFlowSolver
             pressureSeries,
             solveState.Warnings.ToArray(),
             new SingleRunMetadata(solveState.ModelKind, solveState.ModelId));
+    }
+
+    public FieldExportSnapshot CreateFieldExportSnapshot(TurbulentSolveState solveState)
+    {
+        ArgumentNullException.ThrowIfNull(solveState);
+
+        return new FieldExportProjector().Project(solveState);
     }
 
     public SingleRunOutcome CreateSingleRunOutcome(TurbulentSolveState solveState)
