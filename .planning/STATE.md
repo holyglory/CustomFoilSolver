@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
 status: in_progress
-last_updated: "2026-03-13T10:33:04+02:00"
+last_updated: "2026-03-13T13:58:55+02:00"
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 11
-  completed_plans: 7
+  completed_plans: 8
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 ## Current Position
 
 Phase: 10 of 11 (Promoted Case Fidelity)
-Plan: 1 of 5 in current phase
-Status: In progress - 10-01 complete, 10-02 re-planned pending
-Last activity: 2026-03-13 - Re-planned remaining Phase 10 work around shared benchmark-candidate tuning, honest termination behavior, and paired promotion closeout
+Plan: 2 of 5 in current phase
+Status: In progress - 10-01 and 10-02 complete, 10-03 pending
+Last activity: 2026-03-13 - Completed the shared benchmark-candidate tuning and honest termination foundation; selected lanes still miss public-reference lift and drag badly
 
-Progress: [######----] 64%
+Progress: [#######---] 73%
 
 ## Performance Metrics
 
@@ -59,6 +59,9 @@ See `PROJECT.md` for the validated decision log and current milestone goals.
 - Benchmark public-reference `Lift` and `Drag` are coefficient-space anchors, while raw runtime `SingleRunResult.Lift` and `.Drag` remain dimensional forces.
 - `AwaitingPaired` is the machine-readable reason for a ready lane that must remain report-only until the paired lane is also credible.
 - Phase 10 was re-planned after execution evidence showed both selected public lanes still terminate as `Stalled`; the remaining work now starts with a shared candidate-tuning and termination slice before lane-specific promotion readiness.
+- Benchmark candidate tuning is now source-owned and shared across benchmark and convergence execution through checked-in mesh overrides, operating-point hints, solver tuning, and termination criteria.
+- The selected public lanes now use a tuned stall floor of 12 iterations on the benchmark path, while the untuned generic path still stalls at 3 iterations.
+- The benchmark coefficient drift problem is materially larger than the premature-stall problem; positive-angle cases still produce near-zero or negative `Cy` on the selected lanes.
 
 ### Pending Todos
 
@@ -66,11 +69,12 @@ None currently.
 
 ### Blockers/Concerns
 
-- Both selected public benchmark lanes still plateau as `Stalled` on the shipped runtime path; Phase 10 now explicitly addresses that shared blocker before resuming lane-specific promotion work.
-- Promotion-target governance is complete; the remaining risk is real solver and meshing fidelity on the selected or honestly replaced public benchmark lanes.
+- The selected public benchmark lanes no longer hard-stall at iteration 3, but both still fail the public-reference tolerance envelope by a wide margin after the tuned benchmark path runs to its 12-iteration stall floor.
+- The single-element lane still misses positive-lift points badly, and the multi-element lane remains far outside tolerance on both lift and drag. The remaining Phase 10 risk is now shared force or physics fidelity, not benchmark metadata.
+- Promotion-target governance and candidate-tuning plumbing are complete; the next credible step is lane-specific fidelity investigation, starting with the selected single-element lane.
 
 ## Session Continuity
 
 Last session: 2026-03-13 10:33 +02:00
-Stopped at: Re-planned the remaining Phase 10 slice; next execution target is 10-02
+Stopped at: Completed 10-02; next execution target is 10-03
 Resume file: None

@@ -63,7 +63,7 @@ Plans:
 
 Plans:
 - [x] `10-01-PLAN.md` - Add promotion-target governance and paired-hold gate semantics
-- [ ] `10-02-PLAN.md` - Add convergence-capable benchmark candidate tuning and honest runtime termination behavior before lane-level promotion
+- [x] `10-02-PLAN.md` - Add convergence-capable benchmark candidate tuning and honest runtime termination behavior before lane-level promotion
 - [ ] `10-03-PLAN.md` - Make the selected single-element lane genuinely promotion-ready or replace it honestly if evidence demands it
 - [ ] `10-04-PLAN.md` - Make the selected multi-element lane genuinely promotion-ready or replace it honestly if evidence demands it
 - [ ] `10-05-PLAN.md` - Promote both selected ready lanes to `Blocking` together and freeze the paired gate contract
@@ -84,5 +84,5 @@ Plans:
 | 1-7 | v1.0 MVP | 30/30 | Complete | 2026-03-12 |
 | 8. Benchmark Promotion Contract | v1.1 Fidelity | 3/3 | Complete | 2026-03-12 |
 | 9. Convergence Evidence | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
-| 10. Promoted Case Fidelity | v1.1 Fidelity | 1/5 | In Progress | - |
+| 10. Promoted Case Fidelity | v1.1 Fidelity | 2/5 | In Progress | - |
 | 11. Blocking Gate Stability | v1.1 Fidelity | 0/TBD | Not started | - |
