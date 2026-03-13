@@ -19,6 +19,6 @@ CustomFoilSolver has shipped two milestones: `v1.0 MVP` established the host-fac
 | 9. Convergence Evidence | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
 | 10. Promoted Case Fidelity | v1.1 Fidelity | 5/5 | Complete | 2026-03-13 |
 | 11. Blocking Gate Stability | v1.1 Fidelity | 3/3 | Complete | 2026-03-13 |
-| 12. Field Export Foundations | v1.2 Visualization | 0/0 | Not started | - |
+| 12. Field Export Foundations | v1.2 Visualization | 0/3 | Planned | - |
 | 13. Visualization Artifacts | v1.2 Visualization | 0/0 | Not started | - |
 | 14. Host Integration Hardening | v1.2 Visualization | 0/0 | Not started | - |
