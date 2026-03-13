@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
 status: in_progress
-last_updated: "2026-03-13T02:27:18+02:00"
+last_updated: "2026-03-13T02:59:15+02:00"
 progress:
   total_phases: 4
   completed_phases: 2
@@ -24,8 +24,8 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 
 Phase: 10 of 11 (Promoted Case Fidelity)
 Plan: 0 of TBD in current phase
-Status: Ready for context and planning
-Last activity: 2026-03-13 - Verified and completed Phase 9 convergence-evidence work
+Status: Context gathered, ready for planning
+Last activity: 2026-03-13 - Gathered Phase 10 promoted-case-fidelity context
 
 Progress: [#####-----] 50%
 
@@ -52,6 +52,9 @@ See `PROJECT.md` for the validated decision log and current milestone goals.
 - A Phase 9 convergence verdict should be `Ready`, `Inconclusive`, or `Failed`, and `Ready` means only "candidate for later promotion."
 - The default convergence evidence surface should lead with a compact verdict, then per-angle detail and a full plot suite, exposed both in memory and as artifacts.
 - Any future benchmark case that claims `Blocking` authority must now have matching current `Ready` convergence evidence in the companion readiness manifest.
+- Phase 10 should prefer the current shipped benchmark pair, but allow last-resort replacement within the same single-element or multi-element role if a current case proves non-credible.
+- Any Phase 10 replacement target must keep public experimental or wind-tunnel pedigree.
+- A promoted blocking benchmark remains a full case-level gate across all declared angles, and both blocking promotions should be held until both lanes are ready.
 
 ### Pending Todos
 
