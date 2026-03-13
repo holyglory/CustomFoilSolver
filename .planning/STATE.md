@@ -3,12 +3,12 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
 status: in_progress
-last_updated: "2026-03-13T03:12:47+02:00"
+last_updated: "2026-03-13T09:39:43+02:00"
 progress:
   total_phases: 4
   completed_phases: 2
   total_plans: 10
-  completed_plans: 6
+  completed_plans: 7
 ---
 
 # Project State
@@ -23,11 +23,11 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 ## Current Position
 
 Phase: 10 of 11 (Promoted Case Fidelity)
-Plan: 0 of 4 in current phase
-Status: Planned and verified, ready for execution
-Last activity: 2026-03-13 - Planned Phase 10 promoted-case-fidelity execution waves
+Plan: 1 of 4 in current phase
+Status: In progress - 10-01 complete, 10-02 pending
+Last activity: 2026-03-13 - Completed 10-01 governance and corrected benchmark coefficient comparison semantics
 
-Progress: [#####-----] 50%
+Progress: [#######---] 70%
 
 ## Performance Metrics
 
@@ -55,6 +55,9 @@ See `PROJECT.md` for the validated decision log and current milestone goals.
 - Phase 10 should prefer the current shipped benchmark pair, but allow last-resort replacement within the same single-element or multi-element role if a current case proves non-credible.
 - Any Phase 10 replacement target must keep public experimental or wind-tunnel pedigree.
 - A promoted blocking benchmark remains a full case-level gate across all declared angles, and both blocking promotions should be held until both lanes are ready.
+- Promotion target selection is now explicit and source-owned through the benchmark promotion manifest rather than hidden in later release decisions.
+- Benchmark public-reference `Lift` and `Drag` are coefficient-space anchors, while raw runtime `SingleRunResult.Lift` and `.Drag` remain dimensional forces.
+- `AwaitingPaired` is the machine-readable reason for a ready lane that must remain report-only until the paired lane is also credible.
 
 ### Pending Todos
 
@@ -62,10 +65,11 @@ None currently.
 
 ### Blockers/Concerns
 
-- No active blockers. The next step is executing Phase 10.
+- Controlled reruns still leave both selected public benchmark lanes at `Stalled` even with higher iteration caps, a validation-oriented preset, and both shipped turbulence models.
+- Phase 10 governance is no longer the blocker; the open risk is real solver fidelity for the selected single-element and multi-element lanes.
 
 ## Session Continuity
 
-Last session: 2026-03-13 02:27 +02:00
-Stopped at: Verified Phase 9 convergence evidence
+Last session: 2026-03-13 09:39 +02:00
+Stopped at: Completed 10-01 governance and coefficient-contract correction
 Resume file: None
