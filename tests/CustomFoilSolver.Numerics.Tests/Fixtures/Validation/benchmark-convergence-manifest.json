@@ -3,16 +3,16 @@
     {
       "caseId": "naca0012-tmr-wt",
       "verdict": "Ready",
-      "caseFingerprint": "benchmark-case-v2|naca0012-tmr-wt|synthetic-near-duplicate-single|SolverDefault|Air|StandardKOmega|naca0012-tmr-reference.json|WindTunnel|NASA-TMR-NACA0012|MatchMach|0.15|6000000|2|0.04,4.06,8.09|12|260|null|null|null|18|24|6000000|1|0.3|4|3|12|3|3|0.15|0.9|8|0.001|0.03|ReportOnly|AwaitingPaired|0.12|0.01|0.04|0.12",
+      "caseFingerprint": "benchmark-case-v2|naca0012-tmr-wt|synthetic-near-duplicate-single|SolverDefault|Air|StandardKOmega|naca0012-tmr-reference.json|WindTunnel|NASA-TMR-NACA0012|MatchMach|0.15|6000000|2|0.04,4.06,8.09|12|260|null|null|null|18|24|6000000|1|0.3|4|3|12|3|3|0.15|0.9|8|0.001|0.03|Blocking|BlockingCriteriaSatisfied|0.12|0.01|0.04|0.12",
       "familyFingerprint": "benchmark-convergence-family-v2|naca0012-tmr-wt|SolverDefault|260|null|null|null|18|24|6000000|1|0.3|4|3|12|3|3|0.15|0.9|8|0.001|0.03|0.04,4.06,8.09",
-      "notes": "The selected public-reference single-element lane now has matching Ready convergence evidence and remains report-only only because the paired multi-element lane is not ready yet."
+      "notes": "The selected public-reference single-element lane keeps matching current Ready convergence evidence while participating in the paired blocking benchmark program."
     },
     {
       "caseId": "high-lift-public",
       "verdict": "Ready",
-      "caseFingerprint": "benchmark-case-v2|high-lift-public|nasa-tmr-three-element|HighLiftGapAware|Air|SstKOmega|high-lift-reference.json|WindTunnel|NASA-HIGH-LIFT-PUBLIC|MatchMach|0.2|9000000|1|8,12,16|12|300|null|null|null|22|26|9000000|1|0.28|4|3|12|3|3|0.15|0.9|8|0.001|0.06|ReportOnly|AwaitingPaired|0.35|0.015|0.08|0.35",
+      "caseFingerprint": "benchmark-case-v2|high-lift-public|nasa-tmr-three-element|HighLiftGapAware|Air|SstKOmega|high-lift-reference.json|WindTunnel|NASA-HIGH-LIFT-PUBLIC|MatchMach|0.2|9000000|1|8,12,16|12|300|null|null|null|22|26|9000000|1|0.28|4|3|12|3|3|0.15|0.9|8|0.001|0.06|Blocking|BlockingCriteriaSatisfied|0.35|0.015|0.08|0.35",
       "familyFingerprint": "benchmark-convergence-family-v2|high-lift-public|HighLiftGapAware|300|null|null|null|22|26|9000000|1|0.28|4|3|12|3|3|0.15|0.9|8|0.001|0.06|8,12,16",
-      "notes": "The selected public-reference multi-element lane now has matching Ready convergence evidence and remains report-only only because the paired single-element lane is still waiting for the final joint promotion flip."
+      "notes": "The selected public-reference multi-element lane keeps matching current Ready convergence evidence while participating in the paired blocking benchmark program."
     }
   ]
 }

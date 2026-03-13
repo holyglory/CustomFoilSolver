@@ -17,10 +17,10 @@ public sealed class BenchmarkRunTests
 
         Assert.True(result.SetupAccepted);
         Assert.Equal("naca0012-tmr-wt", result.BenchmarkCase.CaseId);
-        Assert.Equal(BenchmarkGateMode.ReportOnly, result.GateMode);
-        Assert.False(result.BlocksAutomation);
-        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, result.GatePolicy.ReasonCode);
-        Assert.Contains("paired", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(BenchmarkGateMode.Blocking, result.GateMode);
+        Assert.True(result.BlocksAutomation);
+        Assert.Equal(BenchmarkGateReasonCode.BlockingCriteriaSatisfied, result.GatePolicy.ReasonCode);
+        Assert.Contains("blocking", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(0.15, result.Conditions.PublishedMachNumber, 12);
         Assert.Equal(6_000_000.0, result.Conditions.PublishedReynoldsNumber, 3);
         Assert.Equal(3, result.Points.Count);
@@ -70,10 +70,10 @@ public sealed class BenchmarkRunTests
 
         Assert.True(result.SetupAccepted);
         Assert.Equal("high-lift-public", result.BenchmarkCase.CaseId);
-        Assert.Equal(BenchmarkGateMode.ReportOnly, result.GateMode);
-        Assert.False(result.BlocksAutomation);
-        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, result.GatePolicy.ReasonCode);
-        Assert.Contains("paired", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(BenchmarkGateMode.Blocking, result.GateMode);
+        Assert.True(result.BlocksAutomation);
+        Assert.Equal(BenchmarkGateReasonCode.BlockingCriteriaSatisfied, result.GatePolicy.ReasonCode);
+        Assert.Contains("blocking", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(1.0, result.Conditions.ReferenceChordMeters, 12);
         Assert.Equal(3, result.Points.Count);
         Assert.Contains(progressUpdates, update => update.Stage == SolverProgressStage.ImportingGeometry);

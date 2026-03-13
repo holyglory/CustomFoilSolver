@@ -16,9 +16,9 @@ public sealed class BenchmarkCatalogTests
         Assert.True(cases.Count >= 2);
 
         var singleElementCase = Assert.Single(cases, candidate => candidate.CaseId == "naca0012-tmr-wt");
-        Assert.Equal(BenchmarkGateMode.ReportOnly, singleElementCase.GateMode);
-        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, singleElementCase.GatePolicy.ReasonCode);
-        Assert.Contains("paired", singleElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(BenchmarkGateMode.Blocking, singleElementCase.GateMode);
+        Assert.Equal(BenchmarkGateReasonCode.BlockingCriteriaSatisfied, singleElementCase.GatePolicy.ReasonCode);
+        Assert.Contains("blocking", singleElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(BenchmarkSourceKind.WindTunnel, singleElementCase.ReferenceSource.Kind);
         Assert.Equal(0.15, singleElementCase.ConditionMapping.PublishedMachNumber, 12);
         Assert.Equal(6_000_000.0, singleElementCase.ConditionMapping.PublishedReynoldsNumber, 3);
@@ -35,9 +35,9 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(0.03, singleElementCase.CandidateTuning.Solver.TerminationCriteria.ConvergedL2MassResidualThreshold!.Value, 12);
 
         var multiElementCase = Assert.Single(cases, candidate => candidate.CaseId == "high-lift-public");
-        Assert.Equal(BenchmarkGateMode.ReportOnly, multiElementCase.GateMode);
-        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, multiElementCase.GatePolicy.ReasonCode);
-        Assert.Contains("paired", multiElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(BenchmarkGateMode.Blocking, multiElementCase.GateMode);
+        Assert.Equal(BenchmarkGateReasonCode.BlockingCriteriaSatisfied, multiElementCase.GatePolicy.ReasonCode);
+        Assert.Contains("blocking", multiElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(WorkingMediumPreset.Air, multiElementCase.MediumPreset);
         Assert.Equal([8.0, 12.0, 16.0], multiElementCase.AnglesOfAttackDegrees.ToArray());
         Assert.Equal(300, multiElementCase.CandidateTuning.MeshOverrides!.TargetSurfacePointsPerBody);
@@ -127,7 +127,7 @@ public sealed class BenchmarkCatalogTests
     }
 
     [Fact]
-    public void Promotion_eligibility_keeps_current_public_reference_cases_report_only_until_ready_evidence_exists()
+    public void Promotion_eligibility_marks_the_selected_blocking_pair_eligible_with_current_ready_evidence()
     {
         var catalog = new BenchmarkCatalog();
 
@@ -136,13 +136,13 @@ public sealed class BenchmarkCatalogTests
 
         Assert.True(singleEligibility.ConfigurationAccepted);
         Assert.True(singleEligibility.BlockingEligible);
-        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReadyButHeld, singleEligibility.Status);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.Eligible, singleEligibility.Status);
         Assert.NotNull(singleEligibility.Evidence);
         Assert.Equal(BenchmarkConvergenceVerdict.Ready, singleEligibility.Evidence!.Verdict);
 
         Assert.True(multiEligibility.ConfigurationAccepted);
         Assert.True(multiEligibility.BlockingEligible);
-        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReadyButHeld, multiEligibility.Status);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.Eligible, multiEligibility.Status);
         Assert.NotNull(multiEligibility.Evidence);
         Assert.Equal(BenchmarkConvergenceVerdict.Ready, multiEligibility.Evidence!.Verdict);
     }

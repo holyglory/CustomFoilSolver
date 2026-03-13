@@ -14,9 +14,9 @@ public sealed class BenchmarkReviewContractTests
         var result = await solver.RunBenchmarkCaseAsync("naca0012-tmr-wt");
 
         Assert.True(result.SetupAccepted);
-        Assert.Equal(BenchmarkGateMode.ReportOnly, result.GateMode);
-        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, result.GatePolicy.ReasonCode);
-        Assert.Contains("paired", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(BenchmarkGateMode.Blocking, result.GateMode);
+        Assert.Equal(BenchmarkGateReasonCode.BlockingCriteriaSatisfied, result.GatePolicy.ReasonCode);
+        Assert.Contains("blocking", result.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(0, result.ToleranceExceededPointCount);
         Assert.Equal(0, result.RuntimeStatusProblemCount);
         Assert.Equal(0, result.FailedPointCount);
@@ -60,7 +60,7 @@ public sealed class BenchmarkReviewContractTests
 
         Assert.Equal(result.GateMode.ToString(), jsonRoot.GetProperty("gateMode").GetString());
         Assert.Equal(result.GatePolicy.ReasonCode.ToString(), jsonRoot.GetProperty("gateReasonCode").GetString());
-        Assert.Equal(BenchmarkGateReasonCode.AwaitingPaired, result.GatePolicy.ReasonCode);
+        Assert.Equal(BenchmarkGateReasonCode.BlockingCriteriaSatisfied, result.GatePolicy.ReasonCode);
         Assert.True(result.Passed);
         Assert.Equal(0, result.ToleranceExceededPointCount);
         Assert.Equal(0, result.RuntimeStatusProblemCount);
@@ -68,8 +68,7 @@ public sealed class BenchmarkReviewContractTests
         Assert.True(jsonRoot.GetProperty("points")[0].GetProperty("metrics").TryGetProperty("lift", out _));
         Assert.Contains("Gate Reason", markdown, StringComparison.Ordinal);
         Assert.Contains("Remaining Margin", markdown, StringComparison.Ordinal);
-        Assert.Contains("report-only", markdown, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("paired", markdown, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("blocking", markdown, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("gateReasonCode", csv, StringComparison.Ordinal);
         Assert.Contains("liftRemainingMargin", csv, StringComparison.Ordinal);
     }

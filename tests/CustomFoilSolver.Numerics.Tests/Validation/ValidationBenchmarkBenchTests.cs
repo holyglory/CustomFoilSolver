@@ -45,7 +45,7 @@ public sealed class ValidationBenchmarkBenchTests
             cases,
             benchmarkCase => string.Equals(
                 benchmarkCase.GetProperty("gateMode").GetString(),
-                "ReportOnly",
+                "Blocking",
                 StringComparison.Ordinal));
 
         foreach (var benchmarkCase in cases)
@@ -79,7 +79,7 @@ public sealed class ValidationBenchmarkBenchTests
     }
 
     [Fact]
-    public void Selected_multi_element_report_only_lane_passes_with_converged_status_and_grouped_body_outputs()
+    public void Selected_multi_element_blocking_lane_passes_with_converged_status_and_grouped_body_outputs()
     {
         var manifest = ValidationBenchmarkHarness.LoadManifest();
         var harness = new ValidationBenchmarkHarness();
@@ -88,8 +88,8 @@ public sealed class ValidationBenchmarkBenchTests
         var result = harness.RunCase(multiElementCase);
 
         Assert.True(result.Passed);
-        Assert.Equal(ValidationBenchmarkGateMode.ReportOnly, result.BenchmarkCase.GateMode);
-        Assert.Equal(ValidationBenchmarkGateReasonCode.AwaitingPaired, result.BenchmarkCase.GateReasonCode);
+        Assert.Equal(ValidationBenchmarkGateMode.Blocking, result.BenchmarkCase.GateMode);
+        Assert.Equal(ValidationBenchmarkGateReasonCode.BlockingCriteriaSatisfied, result.BenchmarkCase.GateReasonCode);
         Assert.All(result.Points, point =>
         {
             Assert.Equal(ValidationComparisonStatus.Passed, point.Status);
@@ -224,7 +224,12 @@ public sealed class ValidationBenchmarkBenchTests
             Assert.Contains("Gate Reason", markdown, StringComparison.Ordinal);
             Assert.Contains("Remaining Margin", markdown, StringComparison.Ordinal);
             Assert.Contains("Expected Status", markdown, StringComparison.Ordinal);
-            Assert.Contains("non-blocking", markdown, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(
+                jsonRoot.GetProperty("gateMode").GetString()!.Equals("Blocking", StringComparison.Ordinal)
+                    ? "blocking"
+                    : "report-only",
+                markdown,
+                StringComparison.OrdinalIgnoreCase);
             Assert.Contains("gateMode", csv, StringComparison.Ordinal);
             Assert.Contains("gateReasonCode", csv, StringComparison.Ordinal);
             Assert.Contains("sourceId", csv, StringComparison.Ordinal);
@@ -235,7 +240,7 @@ public sealed class ValidationBenchmarkBenchTests
     }
 
     [Fact]
-    public void Declared_blocking_cases_must_pass_and_ready_report_only_cases_can_pass_without_claiming_blocking_authority()
+    public void Declared_blocking_cases_must_pass_and_any_remaining_report_only_cases_stay_explicitly_non_blocking()
     {
         var manifest = ValidationBenchmarkHarness.LoadManifest();
         var harness = new ValidationBenchmarkHarness();
@@ -248,10 +253,9 @@ public sealed class ValidationBenchmarkBenchTests
             .Select(harness.RunCase)
             .ToArray();
 
+        Assert.NotEmpty(blockingResults);
         Assert.All(blockingResults, result => Assert.True(result.Passed, $"Blocking benchmark case '{result.BenchmarkCase.CaseId}' must pass its declared gate."));
-        Assert.All(
-            reportOnlyResults.Where(result => result.BenchmarkCase.GateReasonCode == ValidationBenchmarkGateReasonCode.AwaitingPaired),
-            result => Assert.True(result.Passed, $"Ready-but-held report-only case '{result.BenchmarkCase.CaseId}' must already pass before the final paired promotion."));
+        Assert.All(reportOnlyResults, result => Assert.Equal(ValidationBenchmarkGateMode.ReportOnly, result.BenchmarkCase.GateMode));
     }
 
     private static string RepoRoot()

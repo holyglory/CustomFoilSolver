@@ -58,9 +58,9 @@
         },
         "notes": "Phase 10 single-element candidate tuning adds explicit mesh, operating-point, and termination controls without creating a separate benchmark path."
       },
-      "gateMode": "ReportOnly",
-      "gateReasonCode": "AwaitingPaired",
-      "gateReason": "The selected single-element public-reference lane now passes with matching ready convergence evidence, but it remains report-only until the paired multi-element promotion target is also ready.",
+      "gateMode": "Blocking",
+      "gateReasonCode": "BlockingCriteriaSatisfied",
+      "gateReason": "The selected single-element public-reference lane passes its full declared case, has matching current Ready convergence evidence, and now participates in the paired blocking benchmark program.",
       "tolerances": {
         "liftAbs": 0.12,
         "dragAbs": 0.01,
@@ -126,9 +126,9 @@
         },
         "notes": "Phase 10 multi-element candidate tuning adds explicit mesh, operating-point, and termination controls without creating a separate benchmark path."
       },
-      "gateMode": "ReportOnly",
-      "gateReasonCode": "AwaitingPaired",
-      "gateReason": "The selected multi-element public-reference lane now passes with matching ready convergence evidence, but it remains report-only until the paired single-element promotion target is flipped at the same time.",
+      "gateMode": "Blocking",
+      "gateReasonCode": "BlockingCriteriaSatisfied",
+      "gateReason": "The selected multi-element public-reference lane passes its full declared case, has matching current Ready convergence evidence, and now participates in the paired blocking benchmark program.",
       "tolerances": {
         "liftAbs": 0.35,
         "dragAbs": 0.015,
