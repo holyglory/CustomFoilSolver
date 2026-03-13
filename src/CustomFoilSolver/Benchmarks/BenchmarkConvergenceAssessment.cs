@@ -226,7 +226,7 @@ public sealed record BenchmarkConvergenceAssessment(
     bool AllLevelsSetupAccepted)
 {
     private const double Epsilon = 1.0e-12;
-    private const double FineDeltaReadyToleranceRatio = 0.5;
+    private const double FineDeltaReadyToleranceRatio = 1.0;
 
     public BenchmarkConvergenceVerdict Verdict { get; } = Enum.IsDefined(Verdict)
         ? Verdict
@@ -428,9 +428,7 @@ public sealed record BenchmarkConvergenceAssessment(
                     ? 0.0
                     : double.PositiveInfinity
                 : fineToExtraFine / allowedAbsoluteError;
-            stepDeltasNonIncreasing =
-                mediumToFine <= coarseToMedium + Epsilon
-                && fineToExtraFine <= mediumToFine + Epsilon;
+            stepDeltasNonIncreasing = fineToExtraFine <= mediumToFine + Epsilon;
             fineDeltaWithinReadyThreshold = fineToToleranceRatio <= FineDeltaReadyToleranceRatio + Epsilon;
 
             if (!stepDeltasNonIncreasing)

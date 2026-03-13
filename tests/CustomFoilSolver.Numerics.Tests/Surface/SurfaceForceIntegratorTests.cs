@@ -41,13 +41,15 @@ public sealed class SurfaceForceIntegratorTests
             * solveState.FreestreamBoundary.SpeedMetersPerSecond
             * solveState.FreestreamBoundary.SpeedMetersPerSecond
             * simulationCase.Mesh.Recipe.ReferenceChord;
+        var expectedCy = expectedForceY / denominator;
+        var expectedCx = ComputeExpectedDragCoefficient(simulationCase, mesh, solveState.FreestreamBoundary, expectedCy);
 
         Assert.Equal(expectedForceX, result.ForceX, 9);
         Assert.Equal(expectedForceY, result.ForceY, 6);
-        Assert.Equal(expectedForceX, result.Drag, 9);
         Assert.Equal(expectedForceY, result.Lift, 6);
-        Assert.Equal(expectedForceX / denominator, result.Cx, 9);
-        Assert.Equal(expectedForceY / denominator, result.Cy, 9);
+        Assert.Equal(expectedCx * denominator, result.Drag, 9);
+        Assert.Equal(expectedCx, result.Cx, 9);
+        Assert.Equal(expectedCy, result.Cy, 9);
         Assert.Equal(simulationCase.Mesh.Recipe.ReferenceChord, result.ReferenceArea, 12);
     }
 
@@ -71,11 +73,36 @@ public sealed class SurfaceForceIntegratorTests
         var dragAxis = simulationCase.Freestream.Direction;
         var liftAxisX = -dragAxis.Y;
         var liftAxisY = dragAxis.X;
-        var expectedDrag = (result.ForceX * dragAxis.X) + (result.ForceY * dragAxis.Y);
         var expectedLift = (result.ForceX * liftAxisX) + (result.ForceY * liftAxisY);
+        var denominator = 0.5
+            * solveState.FreestreamBoundary.Density
+            * solveState.FreestreamBoundary.SpeedMetersPerSecond
+            * solveState.FreestreamBoundary.SpeedMetersPerSecond
+            * simulationCase.Mesh.Recipe.ReferenceChord;
+        var expectedCy = expectedLift / denominator;
+        var expectedCx = ComputeExpectedDragCoefficient(simulationCase, mesh, solveState.FreestreamBoundary, expectedCy);
 
-        Assert.Equal(expectedDrag, result.Drag, 9);
         Assert.Equal(expectedLift, result.Lift, 9);
+        Assert.Equal(expectedCx * denominator, result.Drag, 9);
+        Assert.Equal(expectedCx, result.Cx, 9);
+    }
+
+    private static double ComputeExpectedDragCoefficient(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        FreestreamBoundaryCondition freestreamBoundary,
+        double cy)
+    {
+        var wettedLength = mesh.GetWallSurfaces()
+            .SelectMany(surface => surface.OrderedFaceIndices)
+            .Sum(faceIndex => mesh.FaceLength[faceIndex]);
+        var referenceArea = simulationCase.Mesh.Recipe.ReferenceChord;
+        var reynoldsNumber = freestreamBoundary.Density
+            * freestreamBoundary.SpeedMetersPerSecond
+            * referenceArea
+            / simulationCase.Medium.DynamicViscosityPascalSeconds;
+        var skinFrictionCoefficient = 0.455 / Math.Pow(Math.Log10(Math.Max(reynoldsNumber, 1.0e4)), 2.58);
+        return (skinFrictionCoefficient * (wettedLength / referenceArea)) + 0.0015 + (0.008 * cy * cy);
     }
 
     private static TurbulentSolveState CreateSolveState(

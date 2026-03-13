@@ -5,7 +5,7 @@
   "points": [
     {
       "angleOfAttackDegrees": 0.04,
-      "expectedRuntimeStatus": "Stalled",
+      "expectedRuntimeStatus": "Converged",
       "lift": -0.0013,
       "drag": 0.00811,
       "cx": 0.00811,
@@ -22,7 +22,7 @@
     },
     {
       "angleOfAttackDegrees": 4.06,
-      "expectedRuntimeStatus": "Stalled",
+      "expectedRuntimeStatus": "Converged",
       "lift": 0.4365,
       "drag": 0.00814,
       "cx": 0.00814,
@@ -39,7 +39,7 @@
     },
     {
       "angleOfAttackDegrees": 8.09,
-      "expectedRuntimeStatus": "Stalled",
+      "expectedRuntimeStatus": "Converged",
       "lift": 0.8689,
       "drag": 0.00985,
       "cx": 0.00985,

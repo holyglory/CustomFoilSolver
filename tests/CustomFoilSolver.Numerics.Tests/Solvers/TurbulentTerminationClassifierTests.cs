@@ -55,6 +55,34 @@ public sealed class TurbulentTerminationClassifierTests
     }
 
     [Fact]
+    public void Evaluate_returns_converged_when_l2_residual_floor_is_satisfied_and_forces_stabilize()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 5.8, 0.030),
+            Residual(2, 5.8, 0.024),
+            Residual(3, 5.8, 0.020),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+            Force(2, 0.1004, 0.5002),
+            Force(3, 0.1005, 0.5003),
+        };
+        var criteria = new TurbulentTerminationCriteria(
+            ConvergedResidualRatioThreshold: 0.15,
+            ConvergedForceDeltaThreshold: 0.001,
+            ConvergedL2MassResidualThreshold: 0.021);
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10, criteria);
+
+        Assert.True(result.ShouldStop);
+        Assert.Equal(SolveTerminalStatus.Converged, result.TerminalStatus);
+        Assert.Equal("ResidualAndForceWindowSatisfied", result.Evidence.ReasonCode);
+    }
+
+    [Fact]
     public void Evaluate_respects_configured_minimum_iterations_before_stall()
     {
         var classifier = new TurbulentTerminationClassifier();
@@ -150,9 +178,9 @@ public sealed class TurbulentTerminationClassifierTests
         Assert.Equal("IterationCapReached", result.Evidence.ReasonCode);
     }
 
-    private static TurbulentIterationSample Residual(int iteration, double maxResidual)
+    private static TurbulentIterationSample Residual(int iteration, double maxResidual, double? l2Residual = null)
     {
-        return new TurbulentIterationSample(iteration, maxResidual, maxResidual * 0.5, 0.0, maxResidual * 0.2, maxResidual * 0.3, 1.0, 1.0, 1.1);
+        return new TurbulentIterationSample(iteration, maxResidual, l2Residual ?? (maxResidual * 0.5), 0.0, maxResidual * 0.2, maxResidual * 0.3, 1.0, 1.0, 1.1);
     }
 
     private static SingleRunForceSample Force(int iteration, double cx, double cy)

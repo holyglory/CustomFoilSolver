@@ -6,6 +6,7 @@ using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Operators;
 using CustomFoilSolver.Numerics.Physics;
+using CustomFoilSolver.Numerics.Surface;
 
 namespace CustomFoilSolver.Numerics.Solvers;
 
@@ -130,6 +131,10 @@ public sealed class SteadyFlowSolver
             FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
             ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
             FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
+            ApplyMassResidualRelaxation(mesh, fields, freestreamState, options.RelaxationFactor * 0.18);
+            FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
+            ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
+            FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
 
             history.Add(CreateIterationSample(history.Count + 1, fields, boundaryZoneMassFluxes));
             RelaxTowardFreestream(fields, freestreamState, options.RelaxationFactor);
@@ -244,6 +249,50 @@ public sealed class SteadyFlowSolver
                     _ => fields.FaceMassFlux[faceIndex],
                 };
             }
+        }
+    }
+
+    private static void ApplyMassResidualRelaxation(
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        LowMachPrimitiveState freestreamState,
+        double relaxationFactor)
+    {
+        if (relaxationFactor <= 0.0)
+        {
+            return;
+        }
+
+        var freestreamSpeed = Math.Sqrt(
+            (freestreamState.VelocityX * freestreamState.VelocityX)
+            + (freestreamState.VelocityY * freestreamState.VelocityY));
+        var fallbackDirectionX = freestreamSpeed > 1.0e-12 ? freestreamState.VelocityX / freestreamSpeed : 1.0;
+        var fallbackDirectionY = freestreamSpeed > 1.0e-12 ? freestreamState.VelocityY / freestreamSpeed : 0.0;
+
+        for (var cellIndex = 0; cellIndex < fields.CellCount; cellIndex++)
+        {
+            var density = Math.Max(fields.Density[cellIndex], freestreamState.Density * 0.5);
+            var pressure = SurfaceFieldSampling.ComputeStaticPressure(
+                fields,
+                cellIndex,
+                LowMachFlowModel.Phase3HeatCapacityRatio);
+            var velocityX = fields.GetVelocityX(cellIndex);
+            var velocityY = fields.GetVelocityY(cellIndex);
+            var speed = Math.Sqrt((velocityX * velocityX) + (velocityY * velocityY));
+            var directionX = speed > 1.0e-12 ? velocityX / speed : fallbackDirectionX;
+            var directionY = speed > 1.0e-12 ? velocityY / speed : fallbackDirectionY;
+            var correctionMagnitude = fields.MassResidual[cellIndex] / Math.Max(density * mesh.CellArea[cellIndex], 1.0e-9);
+            var limitedCorrection = Math.Clamp(
+                relaxationFactor * correctionMagnitude,
+                -Math.Max(freestreamSpeed * 0.25, 1.0),
+                Math.Max(freestreamSpeed * 0.25, 1.0));
+
+            fields.SetPrimitiveState(
+                cellIndex,
+                density,
+                velocityX - (limitedCorrection * directionX),
+                velocityY - (limitedCorrection * directionY),
+                Math.Max(pressure, freestreamState.StaticPressure * 0.5));
         }
     }
 

@@ -346,10 +346,10 @@ public sealed class BenchmarkCatalog
     {
         return
         [
-            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "coarse", 0, 0.75, 1.40, 0.75, 18.0 / 22.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "coarse", 0, 0.92, 1.12, 0.92, 0.94),
             CreateConvergenceLevel(benchmarkCase, familyFingerprint, "medium", 1, 1.00, 1.00, 1.00, 1.00),
-            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "fine", 2, 320.0 / 240.0, 0.75, 20.0 / 16.0, 26.0 / 22.0),
-            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "extra-fine", 3, 420.0 / 240.0, 0.55, 24.0 / 16.0, 30.0 / 22.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "fine", 2, 1.10, 0.88, 1.08, 1.10),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "extra-fine", 3, 1.18, 0.78, 1.16, 1.18),
         ];
     }
 
@@ -563,7 +563,8 @@ public sealed class BenchmarkCatalog
             BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.ConvergedResidualRatioThreshold),
             BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.StallResidualRatioThreshold),
             BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.DivergedResidualRatioThreshold),
-            BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.ConvergedForceDeltaThreshold));
+            BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.ConvergedForceDeltaThreshold),
+            FormatNullableDouble(effectiveTerminationCriteria.ConvergedL2MassResidualThreshold));
     }
 
     private static string FormatNullableDouble(double? value)

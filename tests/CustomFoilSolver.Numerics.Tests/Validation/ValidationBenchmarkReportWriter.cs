@@ -213,6 +213,7 @@ internal sealed class ValidationBenchmarkReportWriter
         return reasonCode switch
         {
             ValidationBenchmarkGateReasonCode.BlockingCriteriaSatisfied => BenchmarkGateReasonCode.BlockingCriteriaSatisfied,
+            ValidationBenchmarkGateReasonCode.AwaitingPaired => BenchmarkGateReasonCode.AwaitingPaired,
             ValidationBenchmarkGateReasonCode.AwaitingConvergenceEvidence => BenchmarkGateReasonCode.AwaitingConvergenceEvidence,
             ValidationBenchmarkGateReasonCode.AwaitingSolverFidelity => BenchmarkGateReasonCode.AwaitingSolverFidelity,
             ValidationBenchmarkGateReasonCode.PublicReferenceDrift => BenchmarkGateReasonCode.PublicReferenceDrift,

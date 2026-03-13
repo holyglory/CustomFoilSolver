@@ -37,6 +37,7 @@ internal enum ValidationBenchmarkGateMode
 internal enum ValidationBenchmarkGateReasonCode
 {
     BlockingCriteriaSatisfied,
+    AwaitingPaired,
     AwaitingConvergenceEvidence,
     AwaitingSolverFidelity,
     PublicReferenceDrift,

@@ -10,7 +10,8 @@ public sealed record TurbulentTerminationCriteria(
     double ConvergedResidualRatioThreshold = 0.15,
     double StallResidualRatioThreshold = 0.90,
     double DivergedResidualRatioThreshold = 8.0,
-    double ConvergedForceDeltaThreshold = 1.0e-3)
+    double ConvergedForceDeltaThreshold = 1.0e-3,
+    double? ConvergedL2MassResidualThreshold = null)
 {
     public static TurbulentTerminationCriteria Default { get; } = new();
 
@@ -49,6 +50,11 @@ public sealed record TurbulentTerminationCriteria(
         && double.IsFinite(ConvergedForceDeltaThreshold)
         ? ConvergedForceDeltaThreshold
         : throw new ArgumentOutOfRangeException(nameof(ConvergedForceDeltaThreshold), "Converged force delta threshold must be finite and zero or greater.");
+
+    public double? ConvergedL2MassResidualThreshold { get; } = ConvergedL2MassResidualThreshold is null
+        || (ConvergedL2MassResidualThreshold.Value >= 0.0 && double.IsFinite(ConvergedL2MassResidualThreshold.Value))
+        ? ConvergedL2MassResidualThreshold
+        : throw new ArgumentOutOfRangeException(nameof(ConvergedL2MassResidualThreshold), "Converged L2 mass residual threshold must be finite and zero or greater when present.");
 }
 
 public sealed record TurbulentTerminationDecision(
@@ -109,6 +115,9 @@ public sealed class TurbulentTerminationClassifier
         double? residualImprovementRatio = convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied
             ? ComputeResidualImprovementRatio(iterationHistory, residualWindow)
             : null;
+        var latestL2MassResidual = iterationHistory.Count > 0
+            ? iterationHistory[^1].L2MassResidual
+            : (double?)null;
         double? maximumRecentForceDelta = convergenceMinimumIterationsSatisfied || stallMinimumIterationsSatisfied
             ? ComputeMaximumRecentForceDelta(forceHistory, forceWindow)
             : null;
@@ -118,6 +127,7 @@ public sealed class TurbulentTerminationClassifier
         var divergenceThreshold = criteria.DivergedResidualRatioThreshold;
         var convergedResidualThreshold = criteria.ConvergedResidualRatioThreshold;
         var convergedForceThreshold = criteria.ConvergedForceDeltaThreshold;
+        var convergedL2ResidualThreshold = criteria.ConvergedL2MassResidualThreshold;
         var stallResidualThreshold = criteria.StallResidualRatioThreshold;
 
         if (runawayGrowthRatio is not null
@@ -136,9 +146,12 @@ public sealed class TurbulentTerminationClassifier
         }
 
         if (convergenceMinimumIterationsSatisfied
-            && residualImprovementRatio is not null
             && maximumRecentForceDelta is not null
-            && residualImprovementRatio.Value <= convergedResidualThreshold
+            && ((residualImprovementRatio is not null
+                    && residualImprovementRatio.Value <= convergedResidualThreshold)
+                || (convergedL2ResidualThreshold is not null
+                    && latestL2MassResidual is not null
+                    && latestL2MassResidual.Value <= convergedL2ResidualThreshold.Value))
             && maximumRecentForceDelta.Value <= convergedForceThreshold)
         {
             return Stop(

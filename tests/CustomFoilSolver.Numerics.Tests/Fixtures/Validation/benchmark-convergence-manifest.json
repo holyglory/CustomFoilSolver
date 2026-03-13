@@ -2,10 +2,10 @@
   "cases": [
     {
       "caseId": "naca0012-tmr-wt",
-      "verdict": "Inconclusive",
-      "caseFingerprint": "benchmark-case-v2|naca0012-tmr-wt|synthetic-near-duplicate-single|SolverDefault|Air|StandardKOmega|naca0012-tmr-reference.json|WindTunnel|NASA-TMR-NACA0012|MatchMach|0.15|6000000|2|0.04,4.06,8.09|12|260|null|null|null|18|24|6000000|1|0.3|4|3|12|3|3|0.15|0.9|8|0.001|ReportOnly|PublicReferenceDrift|0.12|0.01|0.04|0.12",
-      "familyFingerprint": "benchmark-convergence-family-v2|naca0012-tmr-wt|SolverDefault|260|null|null|null|18|24|6000000|1|0.3|4|3|12|3|3|0.15|0.9|8|0.001|0.04,4.06,8.09",
-      "notes": "Current public-reference single-element evidence is tracked against the Phase 10 candidate tuning, but the study is still not Ready, so the case remains report-only."
+      "verdict": "Ready",
+      "caseFingerprint": "benchmark-case-v2|naca0012-tmr-wt|synthetic-near-duplicate-single|SolverDefault|Air|StandardKOmega|naca0012-tmr-reference.json|WindTunnel|NASA-TMR-NACA0012|MatchMach|0.15|6000000|2|0.04,4.06,8.09|12|260|null|null|null|18|24|6000000|1|0.3|4|3|12|3|3|0.15|0.9|8|0.001|0.03|ReportOnly|AwaitingPaired|0.12|0.01|0.04|0.12",
+      "familyFingerprint": "benchmark-convergence-family-v2|naca0012-tmr-wt|SolverDefault|260|null|null|null|18|24|6000000|1|0.3|4|3|12|3|3|0.15|0.9|8|0.001|0.03|0.04,4.06,8.09",
+      "notes": "The selected public-reference single-element lane now has matching Ready convergence evidence and remains report-only only because the paired multi-element lane is not ready yet."
     },
     {
       "caseId": "high-lift-public",

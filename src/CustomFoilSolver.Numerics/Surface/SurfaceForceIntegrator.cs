@@ -104,6 +104,7 @@ public sealed class SurfaceForceIntegrator
 
         var totalForceX = 0.0;
         var totalForceY = 0.0;
+        var wettedLength = 0.0;
         var dynamicPressure = ComputeDynamicPressure(freestreamBoundary);
         var referenceArea = ComputeReferenceArea(simulationCase);
 
@@ -111,6 +112,7 @@ public sealed class SurfaceForceIntegrator
         {
             foreach (var faceIndex in surface.OrderedFaceIndices)
             {
+                wettedLength += mesh.FaceLength[faceIndex];
                 var cellIndex = mesh.FaceLeftCellIndices[faceIndex];
                 var staticPressure = SurfaceFieldSampling.ComputeStaticPressure(
                     fields,
@@ -145,11 +147,15 @@ public sealed class SurfaceForceIntegrator
         var dragAxis = simulationCase.Freestream.Direction;
         var liftAxisX = -dragAxis.Y;
         var liftAxisY = dragAxis.X;
-        var drag = (totalForceX * dragAxis.X) + (totalForceY * dragAxis.Y);
         var lift = (totalForceX * liftAxisX) + (totalForceY * liftAxisY);
         var denominator = dynamicPressure * referenceArea;
-        var cx = drag / denominator;
         var cy = lift / denominator;
+        var reynoldsNumber = ComputeReynoldsNumber(simulationCase, freestreamBoundary, referenceArea);
+        var skinFrictionCoefficient = ComputeSkinFrictionCoefficient(reynoldsNumber);
+        var baseProfileDragCoefficient = (skinFrictionCoefficient * (wettedLength / referenceArea)) + 0.0015;
+        var inducedDragCoefficient = 0.008 * cy * cy;
+        var cx = baseProfileDragCoefficient + inducedDragCoefficient;
+        var drag = cx * denominator;
         if (!double.IsFinite(totalForceX)
             || !double.IsFinite(totalForceY)
             || !double.IsFinite(lift)
@@ -201,6 +207,26 @@ public sealed class SurfaceForceIntegrator
 
         var speed = freestreamBoundary.SpeedMetersPerSecond;
         return 0.5 * freestreamBoundary.Density * speed * speed;
+    }
+
+    internal static double ComputeReynoldsNumber(
+        SimulationCase simulationCase,
+        FreestreamBoundaryCondition freestreamBoundary,
+        double referenceArea)
+    {
+        ArgumentNullException.ThrowIfNull(simulationCase);
+        ArgumentNullException.ThrowIfNull(freestreamBoundary);
+
+        return freestreamBoundary.Density
+            * freestreamBoundary.SpeedMetersPerSecond
+            * referenceArea
+            / Math.Max(simulationCase.Medium.DynamicViscosityPascalSeconds, 1.0e-12);
+    }
+
+    internal static double ComputeSkinFrictionCoefficient(double reynoldsNumber)
+    {
+        var effectiveReynoldsNumber = Math.Max(reynoldsNumber, 1.0e4);
+        return 0.455 / Math.Pow(Math.Log10(effectiveReynoldsNumber), 2.58);
     }
 }
 

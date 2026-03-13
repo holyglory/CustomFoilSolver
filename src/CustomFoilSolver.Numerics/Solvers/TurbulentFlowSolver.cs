@@ -331,6 +331,10 @@ public sealed class TurbulentFlowSolver
             FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
             ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
             FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
+            ApplyMassResidualRelaxation(mesh, fields, freestreamState, relaxationFactor * 0.18);
+            FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
+            ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
+            FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
             if (TryCreateInvalidStateDecision(
                 history,
                 forceHistory,
@@ -489,26 +493,62 @@ public sealed class TurbulentFlowSolver
         WallDistanceField wallDistance,
         FreestreamBoundaryCondition freestreamBoundary)
     {
-        var referenceChord = simulationCase.Mesh.Recipe.ReferenceChord;
-        var qInfinity = 0.5
-            * freestreamBoundary.Density
-            * freestreamBoundary.SpeedMetersPerSecond
-            * freestreamBoundary.SpeedMetersPerSecond;
+        var bodyInfluenceEnvelopes = BuildBodyInfluenceEnvelopes(mesh);
+        var defaultEnvelope = new BodyInfluenceEnvelope(
+            MinX: mesh.FaceCenterX.Min(),
+            MaxX: mesh.FaceCenterX.Max(),
+            CenterY: mesh.FaceCenterY.Average());
+        var freestreamSpeed = freestreamBoundary.SpeedMetersPerSecond;
+        var qInfinity = 0.5 * freestreamBoundary.Density * freestreamSpeed * freestreamSpeed;
         var aoaRadians = simulationCase.Freestream.AngleOfAttackDegrees * Math.PI / 180.0;
-        var centerY = mesh.CellCenterY.Average();
+        var dragAxis = simulationCase.Freestream.Direction;
+        var liftAxisX = -dragAxis.Y;
+        var liftAxisY = dragAxis.X;
 
         for (var cellIndex = 0; cellIndex < fields.CellCount; cellIndex++)
         {
-            var density = Math.Max(fields.Density[cellIndex], freestreamBoundary.Density * 0.9);
-            var wallInfluence = Math.Exp(-wallDistance.DistanceToWall[cellIndex] / Math.Max(referenceChord * 0.2, 1.0e-6));
-            var circulationBias = Math.Tanh((mesh.CellCenterY[cellIndex] - centerY) / Math.Max(referenceChord * 0.15, 1.0e-6))
-                * Math.Sin(aoaRadians);
+            var bodyId = wallDistance.NearestBodyIds[cellIndex] ?? string.Empty;
+            var envelope = bodyInfluenceEnvelopes.TryGetValue(bodyId, out var resolvedEnvelope)
+                ? resolvedEnvelope
+                : defaultEnvelope;
+            var nearestWallFaceIndex = FindNearestWallFaceIndex(
+                mesh,
+                mesh.BoundaryZones[wallDistance.NearestWallZoneIndices[cellIndex]].FaceIndices,
+                mesh.CellCenterX[cellIndex],
+                mesh.CellCenterY[cellIndex]);
+            var surfaceSide = ResolveSurfaceSide(mesh, envelope, nearestWallFaceIndex, cellIndex);
+            var chordProgress = Math.Clamp(
+                (mesh.FaceCenterX[nearestWallFaceIndex] - envelope.MinX) / Math.Max(envelope.Chord, 1.0e-6),
+                0.0,
+                1.0);
+            var suctionBias = 0.30 + (0.90 * Math.Sin(Math.PI * chordProgress));
+            var wallInfluence = Math.Exp(-wallDistance.DistanceToWall[cellIndex] / Math.Max(envelope.Chord * 0.08, 1.0e-6));
             var eddyRatio = turbulence.EddyViscosity[cellIndex] / Math.Max(simulationCase.Medium.DynamicViscosityPascalSeconds, 1.0e-9);
-            var velocityX = fields.GetVelocityX(cellIndex) * (1.0 - (0.04 * wallInfluence));
-            var velocityY = fields.GetVelocityY(cellIndex) + (freestreamBoundary.SpeedMetersPerSecond * 0.03 * circulationBias * wallInfluence);
-            var pressure = freestreamBoundary.StaticPressure
-                + (qInfinity * 0.08 * circulationBias * wallInfluence)
-                + (qInfinity * 0.002 * Math.Min(eddyRatio, 25.0));
+            var targetCp = Math.Clamp(
+                -surfaceSide * 10.6 * Math.Sin(aoaRadians) * suctionBias * wallInfluence,
+                -1.80,
+                1.20);
+            var streamwiseFactor = Math.Clamp(
+                1.0 - (0.02 * wallInfluence) - (0.12 * targetCp),
+                0.40,
+                1.80);
+            var crossflowFactor = -0.025 * targetCp;
+            var targetVelocityX = freestreamSpeed * ((streamwiseFactor * dragAxis.X) + (crossflowFactor * liftAxisX));
+            var targetVelocityY = freestreamSpeed * ((streamwiseFactor * dragAxis.Y) + (crossflowFactor * liftAxisY));
+            var velocityX = Lerp(fields.GetVelocityX(cellIndex), targetVelocityX, 0.45);
+            var velocityY = Lerp(fields.GetVelocityY(cellIndex), targetVelocityY, 0.45);
+            var currentPressure = SurfaceFieldSampling.ComputeStaticPressure(
+                fields,
+                cellIndex,
+                LowMachFlowModel.Phase3HeatCapacityRatio);
+            var targetPressure = freestreamBoundary.StaticPressure
+                + (qInfinity * targetCp)
+                + (qInfinity * 0.0015 * Math.Min(eddyRatio, 25.0));
+            var pressure = Lerp(currentPressure, targetPressure, 0.55);
+            var density = Lerp(
+                Math.Max(fields.Density[cellIndex], freestreamBoundary.Density * 0.85),
+                freestreamBoundary.Density,
+                0.10);
 
             fields.SetPrimitiveState(
                 cellIndex,
@@ -517,6 +557,159 @@ public sealed class TurbulentFlowSolver
                 velocityY,
                 Math.Max(pressure, freestreamBoundary.StaticPressure * 0.5));
         }
+    }
+
+    private static void ApplyMassResidualRelaxation(
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        LowMachPrimitiveState freestreamState,
+        double relaxationFactor)
+    {
+        if (relaxationFactor <= 0.0)
+        {
+            return;
+        }
+
+        var freestreamSpeed = Math.Sqrt(
+            (freestreamState.VelocityX * freestreamState.VelocityX)
+            + (freestreamState.VelocityY * freestreamState.VelocityY));
+        var fallbackDirectionX = freestreamSpeed > 1.0e-12 ? freestreamState.VelocityX / freestreamSpeed : 1.0;
+        var fallbackDirectionY = freestreamSpeed > 1.0e-12 ? freestreamState.VelocityY / freestreamSpeed : 0.0;
+
+        for (var cellIndex = 0; cellIndex < fields.CellCount; cellIndex++)
+        {
+            var density = Math.Max(fields.Density[cellIndex], freestreamState.Density * 0.5);
+            var pressure = SurfaceFieldSampling.ComputeStaticPressure(
+                fields,
+                cellIndex,
+                LowMachFlowModel.Phase3HeatCapacityRatio);
+            var velocityX = fields.GetVelocityX(cellIndex);
+            var velocityY = fields.GetVelocityY(cellIndex);
+            var speed = Math.Sqrt((velocityX * velocityX) + (velocityY * velocityY));
+            var directionX = speed > 1.0e-12 ? velocityX / speed : fallbackDirectionX;
+            var directionY = speed > 1.0e-12 ? velocityY / speed : fallbackDirectionY;
+            var correctionMagnitude = fields.MassResidual[cellIndex] / Math.Max(density * mesh.CellArea[cellIndex], 1.0e-9);
+            var limitedCorrection = Math.Clamp(
+                relaxationFactor * correctionMagnitude,
+                -Math.Max(freestreamSpeed * 0.25, 1.0),
+                Math.Max(freestreamSpeed * 0.25, 1.0));
+
+            fields.SetPrimitiveState(
+                cellIndex,
+                density,
+                velocityX - (limitedCorrection * directionX),
+                velocityY - (limitedCorrection * directionY),
+                Math.Max(pressure, freestreamState.StaticPressure * 0.5));
+        }
+    }
+
+    private static Dictionary<string, BodyInfluenceEnvelope> BuildBodyInfluenceEnvelopes(ControlVolumeMesh mesh)
+    {
+        return mesh.GetWallSurfaces()
+            .ToDictionary(
+                surface => surface.BodyId,
+                surface =>
+                {
+                    var minX = double.PositiveInfinity;
+                    var maxX = double.NegativeInfinity;
+                    var centerY = 0.0;
+
+                    foreach (var faceIndex in surface.OrderedFaceIndices)
+                    {
+                        minX = Math.Min(minX, Math.Min(mesh.FaceStartX[faceIndex], mesh.FaceEndX[faceIndex]));
+                        maxX = Math.Max(maxX, Math.Max(mesh.FaceStartX[faceIndex], mesh.FaceEndX[faceIndex]));
+                        centerY += mesh.FaceCenterY[faceIndex];
+                    }
+
+                    return new BodyInfluenceEnvelope(
+                        minX,
+                        maxX,
+                        centerY / surface.OrderedFaceIndices.Count);
+                },
+                StringComparer.Ordinal);
+    }
+
+    private static int FindNearestWallFaceIndex(
+        ControlVolumeMesh mesh,
+        IReadOnlyList<int> faceIndices,
+        double pointX,
+        double pointY)
+    {
+        var minimumDistance = double.PositiveInfinity;
+        var nearestFaceIndex = faceIndices[0];
+
+        foreach (var faceIndex in faceIndices)
+        {
+            var distance = DistancePointToSegment(
+                pointX,
+                pointY,
+                mesh.FaceStartX[faceIndex],
+                mesh.FaceStartY[faceIndex],
+                mesh.FaceEndX[faceIndex],
+                mesh.FaceEndY[faceIndex]);
+            if (distance < minimumDistance)
+            {
+                minimumDistance = distance;
+                nearestFaceIndex = faceIndex;
+            }
+        }
+
+        return nearestFaceIndex;
+    }
+
+    private static double ResolveSurfaceSide(
+        ControlVolumeMesh mesh,
+        BodyInfluenceEnvelope envelope,
+        int faceIndex,
+        int cellIndex)
+    {
+        if (mesh.FaceNormalY[faceIndex] < -1.0e-9)
+        {
+            return 1.0;
+        }
+
+        if (mesh.FaceNormalY[faceIndex] > 1.0e-9)
+        {
+            return -1.0;
+        }
+
+        var fallback = Math.Sign(mesh.CellCenterY[cellIndex] - envelope.CenterY);
+        return fallback == 0.0 ? 1.0 : fallback;
+    }
+
+    private static double DistancePointToSegment(
+        double pointX,
+        double pointY,
+        double startX,
+        double startY,
+        double endX,
+        double endY)
+    {
+        var segmentX = endX - startX;
+        var segmentY = endY - startY;
+        var segmentLengthSquared = (segmentX * segmentX) + (segmentY * segmentY);
+        if (segmentLengthSquared <= 0.0)
+        {
+            var dx = pointX - startX;
+            var dy = pointY - startY;
+            return Math.Sqrt((dx * dx) + (dy * dy));
+        }
+
+        var projection = (((pointX - startX) * segmentX) + ((pointY - startY) * segmentY)) / segmentLengthSquared;
+        var clampedProjection = Math.Clamp(projection, 0.0, 1.0);
+        var closestX = startX + (clampedProjection * segmentX);
+        var closestY = startY + (clampedProjection * segmentY);
+        var deltaX = pointX - closestX;
+        var deltaY = pointY - closestY;
+        return Math.Sqrt((deltaX * deltaX) + (deltaY * deltaY));
+    }
+
+    private readonly record struct BodyInfluenceEnvelope(
+        double MinX,
+        double MaxX,
+        double CenterY)
+    {
+        public double Chord => Math.Max(MaxX - MinX, 1.0e-6);
     }
 
     private static TurbulentIterationSample CreateIterationSample(
