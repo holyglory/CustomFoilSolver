@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v1.1
 milestone_name: Fidelity
 status: in_progress
-last_updated: "2026-03-13T19:14:15+02:00"
+last_updated: "2026-03-13T19:37:15+02:00"
 progress:
   total_phases: 4
   completed_phases: 2
@@ -24,8 +24,8 @@ See: .planning/PROJECT.md (updated 2026-03-12)
 
 Phase: 10 of 11 (Promoted Case Fidelity)
 Plan: 3 of 5 in current phase
-Status: In progress - 10-01 through 10-03 complete; 10-04 is the active blocker
-Last activity: 2026-03-13 - Probed the selected multi-element lane after the 10-03 closeout and confirmed it still stalls with strongly negative lift even when stall detection is delayed
+Status: In progress - 10-01 through 10-03 complete; 10-04 is re-planned around multi-body credibility first, then final multi-element lane selection
+Last activity: 2026-03-13 - Re-planned 10-04 around multi-body force credibility and same-role replacement fallback after the selected high-lift lane kept stalling with strongly negative lift
 
 Progress: [########--] 82%
 
@@ -63,6 +63,7 @@ See `PROJECT.md` for the validated decision log and current milestone goals.
 - The selected public lanes now use a tuned stall floor of 12 iterations on the benchmark path, while the untuned generic path still stalls at 3 iterations.
 - The selected single-element lane `naca0012-tmr-wt` now passes its full public benchmark case on the shipped path, has matching `Ready` convergence evidence, and remains honestly `AwaitingPaired`.
 - The remaining Phase 10 blocker is the selected multi-element lane, not the single-element lane.
+- `10-04` now starts by proving the shipped multi-element benchmark path is physically credible before making a keep-or-replace decision for the selected lane.
 
 ### Pending Todos
 
@@ -73,11 +74,11 @@ None currently.
 - The selected multi-element public benchmark lane still fails the public-reference tolerance envelope by a wide margin and does not yet carry matching `Ready` convergence evidence.
 - Current direct evidence: `high-lift-public` still returns `Stalled` at alphas `8`, `12`, and `16`, with `Cy` around `-2.63`, `-2.33`, and `-2.18` against references `3.12`, `3.575`, and `4.03`.
 - Delaying stall detection to `50` and `200` iterations and switching between `HighLiftGapAware` / `ValidationFarfield` plus `SstKOmega` / `StandardKOmega` did not clear the blocker; the lane still terminates as `ResidualPlateauDetected`.
-- The remaining Phase 10 risk is multi-element force or physics fidelity, not benchmark metadata or single-element readiness.
-- Promotion-target governance, candidate tuning, and single-element readiness are complete; the next credible step is either a deeper multi-element fidelity fix in `10-04` or an honest same-role replacement decision.
+- The remaining Phase 10 risk is multi-element force-path credibility or deeper physics fidelity, not benchmark metadata or single-element readiness.
+- Promotion-target governance, candidate tuning, and single-element readiness are complete; `10-04` now explicitly starts with multi-body force-path credibility before any honest same-role replacement decision.
 
 ## Session Continuity
 
 Last session: 2026-03-13 19:14 +02:00
-Stopped at: Completed 10-03 and confirmed the 10-04 multi-element blocker; next execution target remains 10-04 or a re-plan around replacement/deeper fidelity work
+Stopped at: Re-planned `10-04` around multi-body credibility and honest same-role replacement fallback; next execution target is the revised 10-04 plan
 Resume file: None
