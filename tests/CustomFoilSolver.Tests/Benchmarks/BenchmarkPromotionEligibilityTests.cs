@@ -159,6 +159,7 @@ public sealed class BenchmarkPromotionEligibilityTests
                 Notes: "Synthetic conditions."),
             [2.0, 6.0],
             IterationCap: 8,
+            BenchmarkCandidateTuning.Default,
             new BenchmarkGatePolicy(
                 gateMode,
                 reasonCode ?? (gateMode == BenchmarkGateMode.Blocking

@@ -57,7 +57,7 @@ public sealed class BenchmarkConvergenceRunner
             study.AnglesOfAttackDegrees[0],
             level.MeshPreset,
             level.MeshOverrides,
-            meshOperatingPointHint: null);
+            level.MeshOperatingPointHint);
         var prepared = solverFacade.Prepare(
             setupRequest.Geometry,
             setupRequest.MeshPreset,
@@ -114,10 +114,7 @@ public sealed class BenchmarkConvergenceRunner
     {
         var referenceByAngle = referenceData.Points.ToDictionary(point => point.AngleOfAttackDegrees);
         var pointCount = benchmarkCase.AnglesOfAttackDegrees.Count;
-        var solverOptions = new TurbulentFlowSolverOptions(
-            IterationCount: benchmarkCase.IterationCap,
-            RelaxationFactor: null,
-            WarmStartIterations: 3);
+        var solverOptions = level.SolverTuning.CreateOptions(benchmarkCase.IterationCap);
         var points = new List<BenchmarkPointReview>(pointCount);
 
         for (var pointIndex = 0; pointIndex < pointCount; pointIndex++)

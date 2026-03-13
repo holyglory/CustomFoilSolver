@@ -1,5 +1,6 @@
 using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Meshing.Contracts;
+using CustomFoilSolver.Numerics.Solvers;
 
 namespace CustomFoilSolver.Benchmarks;
 
@@ -37,6 +38,54 @@ public sealed record BenchmarkSource(
         : Notes;
 }
 
+public sealed record BenchmarkSolverTuning(
+    double? RelaxationFactor = null,
+    int WarmStartIterations = 3,
+    TurbulentTerminationCriteria? TerminationCriteria = null)
+{
+    public static BenchmarkSolverTuning Default { get; } = new();
+
+    public double? RelaxationFactor { get; } = RelaxationFactor is null || (RelaxationFactor > 0.0
+        && RelaxationFactor <= 1.0
+        && double.IsFinite(RelaxationFactor.Value))
+        ? RelaxationFactor
+        : throw new ArgumentOutOfRangeException(nameof(RelaxationFactor), "Relaxation factor must be finite and in (0, 1].");
+
+    public int WarmStartIterations { get; } = WarmStartIterations >= 0
+        ? WarmStartIterations
+        : throw new ArgumentOutOfRangeException(nameof(WarmStartIterations), "Warm-start iterations must be zero or greater.");
+
+    public TurbulentTerminationCriteria? TerminationCriteria { get; } = TerminationCriteria;
+
+    public TurbulentFlowSolverOptions CreateOptions(int iterationCount)
+    {
+        return new TurbulentFlowSolverOptions(
+            iterationCount,
+            RelaxationFactor,
+            WarmStartIterations,
+            TerminationCriteria);
+    }
+}
+
+public sealed record BenchmarkCandidateTuning(
+    MeshGenerationOverrides? MeshOverrides = null,
+    MeshOperatingPointHint? MeshOperatingPointHint = null,
+    BenchmarkSolverTuning? Solver = null,
+    string? Notes = null)
+{
+    public static BenchmarkCandidateTuning Default { get; } = new();
+
+    public MeshGenerationOverrides? MeshOverrides { get; } = MeshOverrides;
+
+    public MeshOperatingPointHint? MeshOperatingPointHint { get; } = MeshOperatingPointHint;
+
+    public BenchmarkSolverTuning Solver { get; } = Solver ?? BenchmarkSolverTuning.Default;
+
+    public string? Notes { get; } = string.IsNullOrWhiteSpace(Notes)
+        ? null
+        : Notes;
+}
+
 public sealed record BenchmarkCaseDefinition(
     string CaseId,
     string DisplayName,
@@ -49,6 +98,7 @@ public sealed record BenchmarkCaseDefinition(
     BenchmarkConditionMapping ConditionMapping,
     IReadOnlyList<double> AnglesOfAttackDegrees,
     int IterationCap,
+    BenchmarkCandidateTuning? CandidateTuning,
     BenchmarkGatePolicy GatePolicy,
     BenchmarkMetricTolerances Tolerances)
 {
@@ -91,6 +141,8 @@ public sealed record BenchmarkCaseDefinition(
     public int IterationCap { get; } = IterationCap > 0
         ? IterationCap
         : throw new ArgumentOutOfRangeException(nameof(IterationCap), "Benchmark iteration cap must be positive.");
+
+    public BenchmarkCandidateTuning CandidateTuning { get; } = CandidateTuning ?? BenchmarkCandidateTuning.Default;
 
     public BenchmarkGatePolicy GatePolicy { get; } = GatePolicy ?? throw new ArgumentNullException(nameof(GatePolicy));
 

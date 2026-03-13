@@ -157,6 +157,7 @@ public sealed class BenchmarkConvergenceReviewTests
                 Notes: "Synthetic convergence study conditions."),
             angles,
             IterationCap: 8,
+            BenchmarkCandidateTuning.Default,
             new BenchmarkGatePolicy(
                 BenchmarkGateMode.ReportOnly,
                 BenchmarkGateReasonCode.AwaitingConvergenceEvidence,
@@ -241,6 +242,8 @@ public sealed class BenchmarkConvergenceReviewTests
                 FirstLayerHeight: 0.0005 / (refinementRank + 1),
                 WakeLengthInReferenceChords: 12.0 + (refinementRank * 4.0),
                 FarfieldRadiusInReferenceChords: 18.0 + (refinementRank * 4.0)),
+            MeshOperatingPointHint: null,
+            SolverTuning: BenchmarkSolverTuning.Default,
             familyFingerprint,
             $"Synthetic level {levelId}.");
     }

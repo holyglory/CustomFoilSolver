@@ -58,10 +58,7 @@ public sealed class BenchmarkRunner
 
         var referenceByAngle = referenceData.Points.ToDictionary(point => point.AngleOfAttackDegrees);
         var pointCount = benchmarkCase.AnglesOfAttackDegrees.Count;
-        var solverOptions = new TurbulentFlowSolverOptions(
-            IterationCount: benchmarkCase.IterationCap,
-            RelaxationFactor: null,
-            WarmStartIterations: 3);
+        var solverOptions = setupRequest.SolverOptions;
         var points = new List<BenchmarkPointReview>(pointCount);
 
         for (var pointIndex = 0; pointIndex < pointCount; pointIndex++)

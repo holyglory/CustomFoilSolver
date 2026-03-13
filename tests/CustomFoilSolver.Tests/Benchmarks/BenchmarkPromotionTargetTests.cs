@@ -96,6 +96,7 @@ public sealed class BenchmarkPromotionTargetTests
                 Notes: "Synthetic conditions."),
             [0.0],
             IterationCap: 12,
+            BenchmarkCandidateTuning.Default,
             new BenchmarkGatePolicy(
                 BenchmarkGateMode.ReportOnly,
                 BenchmarkGateReasonCode.AwaitingSolverFidelity,

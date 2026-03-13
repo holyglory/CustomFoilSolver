@@ -36,6 +36,8 @@ public sealed record BenchmarkConvergenceLevelDefinition(
     int RefinementRank,
     MeshGenerationPreset MeshPreset,
     MeshGenerationOverrides? MeshOverrides,
+    MeshOperatingPointHint? MeshOperatingPointHint,
+    BenchmarkSolverTuning? SolverTuning,
     string FamilyFingerprint,
     string Documentation)
 {
@@ -52,6 +54,10 @@ public sealed record BenchmarkConvergenceLevelDefinition(
         : throw new ArgumentOutOfRangeException(nameof(MeshPreset), "Benchmark convergence mesh preset must be a known enum value.");
 
     public MeshGenerationOverrides? MeshOverrides { get; } = MeshOverrides;
+
+    public MeshOperatingPointHint? MeshOperatingPointHint { get; } = MeshOperatingPointHint;
+
+    public BenchmarkSolverTuning SolverTuning { get; } = SolverTuning ?? BenchmarkSolverTuning.Default;
 
     public string FamilyFingerprint { get; } = string.IsNullOrWhiteSpace(FamilyFingerprint)
         ? throw new ArgumentException("Benchmark convergence family fingerprint is required.", nameof(FamilyFingerprint))

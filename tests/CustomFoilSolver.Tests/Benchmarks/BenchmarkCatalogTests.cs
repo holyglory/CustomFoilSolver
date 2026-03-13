@@ -1,5 +1,6 @@
 using CustomFoilSolver.Benchmarks;
 using CustomFoilSolver.Cases.Contracts;
+using CustomFoilSolver.Meshing.Contracts;
 
 namespace CustomFoilSolver.Tests;
 
@@ -23,12 +24,22 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(6_000_000.0, singleElementCase.ConditionMapping.PublishedReynoldsNumber, 3);
         Assert.Equal(2.0, singleElementCase.ConditionMapping.RuntimeReferenceChordMeters, 12);
         Assert.Equal([0.04, 4.06, 8.09], singleElementCase.AnglesOfAttackDegrees.ToArray());
+        Assert.Equal(260, singleElementCase.CandidateTuning.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(18.0, singleElementCase.CandidateTuning.MeshOverrides.WakeLengthInReferenceChords!.Value, 12);
+        Assert.Equal(24.0, singleElementCase.CandidateTuning.MeshOverrides.FarfieldRadiusInReferenceChords!.Value, 12);
+        Assert.Equal(6_000_000.0, singleElementCase.CandidateTuning.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
+        Assert.Equal(1.0, singleElementCase.CandidateTuning.MeshOperatingPointHint.TargetWallYPlus, 12);
+        Assert.Equal(4, singleElementCase.CandidateTuning.Solver.WarmStartIterations);
+        Assert.Equal(12, singleElementCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall);
 
         var multiElementCase = Assert.Single(cases, candidate => candidate.CaseId == "high-lift-public");
         Assert.Equal(BenchmarkGateMode.ReportOnly, multiElementCase.GateMode);
         Assert.Equal(BenchmarkGateReasonCode.PublicReferenceDrift, multiElementCase.GatePolicy.ReasonCode);
         Assert.Equal(WorkingMediumPreset.Air, multiElementCase.MediumPreset);
         Assert.Equal([8.0, 12.0, 16.0], multiElementCase.AnglesOfAttackDegrees.ToArray());
+        Assert.Equal(300, multiElementCase.CandidateTuning.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(9_000_000.0, multiElementCase.CandidateTuning.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
+        Assert.Equal(12, multiElementCase.CandidateTuning.Solver.TerminationCriteria!.MinimumIterationsBeforeStall);
     }
 
     [Fact]
@@ -79,6 +90,26 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(4.06, singleRequest.Freestream.AngleOfAttackDegrees, 12);
         Assert.Equal(singleElementCase.ModelKind, singleRequest.ModelKind);
         Assert.Equal(singleElementCase.IterationCap, singleRequest.SolverOptions!.IterationCount);
+        Assert.Equal(260, singleRequest.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(18.0, singleRequest.MeshOverrides.WakeLengthInReferenceChords!.Value, 12);
+        Assert.Equal(24.0, singleRequest.MeshOverrides.FarfieldRadiusInReferenceChords!.Value, 12);
+        Assert.Equal(6_000_000.0, singleRequest.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
+        Assert.Equal(0.3, singleRequest.SolverOptions.RelaxationFactor!.Value, 12);
+        Assert.Equal(4, singleRequest.SolverOptions.WarmStartIterations);
+        Assert.Equal(12, singleRequest.SolverOptions.TerminationCriteria.MinimumIterationsBeforeStall);
+
+        var mergedRequest = catalog.CreateSingleCaseRequest(
+            singleElementCase,
+            4.06,
+            meshPreset: MeshGenerationPreset.ValidationFarfield,
+            meshOverrides: new MeshGenerationOverrides(FarfieldRadiusInReferenceChords: 31.0),
+            meshOperatingPointHint: null);
+
+        Assert.Equal(MeshGenerationPreset.ValidationFarfield, mergedRequest.MeshPreset);
+        Assert.Equal(260, mergedRequest.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(18.0, mergedRequest.MeshOverrides.WakeLengthInReferenceChords!.Value, 12);
+        Assert.Equal(31.0, mergedRequest.MeshOverrides.FarfieldRadiusInReferenceChords!.Value, 12);
+        Assert.Equal(6_000_000.0, mergedRequest.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
 
         var multiElementCase = catalog.GetCase("high-lift-public");
         var multiRequest = catalog.CreateSingleCaseRequest(multiElementCase, 12.0);
@@ -86,6 +117,8 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(3, multiRequest.Geometry.Elements.Count);
         Assert.Equal("NASA TMR 2DMEA", multiRequest.Geometry.SectionName);
         Assert.Equal(multiElementCase.ConditionMapping.RuntimeReferenceChordMeters, multiRequest.Geometry.PhysicalReferenceChord, 12);
+        Assert.Equal(300, multiRequest.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(0.28, multiRequest.SolverOptions!.RelaxationFactor!.Value, 12);
     }
 
     [Fact]

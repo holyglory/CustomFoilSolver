@@ -6,6 +6,7 @@ using CustomFoilSolver.Geometry.Import;
 using CustomFoilSolver.Meshing.Contracts;
 using CustomFoilSolver.Meshing.Sizing;
 using CustomFoilSolver.Numerics.Solvers;
+using CustomFoilSolver.Numerics.Turbulence;
 
 namespace CustomFoilSolver.Benchmarks;
 
@@ -13,6 +14,9 @@ public sealed class BenchmarkCatalog
 {
     private const string ValidationResourcePrefix = "Benchmarks.Fixtures.Validation";
     private const string GeometryResourcePrefix = "Benchmarks.Fixtures.Geometry";
+    private const int ConvergenceMediumSurfacePointsPerBody = 240;
+    private const double ConvergenceMediumWakeLengthInReferenceChords = 16.0;
+    private const double ConvergenceMediumFarfieldRadiusInReferenceChords = 22.0;
 
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -140,20 +144,19 @@ public sealed class BenchmarkCatalog
         var geometryRequest = CreateGeometryRequest(benchmarkCase);
         var medium = WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset);
         var resolvedConditions = benchmarkCase.ConditionMapping.Resolve(medium);
+        var effectiveMeshOverrides = MergeMeshOverrides(benchmarkCase.CandidateTuning.MeshOverrides, meshOverrides);
+        var effectiveOperatingPointHint = meshOperatingPointHint ?? benchmarkCase.CandidateTuning.MeshOperatingPointHint;
 
         return new SingleCaseSolveRequest(
             geometryRequest,
             meshPreset ?? benchmarkCase.MeshPreset,
-            meshOverrides,
-            meshOperatingPointHint,
+            effectiveMeshOverrides,
+            effectiveOperatingPointHint,
             medium,
             new FreestreamDefinition(resolvedConditions.SpeedMetersPerSecond, angleOfAttackDegrees),
             benchmarkCase.ModelKind,
             Initialization: null,
-            new TurbulentFlowSolverOptions(
-                IterationCount: benchmarkCase.IterationCap,
-                RelaxationFactor: null,
-                WarmStartIterations: 3));
+            benchmarkCase.CandidateTuning.Solver.CreateOptions(benchmarkCase.IterationCap));
     }
 
     private IReadOnlyList<BenchmarkCaseDefinition> LoadCasesCore()
@@ -311,6 +314,7 @@ public sealed class BenchmarkCatalog
         BenchmarkConditionMapping ConditionMapping,
         IReadOnlyList<double> AnglesOfAttackDegrees,
         int IterationCap,
+        BenchmarkCandidateTuning? CandidateTuning,
         BenchmarkGateMode GateMode,
         BenchmarkGateReasonCode GateReasonCode,
         string GateReason,
@@ -342,10 +346,10 @@ public sealed class BenchmarkCatalog
     {
         return
         [
-            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "coarse", 0, 180, 1.40, 12.0, 18.0),
-            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "medium", 1, 240, 1.00, 16.0, 22.0),
-            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "fine", 2, 320, 0.75, 20.0, 26.0),
-            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "extra-fine", 3, 420, 0.55, 24.0, 30.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "coarse", 0, 0.75, 1.40, 0.75, 18.0 / 22.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "medium", 1, 1.00, 1.00, 1.00, 1.00),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "fine", 2, 320.0 / 240.0, 0.75, 20.0 / 16.0, 26.0 / 22.0),
+            CreateConvergenceLevel(benchmarkCase, familyFingerprint, "extra-fine", 3, 420.0 / 240.0, 0.55, 24.0 / 16.0, 30.0 / 22.0),
         ];
     }
 
@@ -354,27 +358,27 @@ public sealed class BenchmarkCatalog
         string familyFingerprint,
         string levelId,
         int refinementRank,
-        int targetSurfacePointsPerBody,
+        double targetSurfacePointScale,
         double firstLayerHeightMultiplier,
-        double wakeLengthInReferenceChords,
-        double farfieldRadiusInReferenceChords)
+        double wakeLengthMultiplier,
+        double farfieldRadiusMultiplier)
     {
-        var firstLayerHeight = BoundaryLayerDefaults.ConservativeEnvelope.FirstLayerHeight;
-        var meshOverrides = new MeshGenerationOverrides(
-            TargetSurfacePointsPerBody: targetSurfacePointsPerBody,
-            FirstLayerHeight: firstLayerHeight * firstLayerHeightMultiplier,
-            LayerGrowthFactor: null,
-            WallLayerCount: null,
-            WakeLengthInReferenceChords: wakeLengthInReferenceChords,
-            FarfieldRadiusInReferenceChords: farfieldRadiusInReferenceChords);
+        var meshOverrides = ScaleConvergenceMeshOverrides(
+            benchmarkCase,
+            targetSurfacePointScale,
+            firstLayerHeightMultiplier,
+            wakeLengthMultiplier,
+            farfieldRadiusMultiplier);
 
         return new BenchmarkConvergenceLevelDefinition(
             levelId,
             refinementRank,
             benchmarkCase.MeshPreset,
             meshOverrides,
+            benchmarkCase.CandidateTuning.MeshOperatingPointHint,
+            benchmarkCase.CandidateTuning.Solver,
             familyFingerprint,
-            $"Family level '{levelId}' keeps preset '{benchmarkCase.MeshPreset}' and refines through deterministic overrides.");
+            $"Family level '{levelId}' keeps preset '{benchmarkCase.MeshPreset}' and deterministic candidate tuning while refining through deterministic overrides.");
     }
 
     private static BenchmarkCaseDefinition MapCaseDefinition(CatalogCaseDefinition definition)
@@ -398,11 +402,67 @@ public sealed class BenchmarkCatalog
             definition.ConditionMapping,
             definition.AnglesOfAttackDegrees,
             definition.IterationCap,
+            definition.CandidateTuning,
             new BenchmarkGatePolicy(
                 definition.GateMode,
                 definition.GateReasonCode,
                 definition.GateReason),
             definition.Tolerances);
+    }
+
+    private static MeshGenerationOverrides? MergeMeshOverrides(
+        MeshGenerationOverrides? baseline,
+        MeshGenerationOverrides? overrides)
+    {
+        if (baseline is null)
+        {
+            return overrides;
+        }
+
+        if (overrides is null)
+        {
+            return baseline;
+        }
+
+        return new MeshGenerationOverrides(
+            overrides.TargetSurfacePointsPerBody ?? baseline.TargetSurfacePointsPerBody,
+            overrides.FirstLayerHeight ?? baseline.FirstLayerHeight,
+            overrides.LayerGrowthFactor ?? baseline.LayerGrowthFactor,
+            overrides.WallLayerCount ?? baseline.WallLayerCount,
+            overrides.WakeLengthInReferenceChords ?? baseline.WakeLengthInReferenceChords,
+            overrides.FarfieldRadiusInReferenceChords ?? baseline.FarfieldRadiusInReferenceChords);
+    }
+
+    private static MeshGenerationOverrides ScaleConvergenceMeshOverrides(
+        BenchmarkCaseDefinition benchmarkCase,
+        double targetSurfacePointScale,
+        double firstLayerHeightMultiplier,
+        double wakeLengthMultiplier,
+        double farfieldRadiusMultiplier)
+    {
+        var baseline = benchmarkCase.CandidateTuning.MeshOverrides;
+        var targetSurfacePoints = baseline?.TargetSurfacePointsPerBody ?? ConvergenceMediumSurfacePointsPerBody;
+        var firstLayerHeight = baseline?.FirstLayerHeight ?? BoundaryLayerDefaults.ConservativeEnvelope.FirstLayerHeight;
+        var wakeLength = baseline?.WakeLengthInReferenceChords ?? ConvergenceMediumWakeLengthInReferenceChords;
+        var farfieldRadius = baseline?.FarfieldRadiusInReferenceChords ?? ConvergenceMediumFarfieldRadiusInReferenceChords;
+
+        return new MeshGenerationOverrides(
+            TargetSurfacePointsPerBody: ScalePositiveInt(targetSurfacePoints, targetSurfacePointScale),
+            FirstLayerHeight: ScalePositiveDouble(firstLayerHeight, firstLayerHeightMultiplier),
+            LayerGrowthFactor: baseline?.LayerGrowthFactor,
+            WallLayerCount: baseline?.WallLayerCount,
+            WakeLengthInReferenceChords: ScalePositiveDouble(wakeLength, wakeLengthMultiplier),
+            FarfieldRadiusInReferenceChords: ScalePositiveDouble(farfieldRadius, farfieldRadiusMultiplier));
+    }
+
+    private static int ScalePositiveInt(int baseline, double multiplier)
+    {
+        return Math.Max(1, (int)Math.Round(baseline * multiplier, MidpointRounding.AwayFromZero));
+    }
+
+    private static double ScalePositiveDouble(double baseline, double multiplier)
+    {
+        return baseline * multiplier;
     }
 
     private BenchmarkPromotionRole ResolvePromotionRole(BenchmarkCaseDefinition benchmarkCase)
@@ -438,7 +498,7 @@ public sealed class BenchmarkCatalog
 
         return string.Join(
             "|",
-            "benchmark-case-v1",
+            "benchmark-case-v2",
             benchmarkCase.CaseId,
             benchmarkCase.GeometryCase,
             benchmarkCase.MeshPreset,
@@ -453,6 +513,7 @@ public sealed class BenchmarkCatalog
             BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.ConditionMapping.RuntimeReferenceChordMeters),
             string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)),
             benchmarkCase.IterationCap.ToString(),
+            CreateCandidateTuningFingerprint(benchmarkCase),
             benchmarkCase.GateMode.ToString(),
             benchmarkCase.GatePolicy.ReasonCode.ToString(),
             BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.LiftAbs),
@@ -467,9 +528,63 @@ public sealed class BenchmarkCatalog
 
         return string.Join(
             "|",
-            "benchmark-convergence-family-v1",
+            "benchmark-convergence-family-v2",
             benchmarkCase.CaseId,
             benchmarkCase.MeshPreset,
+            CreateCandidateTuningFingerprint(benchmarkCase),
             string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)));
+    }
+
+    private static string CreateCandidateTuningFingerprint(BenchmarkCaseDefinition benchmarkCase)
+    {
+        var tuning = benchmarkCase.CandidateTuning;
+        var meshOverrides = tuning.MeshOverrides;
+        var operatingPointHint = tuning.MeshOperatingPointHint;
+        var solverTuning = tuning.Solver;
+        var effectiveRelaxationFactor = solverTuning.RelaxationFactor ?? ResolveDefaultRelaxationFactor(benchmarkCase.ModelKind);
+        var effectiveTerminationCriteria = solverTuning.TerminationCriteria ?? TurbulentTerminationCriteria.Default;
+
+        return string.Join(
+            "|",
+            FormatNullableInt(meshOverrides?.TargetSurfacePointsPerBody),
+            FormatNullableDouble(meshOverrides?.FirstLayerHeight),
+            FormatNullableDouble(meshOverrides?.LayerGrowthFactor),
+            FormatNullableInt(meshOverrides?.WallLayerCount),
+            FormatNullableDouble(meshOverrides?.WakeLengthInReferenceChords),
+            FormatNullableDouble(meshOverrides?.FarfieldRadiusInReferenceChords),
+            FormatNullableDouble(operatingPointHint?.ReferenceReynoldsNumber),
+            FormatNullableDouble(operatingPointHint?.TargetWallYPlus),
+            BenchmarkConvergenceFingerprint.FormatDouble(effectiveRelaxationFactor),
+            solverTuning.WarmStartIterations.ToString(),
+            effectiveTerminationCriteria.MinimumIterationsBeforeConvergence.ToString(),
+            effectiveTerminationCriteria.MinimumIterationsBeforeStall.ToString(),
+            effectiveTerminationCriteria.ResidualWindow.ToString(),
+            effectiveTerminationCriteria.ForceWindow.ToString(),
+            BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.ConvergedResidualRatioThreshold),
+            BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.StallResidualRatioThreshold),
+            BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.DivergedResidualRatioThreshold),
+            BenchmarkConvergenceFingerprint.FormatDouble(effectiveTerminationCriteria.ConvergedForceDeltaThreshold));
+    }
+
+    private static string FormatNullableDouble(double? value)
+    {
+        return value is null
+            ? "null"
+            : BenchmarkConvergenceFingerprint.FormatDouble(value.Value);
+    }
+
+    private static string FormatNullableInt(int? value)
+    {
+        return value?.ToString() ?? "null";
+    }
+
+    private static double ResolveDefaultRelaxationFactor(TurbulenceModelKind modelKind)
+    {
+        return modelKind switch
+        {
+            TurbulenceModelKind.StandardKOmega => new StandardKOmegaModel().DefaultRelaxationFactor,
+            TurbulenceModelKind.SstKOmega => new SstKOmegaModel().DefaultRelaxationFactor,
+            _ => throw new NotSupportedException($"Turbulence model '{modelKind}' is not supported for benchmark candidate fingerprinting."),
+        };
     }
 }
