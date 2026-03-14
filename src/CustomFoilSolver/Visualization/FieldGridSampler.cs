@@ -20,6 +20,17 @@ public sealed class FieldGridSampler
 
     public FieldVisualizationData Sample(
         FieldExportSnapshot snapshot,
+        VisualizationRequestOptions options,
+        out VisualizationRealizedQuality realizedQuality)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        realizedQuality = options.ResolveRealizedQuality();
+        return Sample(snapshot, realizedQuality.ColumnCount, realizedQuality.RowCount);
+    }
+
+    public FieldVisualizationData Sample(
+        FieldExportSnapshot snapshot,
         int columnCount = DefaultColumnCount,
         int rowCount = DefaultRowCount)
     {

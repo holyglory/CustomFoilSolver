@@ -40,6 +40,7 @@ public sealed record BenchmarkVisualizationPointArtifacts(
     double AngleOfAttackDegrees,
     BenchmarkPointReviewStatus Status,
     BenchmarkObservedStatus ActualStatus,
+    VisualizationRealizedQuality Quality,
     VisualizationArtifacts Artifacts)
 {
     public double AngleOfAttackDegrees { get; } = double.IsFinite(AngleOfAttackDegrees)
@@ -53,6 +54,8 @@ public sealed record BenchmarkVisualizationPointArtifacts(
     public BenchmarkObservedStatus ActualStatus { get; } = Enum.IsDefined(ActualStatus)
         ? ActualStatus
         : throw new ArgumentOutOfRangeException(nameof(ActualStatus), "Benchmark observed status must be a known enum value.");
+
+    public VisualizationRealizedQuality Quality { get; } = Quality ?? throw new ArgumentNullException(nameof(Quality));
 
     public VisualizationArtifacts Artifacts { get; } = Artifacts ?? throw new ArgumentNullException(nameof(Artifacts));
 }

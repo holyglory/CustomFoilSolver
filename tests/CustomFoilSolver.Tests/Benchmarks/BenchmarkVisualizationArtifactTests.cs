@@ -1,4 +1,5 @@
 using CustomFoilSolver.Benchmarks;
+using CustomFoilSolver.Contracts;
 using CustomFoilSolver.Progress;
 using CustomFoilSolver.Services;
 
@@ -11,9 +12,13 @@ public sealed class BenchmarkVisualizationArtifactTests
     {
         var solver = new CustomFoilSolverFacade();
         var outputRoot = Path.Combine(Path.GetTempPath(), "CustomFoilSolver.BenchmarkVisualizationArtifacts", Guid.NewGuid().ToString("N"));
+        var options = new VisualizationRequestOptions(
+            VisualizationQualityPreset.Preview,
+            ColumnCountOverride: 72,
+            RowCountOverride: 54);
 
-        var single = await solver.ExportBenchmarkVisualizationAsync("naca0012-tmr-wt", outputRoot);
-        var multi = await solver.ExportBenchmarkVisualizationAsync("high-lift-public", outputRoot);
+        var single = await solver.ExportBenchmarkVisualizationAsync("naca0012-tmr-wt", outputRoot, options);
+        var multi = await solver.ExportBenchmarkVisualizationAsync("high-lift-public", outputRoot, options);
 
         Assert.Equal("naca0012-tmr-wt", single.CaseId);
         Assert.Equal(3, single.Points.Count);
@@ -43,8 +48,9 @@ public sealed class BenchmarkVisualizationArtifactTests
         Assert.NotNull(method);
         Assert.Equal(typeof(string), method!.GetParameters()[0].ParameterType);
         Assert.Equal(typeof(string), method.GetParameters()[1].ParameterType);
-        Assert.Equal(typeof(IProgress<SolverProgress>), method.GetParameters()[2].ParameterType);
-        Assert.Equal(typeof(CancellationToken), method.GetParameters()[3].ParameterType);
+        Assert.Equal(typeof(VisualizationRequestOptions), method.GetParameters()[2].ParameterType);
+        Assert.Equal(typeof(IProgress<SolverProgress>), method.GetParameters()[3].ParameterType);
+        Assert.Equal(typeof(CancellationToken), method.GetParameters()[4].ParameterType);
         Assert.Equal(typeof(Task<BenchmarkVisualizationArtifacts>), method.ReturnType);
     }
 
@@ -52,6 +58,9 @@ public sealed class BenchmarkVisualizationArtifactTests
     {
         Assert.Equal(BenchmarkPointReviewStatus.Passed, point.Status);
         Assert.Equal(BenchmarkObservedStatus.Converged, point.ActualStatus);
+        Assert.Equal(72, point.Quality.ColumnCount);
+        Assert.Equal(54, point.Quality.RowCount);
+        Assert.Equal(VisualizationQualityPreset.Preview, point.Quality.Preset);
         Assert.True(File.Exists(point.Artifacts.GridCsvPath));
         Assert.True(File.Exists(point.Artifacts.SurfaceCsvPath));
         Assert.True(File.Exists(point.Artifacts.PressureContourPath));

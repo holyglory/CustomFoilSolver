@@ -24,7 +24,8 @@ public sealed class VisualizationArtifactWriter
     public VisualizationArtifacts Write(
         FieldVisualizationData visualization,
         string outputRoot,
-        string artifactId)
+        string artifactId,
+        VisualizationRealizedQuality? quality = null)
     {
         ArgumentNullException.ThrowIfNull(visualization);
         ArgumentException.ThrowIfNullOrWhiteSpace(outputRoot);
@@ -50,13 +51,16 @@ public sealed class VisualizationArtifactWriter
             surfaceArtifacts.CpPlotPath,
             surfaceArtifacts.WallShearPlotPath);
 
-        File.WriteAllText(jsonSummaryPath, JsonSerializer.Serialize(ToSerializableSummary(visualization, artifacts), SerializerOptions));
-        File.WriteAllText(markdownReportPath, BuildMarkdown(visualization, artifacts));
+        File.WriteAllText(jsonSummaryPath, JsonSerializer.Serialize(ToSerializableSummary(visualization, artifacts, quality), SerializerOptions));
+        File.WriteAllText(markdownReportPath, BuildMarkdown(visualization, artifacts, quality));
 
         return artifacts;
     }
 
-    private static object ToSerializableSummary(FieldVisualizationData visualization, VisualizationArtifacts artifacts)
+    private static object ToSerializableSummary(
+        FieldVisualizationData visualization,
+        VisualizationArtifacts artifacts,
+        VisualizationRealizedQuality? quality)
     {
         return new
         {
@@ -85,6 +89,17 @@ public sealed class VisualizationArtifactWriter
                 surface.InputOrder,
                 sampleCount = surface.Samples.Count,
             }),
+            quality = quality is null
+                ? null
+                : new
+                {
+                    quality.Preset,
+                    quality.ColumnCount,
+                    quality.RowCount,
+                    quality.ArtifactStyleId,
+                    quality.ArtifactHonestyNote,
+                    quality.OverridesApplied,
+                },
             artifacts = new
             {
                 GridCsv = Path.GetFileName(artifacts.GridCsvPath),
@@ -97,7 +112,10 @@ public sealed class VisualizationArtifactWriter
         };
     }
 
-    private static string BuildMarkdown(FieldVisualizationData visualization, VisualizationArtifacts artifacts)
+    private static string BuildMarkdown(
+        FieldVisualizationData visualization,
+        VisualizationArtifacts artifacts,
+        VisualizationRealizedQuality? quality)
     {
         return string.Join(
             Environment.NewLine,
@@ -108,6 +126,9 @@ public sealed class VisualizationArtifactWriter
                 $"- Covered Samples: `{visualization.Grid.CoverageMask.Count(covered => covered)}` / `{visualization.Grid.SampleCount}`",
                 $"- Surface Series: `{visualization.Surfaces.Count}`",
                 $"- Wall Shear Quantity: `{visualization.Metadata.WallShearQuantityId}`",
+                quality is null ? string.Empty : $"- Quality Preset: `{quality.Preset}`",
+                quality is null ? string.Empty : $"- Artifact Style: `{quality.ArtifactStyleId}`",
+                quality is null ? string.Empty : $"- Artifact Note: {quality.ArtifactHonestyNote}",
                 string.Empty,
                 "## Files",
                 string.Empty,

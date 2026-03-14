@@ -37,6 +37,7 @@ public sealed class BenchmarkVisualizationArtifactWriter
     public BenchmarkVisualizationArtifacts WriteCaseArtifacts(
         string caseId,
         string outputRoot,
+        VisualizationRequestOptions? options = null,
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -47,6 +48,7 @@ public sealed class BenchmarkVisualizationArtifactWriter
         var benchmarkCase = catalog.GetCase(caseId);
         var referenceData = catalog.LoadReferenceData(benchmarkCase);
         var conditions = benchmarkCase.ConditionMapping.Resolve(WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset));
+        var visualizationOptions = options ?? new VisualizationRequestOptions();
         var setupRequest = catalog.CreateSingleCaseRequest(benchmarkCase, benchmarkCase.AnglesOfAttackDegrees[0]);
         var prepared = solverFacade.Prepare(
             setupRequest.Geometry,
@@ -96,16 +98,18 @@ public sealed class BenchmarkVisualizationArtifactWriter
 
             Report(progress, SolverProgressStage.AssemblingResult, 5, $"Writing benchmark visualization point {pointIndex + 1} of {benchmarkCase.AnglesOfAttackDegrees.Count} for '{benchmarkCase.CaseId}'.", pointReference);
             var snapshot = new FieldExportProjector().Project(execution.SolveState);
-            var visualization = fieldGridSampler.Sample(snapshot);
+            var visualization = fieldGridSampler.Sample(snapshot, visualizationOptions, out var quality);
             var visualizationArtifacts = visualizationArtifactWriter.Write(
                 visualization,
                 caseDirectory,
-                BuildPointArtifactId(benchmarkCase.CaseId, angle));
+                BuildPointArtifactId(benchmarkCase.CaseId, angle),
+                quality);
 
             pointArtifacts.Add(new BenchmarkVisualizationPointArtifacts(
                 angle,
                 pointReview.Status,
                 pointReview.ActualStatus,
+                quality,
                 visualizationArtifacts));
         }
 
@@ -150,6 +154,14 @@ public sealed class BenchmarkVisualizationArtifactWriter
                     cpPlot = Path.GetFileName(point.Artifacts.CpPlotPath),
                     wallShearPlot = Path.GetFileName(point.Artifacts.WallShearPlotPath),
                 },
+                quality = new
+                {
+                    point.Quality.Preset,
+                    point.Quality.ColumnCount,
+                    point.Quality.RowCount,
+                    point.Quality.ArtifactStyleId,
+                    point.Quality.OverridesApplied,
+                },
             }),
         };
     }
@@ -167,14 +179,14 @@ public sealed class BenchmarkVisualizationArtifactWriter
         builder.AppendLine();
         builder.AppendLine("## Point Bundles");
         builder.AppendLine();
-        builder.AppendLine("| Alpha | Status | Actual Status | Bundle Directory | Pressure | Speed | Cp | Wall Shear |");
-        builder.AppendLine("|------:|--------|---------------|------------------|----------|-------|----|------------|");
+        builder.AppendLine("| Alpha | Status | Actual Status | Grid | Bundle Directory | Pressure | Speed | Cp | Wall Shear |");
+        builder.AppendLine("|------:|--------|---------------|------|------------------|----------|-------|----|------------|");
 
         foreach (var point in artifacts.Points)
         {
             builder.AppendLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"| {point.AngleOfAttackDegrees:G} | {point.Status} | {point.ActualStatus} | {Path.GetFileName(point.Artifacts.OutputDirectory)} | {Path.GetFileName(point.Artifacts.PressureContourPath)} | {Path.GetFileName(point.Artifacts.SpeedContourPath)} | {Path.GetFileName(point.Artifacts.CpPlotPath)} | {Path.GetFileName(point.Artifacts.WallShearPlotPath)} |"));
+                $"| {point.AngleOfAttackDegrees:G} | {point.Status} | {point.ActualStatus} | {point.Quality.ColumnCount}x{point.Quality.RowCount} | {Path.GetFileName(point.Artifacts.OutputDirectory)} | {Path.GetFileName(point.Artifacts.PressureContourPath)} | {Path.GetFileName(point.Artifacts.SpeedContourPath)} | {Path.GetFileName(point.Artifacts.CpPlotPath)} | {Path.GetFileName(point.Artifacts.WallShearPlotPath)} |"));
         }
 
         return builder.ToString();

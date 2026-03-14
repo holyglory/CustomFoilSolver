@@ -19,7 +19,7 @@ Requirements for milestone `v1.2 Visualization`.
 
 ### Performance-Safe Integration
 
-- [ ] **VIS-05**: User can request visualization artifacts without forcing them into every standard solve result by default
+- [x] **VIS-05**: User can request visualization artifacts without forcing them into every standard solve result by default
 
 ## v2 Requirements
 
@@ -56,7 +56,7 @@ Deferred beyond milestone `v1.2`.
 | VIS-02 | Phase 12 | Complete |
 | VIS-03 | Phase 13 | Complete |
 | VIS-04 | Phase 13 | Complete |
-| VIS-05 | Phase 14 | Pending |
+| VIS-05 | Phase 14 | Complete |
 
 **Coverage:**
 - v1 requirements: 5 total

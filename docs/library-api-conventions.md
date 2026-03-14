@@ -110,6 +110,30 @@ Current shipped public-reference cases remain `ReportOnly`. A point can still re
 
 `BenchmarkArtifactWriter` is the optional projection layer for benchmark review artifacts. JSON, Markdown, and CSV outputs are derived from the same `BenchmarkCaseRunResult` payload rather than recomputing gate semantics in a second reporting path.
 
+## Phase 14 Ordinary Visualization Surface
+
+`ICustomFoilSolver.RunSingleVisualizationAsync(...)` is the explicit ordinary-case solve-plus-visualization workflow.
+
+- It accepts one `SingleCaseVisualizationRequest`.
+- The request wraps the existing `SingleCaseSolveRequest` rather than widening `RunSingleAsync(...)`.
+- Visualization quality is controlled through `VisualizationRequestOptions`, which exposes a small preset family plus optional grid overrides.
+- Successful runs return typed sampled visualization data, written artifact paths, realized quality metadata, aerodynamic outputs, warnings, and advanced solve detail.
+- Non-converged runs return a typed `NotConverged` branch with explicit status, warnings, advanced detail, and the realized requested quality contract.
+
+Phase 14 keeps visualization explicitly opt-in. The default `RunSingleAsync(...)` contract remains the lean solve surface.
+
+## Phase 14 Benchmark Visualization Surface
+
+`ICustomFoilSolver.ExportBenchmarkVisualizationAsync(...)` remains the promoted benchmark visualization path, but it now accepts the same quality contract as the ordinary visualization surface:
+
+- `caseId`
+- `outputRoot`
+- optional `VisualizationRequestOptions`
+- optional `IProgress<SolverProgress>`
+- `CancellationToken`
+
+Benchmark packaging still differs only in grouping and metadata. It should continue to use the same underlying visualization core as ordinary solved cases.
+
 ## Phase 9 Convergence Surface
 
 `ICustomFoilSolver.RunBenchmarkConvergenceAsync(...)` is the additive host entrypoint for benchmark convergence evidence. Callers still pass only the shipped benchmark `caseId`; the library derives the strict four-level family from the source-owned benchmark catalog and returns one `BenchmarkConvergenceStudyResult`.

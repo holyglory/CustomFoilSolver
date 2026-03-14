@@ -74,6 +74,19 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
             cancellationToken);
     }
 
+    public Task<SingleCaseVisualizationResult> RunSingleVisualizationAsync(
+        SingleCaseVisualizationRequest request,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Run(
+            () => RunSingleVisualizationCore(request, progress, cancellationToken),
+            cancellationToken);
+    }
+
     public Task<BenchmarkCaseRunResult> RunBenchmarkCaseAsync(
         string caseId,
         IProgress<SolverProgress>? progress = null,
@@ -103,6 +116,7 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
     public Task<BenchmarkVisualizationArtifacts> ExportBenchmarkVisualizationAsync(
         string caseId,
         string outputRoot,
+        VisualizationRequestOptions? options = null,
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
@@ -111,7 +125,7 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         cancellationToken.ThrowIfCancellationRequested();
 
         return Task.Run(
-            () => new BenchmarkVisualizationArtifactWriter(this).WriteCaseArtifacts(caseId, outputRoot, progress, cancellationToken),
+            () => new BenchmarkVisualizationArtifactWriter(this).WriteCaseArtifacts(caseId, outputRoot, options, progress, cancellationToken),
             cancellationToken);
     }
 
@@ -352,6 +366,82 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
 
         return new FieldExportResult.Completed(
             artifacts,
+            outcome.Outputs,
+            warnings,
+            outcome);
+    }
+
+    private SingleCaseVisualizationResult RunSingleVisualizationCore(
+        SingleCaseVisualizationRequest request,
+        IProgress<SolverProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        var prepared = Prepare(
+            request.Solve.Geometry,
+            request.Solve.MeshPreset,
+            request.Solve.MeshOverrides,
+            request.Solve.MeshOperatingPointHint,
+            progress,
+            cancellationToken,
+            out var geometryResult,
+            out var meshResult);
+        if (prepared is null)
+        {
+            return meshResult is not null
+                ? new SingleCaseVisualizationResult.MeshRejected(geometryResult!, meshResult)
+                : new SingleCaseVisualizationResult.GeometryRejected(geometryResult!);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.ValidatingCase, 3, "Validating flow case.");
+        var preflight = SimulationCase.TryCreate(
+            prepared.Mesh.Mesh!,
+            request.Solve.Medium,
+            request.Solve.Freestream);
+        if (!preflight.Accepted || preflight.Case is null)
+        {
+            return new SingleCaseVisualizationResult.CaseRejected(prepared.Geometry, prepared.Mesh, preflight);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.Solving, 4, "Running turbulence solve.");
+        var runRequest = TurbulentRunRequest.Create(
+            preflight.Case,
+            request.Solve.ModelKind,
+            request.Solve.Initialization);
+        var solveState = RunPreparedSolve(
+            runRequest,
+            prepared.Topology,
+            request.Solve.SolverOptions,
+            warmStartSeed: null,
+            cancellationToken);
+        var outcome = turbulentFlowSolver.CreateSingleRunOutcome(solveState);
+        var warnings = MergeWarnings(preflight.Diagnostics.Warnings, outcome.Warnings);
+        var requestedQuality = request.Visualization.ResolveRealizedQuality();
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.AssemblingResult, 5, "Assembling visualization result.");
+        if (outcome.Status != SolveTerminalStatus.Converged || outcome.Outputs is null)
+        {
+            return new SingleCaseVisualizationResult.NotConverged(
+                outcome.Status,
+                requestedQuality,
+                warnings,
+                outcome);
+        }
+
+        var snapshot = turbulentFlowSolver.CreateFieldExportSnapshot(solveState);
+        var visualization = new FieldGridSampler().Sample(snapshot, request.Visualization, out var realizedQuality);
+        var artifacts = new VisualizationArtifactWriter().Write(
+            visualization,
+            request.OutputRoot,
+            request.ArtifactId ?? request.Solve.Geometry.SectionName ?? "single-case",
+            realizedQuality);
+
+        return new SingleCaseVisualizationResult.Completed(
+            visualization,
+            artifacts,
+            realizedQuality,
             outcome.Outputs,
             warnings,
             outcome);

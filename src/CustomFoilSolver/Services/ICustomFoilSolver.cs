@@ -16,6 +16,11 @@ public interface ICustomFoilSolver
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
 
+    Task<SingleCaseVisualizationResult> RunSingleVisualizationAsync(
+        SingleCaseVisualizationRequest request,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
     Task<PolarSweepRunResult> RunPolarAsync(
         PolarSweepRequest request,
         IProgress<SolverProgress>? progress = null,
@@ -34,6 +39,7 @@ public interface ICustomFoilSolver
     Task<BenchmarkVisualizationArtifacts> ExportBenchmarkVisualizationAsync(
         string caseId,
         string outputRoot,
+        VisualizationRequestOptions? options = null,
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
 
