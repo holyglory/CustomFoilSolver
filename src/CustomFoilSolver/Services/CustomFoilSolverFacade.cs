@@ -100,6 +100,21 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
             cancellationToken);
     }
 
+    public Task<BenchmarkVisualizationArtifacts> ExportBenchmarkVisualizationAsync(
+        string caseId,
+        string outputRoot,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(caseId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(outputRoot);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Run(
+            () => new BenchmarkVisualizationArtifactWriter(this).WriteCaseArtifacts(caseId, outputRoot, progress, cancellationToken),
+            cancellationToken);
+    }
+
     public Task<BlockingBenchmarkSuiteResult> RunBlockingBenchmarkSuiteAsync(
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default)
@@ -199,6 +214,7 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         {
             return new PreparedBenchmarkPointExecution(
                 new SingleCaseSolveResult.CaseRejected(prepared.Geometry, prepared.Mesh, preflight),
+                SolveState: null,
                 Outcome: null,
                 ComparisonOutputs: null);
         }
@@ -218,6 +234,7 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
 
         return new PreparedBenchmarkPointExecution(
             CreateCompletedResult(preflight.Diagnostics.Warnings, outcome),
+            solveState,
             outcome,
             comparisonOutputs);
     }
@@ -781,10 +798,15 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
 
 internal sealed record PreparedBenchmarkPointExecution(
     SingleCaseSolveResult Result,
+    TurbulentSolveState? SolveState,
     SingleRunOutcome? Outcome,
     SingleRunResult? ComparisonOutputs)
 {
     public SingleCaseSolveResult Result { get; } = Result ?? throw new ArgumentNullException(nameof(Result));
+
+    public TurbulentSolveState? SolveState { get; } = Result is SingleCaseSolveResult.Completed
+        ? SolveState ?? throw new ArgumentNullException(nameof(SolveState), "Completed benchmark executions must retain solve state for downstream artifact projection.")
+        : SolveState;
 
     public SingleRunOutcome? Outcome { get; } = Outcome;
 

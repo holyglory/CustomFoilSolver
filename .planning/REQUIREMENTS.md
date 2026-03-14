@@ -14,8 +14,8 @@ Requirements for milestone `v1.2 Visualization`.
 
 ### Surface And Review Artifacts
 
-- [ ] **VIS-03**: User can export surface-distribution artifacts such as `Cp` and wall-shear style data in a form suitable for plotting and review
-- [ ] **VIS-04**: User can generate shipped validation-oriented field artifacts for promoted benchmark cases without changing the existing async host solve contract
+- [x] **VIS-03**: User can export surface-distribution artifacts such as `Cp` and wall-shear style data in a form suitable for plotting and review
+- [x] **VIS-04**: User can generate shipped validation-oriented field artifacts for promoted benchmark cases without changing the existing async host solve contract
 
 ### Performance-Safe Integration
 
@@ -54,8 +54,8 @@ Deferred beyond milestone `v1.2`.
 |-------------|-------|--------|
 | VIS-01 | Phase 12 | Complete |
 | VIS-02 | Phase 12 | Complete |
-| VIS-03 | Phase 13 | Pending |
-| VIS-04 | Phase 13 | Pending |
+| VIS-03 | Phase 13 | Complete |
+| VIS-04 | Phase 13 | Complete |
 | VIS-05 | Phase 14 | Pending |
 
 **Coverage:**

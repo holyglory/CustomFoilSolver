@@ -31,6 +31,12 @@ public interface ICustomFoilSolver
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
 
+    Task<BenchmarkVisualizationArtifacts> ExportBenchmarkVisualizationAsync(
+        string caseId,
+        string outputRoot,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
     Task<BlockingBenchmarkSuiteResult> RunBlockingBenchmarkSuiteAsync(
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
