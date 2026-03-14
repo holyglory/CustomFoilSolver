@@ -44,27 +44,6 @@
 
 ---
 
-## Cross-Milestone Trends
-
-### Process Evolution
-
-| Milestone | Sessions | Phases | Key Change |
-|-----------|----------|--------|------------|
-| v1.0 | 1 | 7 | Established audit-first closeout, manifest-driven verification, and gap-only replanning |
-
-### Cumulative Quality
-
-| Milestone | Tests | Coverage | Zero-Dep Additions |
-|-----------|-------|----------|-------------------|
-| v1.0 | 138 passing targeted tests at final checkpoints | n/a | 0 |
-
-### Top Lessons (Verified Across Milestones)
-
-1. v1.0 establishes the baseline; future milestones should confirm which lessons generalize.
-2. Milestone audits are the right place to catch documentation and traceability drift before archive.
-
----
-
 ## Milestone: v1.1 - Fidelity
 
 **Shipped:** 2026-03-13  
@@ -105,3 +84,71 @@
 - Model mix: quality-profile primary workflow with direct execution and limited fallback when specialized agents were unavailable
 - Sessions: 1
 - Notable: milestone stayed honest by replanning around real fidelity blockers instead of weakening the gate definition
+
+---
+
+## Milestone: v1.2 - Visualization
+
+**Shipped:** 2026-03-14  
+**Phases:** 3 | **Plans:** 9 | **Sessions:** 1
+
+### What Was Built
+
+- Canonical field and surface export snapshots plus stable `VTK`/`CSV` writers on top of the shipped converged solve state
+- Explicit async host export and solve-plus-visualization APIs that keep the default single-case solve result lean
+- Shared sampled-grid visualization payloads and deterministic ordinary-case and benchmark review bundles
+
+### What Worked
+
+- Building visualization on top of the Phase 12 export snapshot kept field values single-source and made ordinary and benchmark flows reuse the same core cleanly.
+- Keeping export and visualization explicitly opt-in preserved the host API discipline established in earlier milestones.
+- Honest API and documentation language around review-grade heatmaps avoided overclaiming visualization fidelity while still shipping useful artifact surfaces.
+
+### What Was Inefficient
+
+- The completion tooling still drifted on milestone scoping and counts, so milestone closeout required manual correction of archive content, state, and milestone entry details.
+- Missing `requirements-completed` summary frontmatter and absent Nyquist validation files created avoidable manual audit work even though the implementation and verification were sound.
+
+### Patterns Established
+
+- `FieldExportSnapshot -> FieldGridSampler -> VisualizationArtifactWriter` is now the stable layering for future visualization work.
+- Quality controls should surface realized output honestly, including artifact-style limits, instead of pretending the renderer is more mature than it is.
+- Benchmark review surfaces should share ordinary-case infrastructure and differ only in grouping, metadata, and packaging.
+
+### Key Lessons
+
+1. The first visualization milestone should optimize for truthful contracts and reuse rather than pretty images; fidelity improvements can build on that foundation later.
+2. Tooling-generated milestone metadata still needs human verification whenever repo layout or planning conventions evolve.
+3. If output quality is intentionally limited, encode that limit directly into API and documentation metadata, not just release notes.
+
+### Cost Observations
+
+- Model mix: quality-profile primary workflow with direct execution and one reused subagent for integration audit
+- Sessions: 1
+- Notable: shared-core reuse kept Phase 13 and Phase 14 additive instead of splitting ordinary and benchmark visualization into parallel systems
+
+---
+
+## Cross-Milestone Trends
+
+### Process Evolution
+
+| Milestone | Sessions | Phases | Key Change |
+|-----------|----------|--------|------------|
+| v1.0 | 1 | 7 | Established audit-first closeout, manifest-driven verification, and gap-only replanning |
+| v1.1 | 1 | 4 | Locked benchmark trust behind convergence evidence, paired promotion, and a dedicated blocking stability suite |
+| v1.2 | 1 | 3 | Established export-to-visualization layering while keeping new host surfaces opt-in and benchmark-aligned |
+
+### Cumulative Quality
+
+| Milestone | Tests | Coverage | Zero-Dep Additions |
+|-----------|-------|----------|-------------------|
+| v1.0 | 138 passing targeted tests at final checkpoints | n/a | 0 |
+| v1.1 | 129 passing targeted tests at final checkpoints | n/a | 0 |
+| v1.2 | 61 passing targeted tests at final checkpoints | n/a | 0 |
+
+### Top Lessons (Verified Across Milestones)
+
+1. Planning and audit metadata is production data. Missing frontmatter or stale traceability creates real closeout friction even when the code is correct.
+2. Add new capability on explicit typed surfaces first; keep the default host result lean until a stronger reason exists to widen it.
+3. Honest evidence and honest output-quality claims age better than optimistic gating or overstated visualization fidelity.
