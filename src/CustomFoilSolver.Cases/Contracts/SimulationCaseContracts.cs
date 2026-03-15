@@ -15,6 +15,53 @@ public enum OperatingEnvelopeStatus
     Warning,
 }
 
+public sealed record WorkingMediumThermodynamicState(
+    double? StaticPressurePascal = null,
+    double? StaticTemperatureKelvin = null,
+    double? DensityKilogramsPerCubicMeter = null,
+    double? DynamicViscosityPascalSeconds = null,
+    double? SpeedOfSoundMetersPerSecond = null,
+    double? ReynoldsNumber = null,
+    double? MachNumber = null,
+    string Provenance = "Unspecified")
+{
+    public double? StaticPressurePascal { get; } = RequirePositiveWhenPresent(StaticPressurePascal, nameof(StaticPressurePascal));
+
+    public double? StaticTemperatureKelvin { get; } = RequirePositiveWhenPresent(StaticTemperatureKelvin, nameof(StaticTemperatureKelvin));
+
+    public double? DensityKilogramsPerCubicMeter { get; } = RequirePositiveWhenPresent(DensityKilogramsPerCubicMeter, nameof(DensityKilogramsPerCubicMeter));
+
+    public double? DynamicViscosityPascalSeconds { get; } = RequirePositiveWhenPresent(DynamicViscosityPascalSeconds, nameof(DynamicViscosityPascalSeconds));
+
+    public double? SpeedOfSoundMetersPerSecond { get; } = RequirePositiveWhenPresent(SpeedOfSoundMetersPerSecond, nameof(SpeedOfSoundMetersPerSecond));
+
+    public double? ReynoldsNumber { get; } = RequirePositiveWhenPresent(ReynoldsNumber, nameof(ReynoldsNumber));
+
+    public double? MachNumber { get; } = RequirePositiveOrZeroWhenPresent(MachNumber, nameof(MachNumber));
+
+    public string Provenance { get; } = string.IsNullOrWhiteSpace(Provenance)
+        ? throw new ArgumentException("Thermodynamic-state provenance is required.", nameof(Provenance))
+        : Provenance;
+
+    private static double? RequirePositiveWhenPresent(double? value, string paramName)
+    {
+        return value is null
+            ? null
+            : (double.IsFinite(value.Value) && value.Value > 0.0
+                ? value
+                : throw new ArgumentOutOfRangeException(paramName, "Thermodynamic-state values must be finite and positive when present."));
+    }
+
+    private static double? RequirePositiveOrZeroWhenPresent(double? value, string paramName)
+    {
+        return value is null
+            ? null
+            : (double.IsFinite(value.Value) && value.Value >= 0.0
+                ? value
+                : throw new ArgumentOutOfRangeException(paramName, "Mach values must be finite and zero or greater when present."));
+    }
+}
+
 public sealed record WorkingMediumDefinition
 {
     private WorkingMediumDefinition(
@@ -41,6 +88,10 @@ public sealed record WorkingMediumDefinition
 
     public double ReferenceSpeedOfSoundMetersPerSecond { get; }
 
+    public WorkingMediumThermodynamicState? ThermodynamicState { get; init; }
+
+    public string PropertyProvenance { get; init; } = "Unspecified medium property provenance.";
+
     public bool IsPreset => Preset is not null;
 
     public static WorkingMediumDefinition FromPreset(WorkingMediumPreset preset)
@@ -52,13 +103,33 @@ public sealed record WorkingMediumDefinition
                 preset: preset,
                 densityKilogramsPerCubicMeter: 1.225,
                 dynamicViscosityPascalSeconds: 1.7894e-5,
-                referenceSpeedOfSoundMetersPerSecond: 340.0),
+                referenceSpeedOfSoundMetersPerSecond: 340.0)
+                {
+                    ThermodynamicState = new WorkingMediumThermodynamicState(
+                        StaticPressurePascal: 101_325.0,
+                        StaticTemperatureKelvin: 288.15,
+                        DensityKilogramsPerCubicMeter: 1.225,
+                        DynamicViscosityPascalSeconds: 1.7894e-5,
+                        SpeedOfSoundMetersPerSecond: 340.0,
+                        Provenance: "Documented preset reference state."),
+                    PropertyProvenance = "Documented preset medium properties.",
+                },
             WorkingMediumPreset.Water => new WorkingMediumDefinition(
                 name: "Water",
                 preset: preset,
                 densityKilogramsPerCubicMeter: 997.0,
                 dynamicViscosityPascalSeconds: 8.9e-4,
-                referenceSpeedOfSoundMetersPerSecond: 1_480.0),
+                referenceSpeedOfSoundMetersPerSecond: 1_480.0)
+                {
+                    ThermodynamicState = new WorkingMediumThermodynamicState(
+                        StaticPressurePascal: 101_325.0,
+                        StaticTemperatureKelvin: 293.15,
+                        DensityKilogramsPerCubicMeter: 997.0,
+                        DynamicViscosityPascalSeconds: 8.9e-4,
+                        SpeedOfSoundMetersPerSecond: 1_480.0,
+                        Provenance: "Documented preset reference state."),
+                    PropertyProvenance = "Documented preset medium properties.",
+                },
             _ => throw new ArgumentOutOfRangeException(nameof(preset), "Working medium preset must be a known enum value."),
         };
     }
@@ -74,7 +145,50 @@ public sealed record WorkingMediumDefinition
             preset: null,
             densityKilogramsPerCubicMeter,
             dynamicViscosityPascalSeconds,
-            referenceSpeedOfSoundMetersPerSecond);
+            referenceSpeedOfSoundMetersPerSecond)
+            {
+                PropertyProvenance = "Explicit custom medium properties.",
+            };
+    }
+
+    public WorkingMediumDefinition WithThermodynamicState(
+        WorkingMediumThermodynamicState thermodynamicState,
+        string? propertyProvenance = null)
+    {
+        ArgumentNullException.ThrowIfNull(thermodynamicState);
+
+        return this with
+        {
+            ThermodynamicState = thermodynamicState,
+            PropertyProvenance = string.IsNullOrWhiteSpace(propertyProvenance)
+                ? PropertyProvenance
+                : propertyProvenance,
+        };
+    }
+
+    public WorkingMediumDefinition ResolveReferenceState(
+        double densityKilogramsPerCubicMeter,
+        double dynamicViscosityPascalSeconds,
+        double referenceSpeedOfSoundMetersPerSecond,
+        WorkingMediumThermodynamicState thermodynamicState,
+        string propertyProvenance)
+    {
+        ArgumentNullException.ThrowIfNull(thermodynamicState);
+        if (string.IsNullOrWhiteSpace(propertyProvenance))
+        {
+            throw new ArgumentException("Property provenance is required.", nameof(propertyProvenance));
+        }
+
+        return new WorkingMediumDefinition(
+            Name,
+            Preset,
+            densityKilogramsPerCubicMeter,
+            dynamicViscosityPascalSeconds,
+            referenceSpeedOfSoundMetersPerSecond)
+        {
+            ThermodynamicState = thermodynamicState,
+            PropertyProvenance = propertyProvenance,
+        };
     }
 }
 
@@ -209,7 +323,9 @@ public sealed record SimulationCase(
         }
 
         const double machLimit = 0.30;
-        var machNumber = freestream.SpeedMetersPerSecond / medium.ReferenceSpeedOfSoundMetersPerSecond;
+        var speedOfSound = medium.ThermodynamicState?.SpeedOfSoundMetersPerSecond
+            ?? medium.ReferenceSpeedOfSoundMetersPerSecond;
+        var machNumber = freestream.SpeedMetersPerSecond / speedOfSound;
         var status = machNumber > machLimit
             ? OperatingEnvelopeStatus.Warning
             : OperatingEnvelopeStatus.Accepted;

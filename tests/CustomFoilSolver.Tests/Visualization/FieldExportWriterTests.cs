@@ -26,8 +26,9 @@ public sealed class FieldExportWriterTests
         Assert.Contains("SCALARS pressure double 1", vtk, StringComparison.Ordinal);
         Assert.Contains("VECTORS velocity double", vtk, StringComparison.Ordinal);
         Assert.Contains("speedMagnitude", vtk, StringComparison.Ordinal);
+        Assert.Contains("turbulenceIntensityPercent", vtk, StringComparison.Ordinal);
         Assert.Contains("specificDissipationRate", vtk, StringComparison.Ordinal);
-        Assert.Contains("cellIndex,originalCellId,centerX,centerY,area,velocityX,velocityY,speedMagnitude,pressure,turbulentKineticEnergy,specificDissipationRate,vertices", cellCsv, StringComparison.Ordinal);
+        Assert.Contains("cellIndex,originalCellId,centerX,centerY,area,velocityX,velocityY,speedMagnitude,pressure,turbulentKineticEnergy,turbulenceIntensityPercent,specificDissipationRate,vertices", cellCsv, StringComparison.Ordinal);
         Assert.Contains("bodyId,displayName,inputOrder,sampleIndex,x,y,cp,approximateWallShearStressMagnitudePascal", surfaceCsv, StringComparison.Ordinal);
         Assert.Contains("\"main\"", surfaceCsv, StringComparison.Ordinal);
     }
@@ -64,6 +65,7 @@ public sealed class FieldExportWriterTests
                     SpeedMagnitude: 30.066592756745816,
                     Pressure: 101325.0,
                     TurbulentKineticEnergy: 0.4,
+                    TurbulenceIntensityPercent: 2.1,
                     SpecificDissipationRate: 1.8,
                     Vertices:
                     [
@@ -82,6 +84,7 @@ public sealed class FieldExportWriterTests
                     SpeedMagnitude: 29.53811097548386,
                     Pressure: 101100.0,
                     TurbulentKineticEnergy: 0.35,
+                    TurbulenceIntensityPercent: 1.9,
                     SpecificDissipationRate: 1.6,
                     Vertices:
                     [

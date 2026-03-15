@@ -48,11 +48,18 @@ public sealed class MeshGenerationContractTests
     public void MeshGenerationOverrides_rejects_unsafe_override_inputs()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(TargetSurfacePointsPerBody: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(MaximumBackgroundIntervalsPerAxis: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(FirstLayerHeight: 0.0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(LayerGrowthFactor: 1.0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(WallLayerCount: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(WakeLengthInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(WakeHalfWidthInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(WakeTargetCellSizeInReferenceChords: 0.0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(FarfieldRadiusInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(NearBodyRefinementBandThicknessInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(NearBodyTargetCellSizeInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(LeadingEdgeRefinementRadiusInReferenceChords: 0.0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MeshGenerationOverrides(TrailingEdgeRefinementRadiusInReferenceChords: 0.0));
     }
 
     [Fact]

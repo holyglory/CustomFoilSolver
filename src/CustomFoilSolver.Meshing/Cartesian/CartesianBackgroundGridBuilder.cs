@@ -86,8 +86,6 @@ public sealed record CartesianBackgroundGrid(
 
 public sealed class CartesianBackgroundGridBuilder
 {
-    private const int MaximumIntervalsPerAxis = 160;
-
     public CartesianBackgroundGrid Build(
         SectionSurfaceDiscretization surfaces,
         MeshSizingField sizingField,
@@ -99,7 +97,7 @@ public sealed class CartesianBackgroundGridBuilder
 
         var effectiveCellSize = Math.Max(
             sizingField.BaseCellSize,
-            Math.Max(domain.Width, domain.Height) / MaximumIntervalsPerAxis);
+            Math.Max(domain.Width, domain.Height) / sizingField.BackgroundIntervalsPerAxis);
         var xCoordinates = BuildCoordinates(domain.MinX, domain.MaxX, effectiveCellSize);
         var yCoordinates = BuildCoordinates(domain.MinY, domain.MaxY, effectiveCellSize);
 

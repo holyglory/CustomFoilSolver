@@ -24,6 +24,7 @@ public sealed record FieldExportCell(
     double SpeedMagnitude,
     double Pressure,
     double TurbulentKineticEnergy,
+    double TurbulenceIntensityPercent,
     double SpecificDissipationRate,
     IReadOnlyList<FieldExportPoint> Vertices)
 {
@@ -66,6 +67,10 @@ public sealed record FieldExportCell(
     public double TurbulentKineticEnergy { get; } = TurbulentKineticEnergy >= 0.0 && double.IsFinite(TurbulentKineticEnergy)
         ? TurbulentKineticEnergy
         : throw new ArgumentOutOfRangeException(nameof(TurbulentKineticEnergy), "Cell turbulent kinetic energy must be finite and zero or greater.");
+
+    public double TurbulenceIntensityPercent { get; } = TurbulenceIntensityPercent >= 0.0 && double.IsFinite(TurbulenceIntensityPercent)
+        ? TurbulenceIntensityPercent
+        : throw new ArgumentOutOfRangeException(nameof(TurbulenceIntensityPercent), "Cell turbulence intensity must be finite and zero or greater.");
 
     public double SpecificDissipationRate { get; } = SpecificDissipationRate >= 0.0 && double.IsFinite(SpecificDissipationRate)
         ? SpecificDissipationRate

@@ -6,6 +6,18 @@ public enum TurbulenceModelKind
     SstKOmega,
 }
 
+public enum FlowRegimeKind
+{
+    SteadyRans,
+    DualTimeUrans,
+}
+
+public enum TransitionModelKind
+{
+    None,
+    LangtryMenter2009,
+}
+
 public sealed record TurbulenceInitializationPolicy(
     double TurbulenceIntensity,
     double LengthScaleMeters)
@@ -48,7 +60,9 @@ public sealed record TurbulentRunRequest(
     SimulationCase Case,
     TurbulenceModelKind ModelKind,
     TurbulenceInitializationPolicy Initialization,
-    bool UsesDocumentedDefaultInitialization)
+    bool UsesDocumentedDefaultInitialization,
+    FlowRegimeKind FlowRegime,
+    TransitionModelKind TransitionModel)
 {
     public SimulationCase Case { get; } = Case ?? throw new ArgumentNullException(nameof(Case));
 
@@ -60,12 +74,27 @@ public sealed record TurbulentRunRequest(
 
     public bool UsesDocumentedDefaultInitialization { get; } = UsesDocumentedDefaultInitialization;
 
+    public FlowRegimeKind FlowRegime { get; } = Enum.IsDefined(FlowRegime)
+        ? FlowRegime
+        : throw new ArgumentOutOfRangeException(nameof(FlowRegime), "Flow regime kind must be a known enum value.");
+
+    public TransitionModelKind TransitionModel { get; } = Enum.IsDefined(TransitionModel)
+        ? TransitionModel
+        : throw new ArgumentOutOfRangeException(nameof(TransitionModel), "Transition model kind must be a known enum value.");
+
     public static TurbulentRunRequest Create(
         SimulationCase simulationCase,
         TurbulenceModelKind modelKind,
-        TurbulenceInitializationPolicy? initialization = null)
+        TurbulenceInitializationPolicy? initialization = null,
+        FlowRegimeKind flowRegime = FlowRegimeKind.SteadyRans,
+        TransitionModelKind transitionModel = TransitionModelKind.None)
     {
         ArgumentNullException.ThrowIfNull(simulationCase);
+
+        if (transitionModel != TransitionModelKind.None && modelKind != TurbulenceModelKind.SstKOmega)
+        {
+            throw new ArgumentException("Transition modeling currently requires the SST k-omega turbulence model.", nameof(transitionModel));
+        }
 
         var resolvedInitialization = initialization ?? TurbulenceInitializationPolicy.CreateDocumentedDefault(
             simulationCase.Mesh.Recipe.ReferenceChord);
@@ -74,6 +103,8 @@ public sealed record TurbulentRunRequest(
             simulationCase,
             modelKind,
             resolvedInitialization,
-            UsesDocumentedDefaultInitialization: initialization is null);
+            UsesDocumentedDefaultInitialization: initialization is null,
+            flowRegime,
+            transitionModel);
     }
 }

@@ -45,4 +45,8 @@ public sealed record SingleCaseFieldExportRequest(
         : OutputRoot;
 
     public string? ExportId { get; } = ExportId;
+
+    public FlowRegimeKind FlowRegime { get; init; } = FlowRegimeKind.SteadyRans;
+
+    public TransitionModelKind TransitionModel { get; init; } = TransitionModelKind.None;
 }

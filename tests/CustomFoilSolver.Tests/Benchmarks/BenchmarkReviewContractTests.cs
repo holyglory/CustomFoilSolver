@@ -52,6 +52,8 @@ public sealed class BenchmarkReviewContractTests
         Assert.True(File.Exists(artifacts.JsonSummaryPath));
         Assert.True(File.Exists(artifacts.MarkdownReportPath));
         Assert.True(File.Exists(artifacts.CsvPath));
+        Assert.NotNull(artifacts.PairedPolarPlotPath);
+        Assert.True(File.Exists(artifacts.PairedPolarPlotPath!));
         Assert.Equal(result.Points.Count, artifacts.PointCount);
 
         var jsonRoot = JsonDocument.Parse(File.ReadAllText(artifacts.JsonSummaryPath)).RootElement;
@@ -71,5 +73,6 @@ public sealed class BenchmarkReviewContractTests
         Assert.Contains("blocking", markdown, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("gateReasonCode", csv, StringComparison.Ordinal);
         Assert.Contains("liftRemainingMargin", csv, StringComparison.Ordinal);
+        Assert.Contains("Paired Polar", File.ReadAllText(artifacts.PairedPolarPlotPath!), StringComparison.Ordinal);
     }
 }

@@ -47,9 +47,14 @@ public sealed class VisualizationArtifactWriter
             contourArtifacts.GridCsvPath,
             surfaceArtifacts.SurfaceCsvPath,
             contourArtifacts.PressureContourPath,
+            contourArtifacts.PressureContourPngPath,
             contourArtifacts.SpeedContourPath,
+            contourArtifacts.SpeedContourPngPath,
+            contourArtifacts.TurbulenceIntensityContourPath,
+            contourArtifacts.TurbulenceIntensityContourPngPath,
             surfaceArtifacts.CpPlotPath,
-            surfaceArtifacts.WallShearPlotPath);
+            surfaceArtifacts.WallShearPlotPath,
+            contourArtifacts.Review);
 
         File.WriteAllText(jsonSummaryPath, JsonSerializer.Serialize(ToSerializableSummary(visualization, artifacts, quality), SerializerOptions));
         File.WriteAllText(markdownReportPath, BuildMarkdown(visualization, artifacts, quality));
@@ -100,12 +105,45 @@ public sealed class VisualizationArtifactWriter
                     quality.ArtifactHonestyNote,
                     quality.OverridesApplied,
                 },
+            review = new
+            {
+                artifacts.Review.Passed,
+                artifacts.Review.BodyVisibilityPassed,
+                artifacts.Review.NearBodyCoveragePassed,
+                artifacts.Review.NearBodyBodyWidthFraction,
+                artifacts.Review.NearBodyBodyHeightFraction,
+                artifacts.Review.NearBodyCoverageFraction,
+                artifacts.Review.ClosedBodyCount,
+                channels = artifacts.Review.Channels.Select(channel => new
+                {
+                    channel.ChannelId,
+                    channel.DisplayName,
+                    channel.NearBodyRange,
+                    channel.FarfieldCornerRange,
+                    channel.DisplayAdjustmentCount,
+                    channel.IsolatedSpikeCount,
+                    channel.ActivityPassed,
+                    channel.SpikeScreenPassed,
+                }),
+                issues = artifacts.Review.Issues.Select(issue => new
+                {
+                    issue.Code,
+                    issue.Severity,
+                    issue.Message,
+                    issue.MeasuredValue,
+                    issue.Threshold,
+                }),
+            },
             artifacts = new
             {
                 GridCsv = Path.GetFileName(artifacts.GridCsvPath),
                 SurfaceCsv = Path.GetFileName(artifacts.SurfaceCsvPath),
                 PressureContour = Path.GetFileName(artifacts.PressureContourPath),
+                PressureContourPng = Path.GetFileName(artifacts.PressureContourPngPath),
                 SpeedContour = Path.GetFileName(artifacts.SpeedContourPath),
+                SpeedContourPng = Path.GetFileName(artifacts.SpeedContourPngPath),
+                TurbulenceIntensityContour = Path.GetFileName(artifacts.TurbulenceIntensityContourPath),
+                TurbulenceIntensityContourPng = Path.GetFileName(artifacts.TurbulenceIntensityContourPngPath),
                 CpPlot = Path.GetFileName(artifacts.CpPlotPath),
                 WallShearPlot = Path.GetFileName(artifacts.WallShearPlotPath),
             },
@@ -129,15 +167,31 @@ public sealed class VisualizationArtifactWriter
                 quality is null ? string.Empty : $"- Quality Preset: `{quality.Preset}`",
                 quality is null ? string.Empty : $"- Artifact Style: `{quality.ArtifactStyleId}`",
                 quality is null ? string.Empty : $"- Artifact Note: {quality.ArtifactHonestyNote}",
+                $"- Review Verdict: `{(artifacts.Review.Passed ? "Passed" : "NeedsAttention")}`",
+                $"- Near-Body Body Span: `{artifacts.Review.NearBodyBodyWidthFraction:P1}` wide / `{artifacts.Review.NearBodyBodyHeightFraction:P1}` tall",
+                $"- Near-Body Coverage: `{artifacts.Review.NearBodyCoverageFraction:P1}`",
                 string.Empty,
                 "## Files",
                 string.Empty,
                 $"- Grid CSV: `{Path.GetFileName(artifacts.GridCsvPath)}`",
                 $"- Surface CSV: `{Path.GetFileName(artifacts.SurfaceCsvPath)}`",
-                $"- Pressure Contour: `{Path.GetFileName(artifacts.PressureContourPath)}`",
-                $"- Speed Contour: `{Path.GetFileName(artifacts.SpeedContourPath)}`",
+                $"- Pressure Contour SVG: `{Path.GetFileName(artifacts.PressureContourPath)}`",
+                $"- Pressure Contour PNG: `{Path.GetFileName(artifacts.PressureContourPngPath)}`",
+                $"- Speed Contour SVG: `{Path.GetFileName(artifacts.SpeedContourPath)}`",
+                $"- Speed Contour PNG: `{Path.GetFileName(artifacts.SpeedContourPngPath)}`",
+                $"- Turbulence Intensity Contour SVG: `{Path.GetFileName(artifacts.TurbulenceIntensityContourPath)}`",
+                $"- Turbulence Intensity Contour PNG: `{Path.GetFileName(artifacts.TurbulenceIntensityContourPngPath)}`",
                 $"- Cp Plot: `{Path.GetFileName(artifacts.CpPlotPath)}`",
                 $"- Wall Shear Plot: `{Path.GetFileName(artifacts.WallShearPlotPath)}`",
+                string.Empty,
+                "## Review",
+                string.Empty,
+                .. artifacts.Review.Channels.Select(channel =>
+                    $"- `{channel.ChannelId}`: near-body range `{channel.NearBodyRange:G4}`, farfield range `{channel.FarfieldCornerRange:G4}`, display adjustments `{channel.DisplayAdjustmentCount}`, residual isolated spikes `{channel.IsolatedSpikeCount}`, activity passed `{channel.ActivityPassed}`, spike screen passed `{channel.SpikeScreenPassed}`"),
+                .. (artifacts.Review.Issues.Count == 0
+                    ? ["- No review issues detected."]
+                    : artifacts.Review.Issues.Select(issue =>
+                        $"- `{issue.Severity}` `{issue.Code}`: {issue.Message}")),
                 string.Empty,
                 "## Surface Series",
                 string.Empty,

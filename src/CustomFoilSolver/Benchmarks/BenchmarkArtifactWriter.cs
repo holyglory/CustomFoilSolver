@@ -16,6 +16,13 @@ public sealed class BenchmarkArtifactWriter
         },
     };
 
+    private readonly BenchmarkPolarPlotWriter polarPlotWriter;
+
+    public BenchmarkArtifactWriter(BenchmarkPolarPlotWriter? polarPlotWriter = null)
+    {
+        this.polarPlotWriter = polarPlotWriter ?? new BenchmarkPolarPlotWriter();
+    }
+
     public BenchmarkArtifacts WriteCaseArtifacts(
         BenchmarkCaseRunResult result,
         string outputRoot,
@@ -26,6 +33,7 @@ public sealed class BenchmarkArtifactWriter
 
         var caseDirectory = Path.Combine(outputRoot, result.BenchmarkCase.CaseId);
         Directory.CreateDirectory(caseDirectory);
+        pairedPolarPlotPath ??= polarPlotWriter.WritePairedPolarPlot(result, caseDirectory);
 
         var jsonPath = Path.Combine(caseDirectory, $"{result.BenchmarkCase.CaseId}-summary.json");
         var markdownPath = Path.Combine(caseDirectory, $"{result.BenchmarkCase.CaseId}-report.md");
@@ -69,6 +77,12 @@ public sealed class BenchmarkArtifactWriter
                 referenceChordMeters = result.Conditions.ReferenceChordMeters,
                 publishedMachNumber = result.Conditions.PublishedMachNumber,
                 publishedReynoldsNumber = result.Conditions.PublishedReynoldsNumber,
+                densityKilogramsPerCubicMeter = result.Conditions.DensityKilogramsPerCubicMeter,
+                dynamicViscosityPascalSeconds = result.Conditions.DynamicViscosityPascalSeconds,
+                speedOfSoundMetersPerSecond = result.Conditions.SpeedOfSoundMetersPerSecond,
+                staticPressurePascal = result.Conditions.StaticPressurePascal,
+                staticTemperatureKelvin = result.Conditions.StaticTemperatureKelvin,
+                mediumPropertyProvenance = result.Conditions.MediumPropertyProvenance,
                 speedPolicy = result.Conditions.SpeedPolicy,
             },
             setupAccepted = result.SetupAccepted,
@@ -154,6 +168,14 @@ public sealed class BenchmarkArtifactWriter
         builder.AppendLine($"- Gate Effect: {(result.BlocksAutomation ? "Blocking automation when this case fails." : "Report-only, non-blocking diagnostic output.")}");
         builder.AppendLine($"- Gate Result: `{(result.Passed ? "Passed" : "Failed")}`");
         builder.AppendLine($"- Setup Accepted: `{result.SetupAccepted}`");
+        builder.AppendLine($"- Speed Policy: `{result.Conditions.SpeedPolicy}`");
+        builder.AppendLine($"- Speed / Mach / Reynolds: `{result.Conditions.SpeedMetersPerSecond:G6}` m/s / `{result.Conditions.AchievedMachNumber:G6}` / `{result.Conditions.AchievedReynoldsNumber:G6}`");
+        builder.AppendLine($"- Density / Viscosity / a: `{result.Conditions.DensityKilogramsPerCubicMeter:G6}` / `{result.Conditions.DynamicViscosityPascalSeconds:G6}` / `{result.Conditions.SpeedOfSoundMetersPerSecond:G6}`");
+        if (result.Conditions.StaticPressurePascal is not null || result.Conditions.StaticTemperatureKelvin is not null)
+        {
+            builder.AppendLine($"- Static Pressure / Temperature: `{FormatMetric(result.Conditions.StaticPressurePascal)}` / `{FormatMetric(result.Conditions.StaticTemperatureKelvin)}`");
+        }
+        builder.AppendLine($"- Medium Provenance: {result.Conditions.MediumPropertyProvenance}");
         if (!string.IsNullOrWhiteSpace(pairedPolarPlotPath))
         {
             builder.AppendLine($"- Paired Polar Plot: `{pairedPolarPlotPath}`");

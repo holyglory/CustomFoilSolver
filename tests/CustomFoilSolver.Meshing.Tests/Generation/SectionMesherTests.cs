@@ -12,7 +12,7 @@ namespace CustomFoilSolver.Meshing.Tests.Generation;
 public sealed class SectionMesherTests
 {
     [Fact]
-    public void Generate_returns_deterministic_single_element_solver_mesh_with_body_and_farfield_boundaries()
+    public void Generate_returns_deterministic_body_fitted_single_element_solver_mesh_with_body_and_farfield_boundaries()
     {
         var geometry = ImportAcceptedCase("synthetic-noisy-single");
         var request = new MeshGenerationRequest(geometry, MeshGenerationPreset.SolverDefault);
@@ -31,7 +31,9 @@ public sealed class SectionMesherTests
 
         var mesh = first.Mesh!;
         Assert.True(mesh.Cells.Count > 0);
-        Assert.Contains(mesh.Cells, cell => cell.CellType == SolverCellType.CutCell);
+        Assert.DoesNotContain(mesh.Cells, cell => cell.CellType == SolverCellType.CutCell);
+        Assert.Contains(mesh.Cells, cell => cell.CellType == SolverCellType.BoundaryLayer);
+        Assert.Contains(mesh.Cells, cell => cell.CellType == SolverCellType.Fluid);
         Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Wall && boundary.BodyId == "main");
         Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Farfield);
         Assert.Single(first.Recipe.Refinement.WakeRegions);
@@ -40,6 +42,23 @@ public sealed class SectionMesherTests
         Assert.Single(mesh.BodyIdentities);
         Assert.Equal("main", mesh.BodyIdentities[0].BodyId);
         Assert.Equal(mesh.Recipe.Refinement.DeterministicSignature, first.Recipe.Refinement.DeterministicSignature);
+    }
+
+    [Fact]
+    public void Generate_allows_forcing_legacy_cartesian_cut_cell_meshing_for_single_element_regression_checks()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var request = new MeshGenerationRequest(
+            geometry,
+            MeshGenerationPreset.SolverDefault,
+            new MeshGenerationOverrides(TopologyKind: MeshTopologyKind.CartesianCutCell));
+        var mesher = new SectionMesher();
+
+        var result = mesher.Generate(request);
+
+        Assert.True(result.Accepted);
+        Assert.NotNull(result.Mesh);
+        Assert.Contains(result.Mesh!.Cells, cell => cell.CellType == SolverCellType.CutCell);
     }
 
     [Fact]
@@ -110,6 +129,68 @@ public sealed class SectionMesherTests
         Assert.Contains(result.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.UnsafeOverrideRejected);
         Assert.Empty(result.Recipe.Refinement.WakeRegions);
         Assert.Empty(result.Recipe.Refinement.GapRegions);
+    }
+
+    [Fact]
+    public void Generate_accepts_uiuc_clarky_with_benchmark_operating_point_hint()
+    {
+        var geometry = ImportAcceptedCase("uiuc-clarky");
+        var request = new MeshGenerationRequest(
+            geometry,
+            MeshGenerationPreset.SolverDefault,
+            OperatingPointHint: new MeshOperatingPointHint(
+                ReferenceReynoldsNumber: 200000.0,
+                TargetWallYPlus: 1.0,
+                Notes: "UIUC study hint"));
+        var mesher = new SectionMesher();
+
+        var result = mesher.Generate(request);
+
+        Assert.True(result.Accepted, FormatDiagnostics(result));
+    }
+
+    [Fact]
+    public void Generate_accepts_uiuc_clarky_with_finer_uiuc_study_mesh_tuning()
+    {
+        var geometry = ImportAcceptedCase("uiuc-clarky");
+        var request = new MeshGenerationRequest(
+            geometry,
+            MeshGenerationPreset.SolverDefault,
+            Overrides: new MeshGenerationOverrides(
+                TargetSurfacePointsPerBody: 260,
+                WakeLengthInReferenceChords: 18.0,
+                FarfieldRadiusInReferenceChords: 24.0),
+            OperatingPointHint: new MeshOperatingPointHint(
+                ReferenceReynoldsNumber: 200000.0,
+                TargetWallYPlus: 1.0,
+                Notes: "UIUC study hint"));
+        var mesher = new SectionMesher();
+
+        var result = mesher.Generate(request);
+
+        Assert.True(result.Accepted, FormatDiagnostics(result));
+    }
+
+    [Fact]
+    public void Generate_accepts_uiuc_s1210_with_uiuc_study_mesh_tuning()
+    {
+        var geometry = ImportAcceptedCase("uiuc-s1210");
+        var request = new MeshGenerationRequest(
+            geometry,
+            MeshGenerationPreset.SolverDefault,
+            Overrides: new MeshGenerationOverrides(
+                TargetSurfacePointsPerBody: 260,
+                WakeLengthInReferenceChords: 18.0,
+                FarfieldRadiusInReferenceChords: 24.0),
+            OperatingPointHint: new MeshOperatingPointHint(
+                ReferenceReynoldsNumber: 200900.0,
+                TargetWallYPlus: 1.0,
+                Notes: "UIUC study hint"));
+        var mesher = new SectionMesher();
+
+        var result = mesher.Generate(request);
+
+        Assert.True(result.Accepted, FormatDiagnostics(result));
     }
 
     private static SectionGeometry ImportAcceptedCase(string caseName)
@@ -197,5 +278,14 @@ public sealed class SectionMesherTests
                 .Concat(mesh.Faces.Select(face => $"{face.Id}:{face.Start.X:G17},{face.Start.Y:G17}>{face.End.X:G17},{face.End.Y:G17}:{face.LeftCellId}:{face.RightCellId}:{face.BoundarySegmentId}"))
                 .Concat(mesh.Boundaries.Select(boundary => $"{boundary.SegmentId}:{boundary.BoundaryType}:{boundary.BodyId}:{string.Join(',', boundary.FaceIds)}"))
                 .Concat(mesh.BodyIdentities.Select(body => $"{body.BodyId}:{body.DisplayName}:{body.InputOrder}")));
+    }
+
+    private static string FormatDiagnostics(MeshGenerationResult result)
+    {
+        return string.Join(
+            " | ",
+            result.Diagnostics.Errors.Select(diagnostic =>
+                $"{diagnostic.Code}:{diagnostic.MeasuredValue:G6}:{diagnostic.Threshold:G6}")
+                .DefaultIfEmpty("no-errors"));
     }
 }

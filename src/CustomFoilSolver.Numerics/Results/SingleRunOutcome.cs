@@ -159,7 +159,9 @@ public sealed record SingleRunMediumProvenance(
     WorkingMediumPreset? Preset,
     double DensityKilogramsPerCubicMeter,
     double DynamicViscosityPascalSeconds,
-    double ReferenceSpeedOfSoundMetersPerSecond)
+    double ReferenceSpeedOfSoundMetersPerSecond,
+    string PropertyProvenance = "Unspecified medium property provenance.",
+    WorkingMediumThermodynamicState? ThermodynamicState = null)
 {
     public string Name { get; } = string.IsNullOrWhiteSpace(Name)
         ? throw new ArgumentException("Medium name is required.", nameof(Name))
@@ -176,6 +178,12 @@ public sealed record SingleRunMediumProvenance(
     public double ReferenceSpeedOfSoundMetersPerSecond { get; } = ReferenceSpeedOfSoundMetersPerSecond > 0.0 && double.IsFinite(ReferenceSpeedOfSoundMetersPerSecond)
         ? ReferenceSpeedOfSoundMetersPerSecond
         : throw new ArgumentOutOfRangeException(nameof(ReferenceSpeedOfSoundMetersPerSecond), "Reference speed of sound must be finite and positive.");
+
+    public string PropertyProvenance { get; } = string.IsNullOrWhiteSpace(PropertyProvenance)
+        ? throw new ArgumentException("Medium property provenance is required.", nameof(PropertyProvenance))
+        : PropertyProvenance;
+
+    public WorkingMediumThermodynamicState? ThermodynamicState { get; } = ThermodynamicState;
 }
 
 public sealed record SingleRunOperatingConditionsProvenance(
@@ -345,7 +353,9 @@ public sealed record SingleRunProvenance(
                 simulationCase.Medium.Preset,
                 simulationCase.Medium.DensityKilogramsPerCubicMeter,
                 simulationCase.Medium.DynamicViscosityPascalSeconds,
-                simulationCase.Medium.ReferenceSpeedOfSoundMetersPerSecond),
+                simulationCase.Medium.ReferenceSpeedOfSoundMetersPerSecond,
+                simulationCase.Medium.PropertyProvenance,
+                simulationCase.Medium.ThermodynamicState),
             new SingleRunOperatingConditionsProvenance(
                 simulationCase.Freestream.SpeedMetersPerSecond,
                 simulationCase.Freestream.AngleOfAttackDegrees,

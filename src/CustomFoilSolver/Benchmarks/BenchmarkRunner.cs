@@ -30,8 +30,10 @@ public sealed class BenchmarkRunner
 
         var benchmarkCase = catalog.GetCase(caseId);
         var referenceData = catalog.LoadReferenceData(benchmarkCase);
-        var medium = WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset);
-        var conditions = benchmarkCase.ConditionMapping.Resolve(medium);
+        var resolvedRuntimeState = benchmarkCase.ConditionMapping.ResolveRuntimeState(
+            WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset));
+        var medium = resolvedRuntimeState.Medium;
+        var conditions = resolvedRuntimeState.Conditions;
         var setupRequest = catalog.CreateSingleCaseRequest(
             benchmarkCase,
             benchmarkCase.AnglesOfAttackDegrees[0]);

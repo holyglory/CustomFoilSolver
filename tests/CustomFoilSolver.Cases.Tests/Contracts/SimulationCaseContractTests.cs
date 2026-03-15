@@ -17,6 +17,8 @@ public sealed class SimulationCaseContractTests
         Assert.Equal(1.225, medium.DensityKilogramsPerCubicMeter, 3);
         Assert.Equal(1.7894e-5, medium.DynamicViscosityPascalSeconds, 9);
         Assert.Equal(340.0, medium.ReferenceSpeedOfSoundMetersPerSecond, 3);
+        Assert.NotNull(medium.ThermodynamicState);
+        Assert.Equal("Documented preset medium properties.", medium.PropertyProvenance);
     }
 
     [Fact]
@@ -78,6 +80,35 @@ public sealed class SimulationCaseContractTests
         Assert.Contains(
             result.Diagnostics.Warnings,
             diagnostic => diagnostic.Code == CaseDiagnosticCodes.MachLimitExceededWarning);
+    }
+
+    [Fact]
+    public void SimulationCase_uses_exact_tunnel_state_speed_of_sound_when_present()
+    {
+        var mesh = CreateMesh();
+        var medium = WorkingMediumDefinition
+            .FromPreset(WorkingMediumPreset.Air)
+            .WithThermodynamicState(
+                new WorkingMediumThermodynamicState(
+                    StaticPressurePascal: 98_700.0,
+                    StaticTemperatureKelvin: 282.0,
+                    DensityKilogramsPerCubicMeter: 1.19,
+                    DynamicViscosityPascalSeconds: 1.76e-5,
+                    SpeedOfSoundMetersPerSecond: 300.0,
+                    ReynoldsNumber: 200_000.0,
+                    MachNumber: 0.40,
+                    Provenance: "Wind tunnel run sheet"),
+                "Exact tunnel state");
+        var freestream = new FreestreamDefinition(
+            speedMetersPerSecond: 120.0,
+            angleOfAttackDegrees: 5.0);
+
+        var result = SimulationCase.TryCreate(mesh, medium, freestream);
+
+        Assert.True(result.Accepted);
+        Assert.NotNull(result.EnvelopeAssessment);
+        Assert.Equal(0.4, result.EnvelopeAssessment!.MachNumber, 12);
+        Assert.Equal("Exact tunnel state", medium.PropertyProvenance);
     }
 
     private static SolverMesh CreateMesh()

@@ -54,6 +54,7 @@ public sealed class VtkFieldExportWriter
         WriteScalar(builder, "speedMagnitude", snapshot.Cells.Select(cell => cell.SpeedMagnitude));
         WriteScalar(builder, "pressure", snapshot.Cells.Select(cell => cell.Pressure));
         WriteScalar(builder, "turbulentKineticEnergy", snapshot.Cells.Select(cell => cell.TurbulentKineticEnergy));
+        WriteScalar(builder, "turbulenceIntensityPercent", snapshot.Cells.Select(cell => cell.TurbulenceIntensityPercent));
         WriteScalar(builder, "specificDissipationRate", snapshot.Cells.Select(cell => cell.SpecificDissipationRate));
 
         File.WriteAllText(path, builder.ToString());

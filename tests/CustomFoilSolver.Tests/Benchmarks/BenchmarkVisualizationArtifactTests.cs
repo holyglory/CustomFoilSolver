@@ -22,12 +22,18 @@ public sealed class BenchmarkVisualizationArtifactTests
 
         Assert.Equal("naca0012-tmr-wt", single.CaseId);
         Assert.Equal(3, single.Points.Count);
+        Assert.Equal(single.ReviewPassed, single.ReviewFailedPointCount == 0);
+        Assert.InRange(single.ReviewFailedPointCount, 0, single.Points.Count);
+        AssertBenchmarkMeshArtifacts(single.MeshArtifacts);
         Assert.All(single.Points, AssertPointArtifacts);
         Assert.True(File.Exists(single.JsonSummaryPath));
         Assert.True(File.Exists(single.MarkdownReportPath));
 
         Assert.Equal("high-lift-public", multi.CaseId);
         Assert.Equal(3, multi.Points.Count);
+        Assert.Equal(multi.ReviewPassed, multi.ReviewFailedPointCount == 0);
+        Assert.InRange(multi.ReviewFailedPointCount, 0, multi.Points.Count);
+        AssertBenchmarkMeshArtifacts(multi.MeshArtifacts);
         Assert.All(multi.Points, AssertPointArtifacts);
         Assert.True(File.Exists(multi.JsonSummaryPath));
         Assert.True(File.Exists(multi.MarkdownReportPath));
@@ -36,8 +42,14 @@ public sealed class BenchmarkVisualizationArtifactTests
         var multiMarkdown = File.ReadAllText(multi.MarkdownReportPath);
 
         Assert.Contains("\"CaseId\": \"naca0012-tmr-wt\"", singleJson, StringComparison.Ordinal);
+        Assert.Contains("\"mesh\":", singleJson, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"review\":", singleJson, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"reviewPassed\":", singleJson, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Mesh Review", multiMarkdown, StringComparison.Ordinal);
         Assert.Contains("Point Bundles", multiMarkdown, StringComparison.Ordinal);
+        Assert.Contains("Visualization Review", multiMarkdown, StringComparison.Ordinal);
         Assert.Contains("pressure-contour", multiMarkdown, StringComparison.Ordinal);
+        Assert.Contains("turbulence-intensity-contour", multiMarkdown, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -61,11 +73,27 @@ public sealed class BenchmarkVisualizationArtifactTests
         Assert.Equal(72, point.Quality.ColumnCount);
         Assert.Equal(54, point.Quality.RowCount);
         Assert.Equal(VisualizationQualityPreset.Preview, point.Quality.Preset);
+        Assert.NotNull(point.Artifacts.Review);
         Assert.True(File.Exists(point.Artifacts.GridCsvPath));
         Assert.True(File.Exists(point.Artifacts.SurfaceCsvPath));
         Assert.True(File.Exists(point.Artifacts.PressureContourPath));
+        Assert.True(File.Exists(point.Artifacts.PressureContourPngPath));
         Assert.True(File.Exists(point.Artifacts.SpeedContourPath));
+        Assert.True(File.Exists(point.Artifacts.SpeedContourPngPath));
+        Assert.True(File.Exists(point.Artifacts.TurbulenceIntensityContourPath));
+        Assert.True(File.Exists(point.Artifacts.TurbulenceIntensityContourPngPath));
         Assert.True(File.Exists(point.Artifacts.CpPlotPath));
         Assert.True(File.Exists(point.Artifacts.WallShearPlotPath));
+    }
+
+    private static void AssertBenchmarkMeshArtifacts(MeshVisualizationArtifacts artifacts)
+    {
+        Assert.True(File.Exists(artifacts.JsonSummaryPath));
+        Assert.True(File.Exists(artifacts.MarkdownReportPath));
+        Assert.True(File.Exists(artifacts.FullDomainSvgPath));
+        Assert.True(File.Exists(artifacts.NearBodySvgPath));
+        Assert.True(File.Exists(artifacts.BoundaryLayerSvgPath));
+        Assert.True(File.Exists(artifacts.WakeGapSvgPath));
+        Assert.True(File.Exists(artifacts.QualityOverlaySvgPath));
     }
 }

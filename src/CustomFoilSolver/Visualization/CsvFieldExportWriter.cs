@@ -19,7 +19,7 @@ public sealed class CsvFieldExportWriter
     private static string BuildCellCsv(FieldExportSnapshot snapshot)
     {
         var builder = new StringBuilder();
-        builder.AppendLine("cellIndex,originalCellId,centerX,centerY,area,velocityX,velocityY,speedMagnitude,pressure,turbulentKineticEnergy,specificDissipationRate,vertices");
+        builder.AppendLine("cellIndex,originalCellId,centerX,centerY,area,velocityX,velocityY,speedMagnitude,pressure,turbulentKineticEnergy,turbulenceIntensityPercent,specificDissipationRate,vertices");
 
         foreach (var cell in snapshot.Cells)
         {
@@ -30,7 +30,7 @@ public sealed class CsvFieldExportWriter
                     $"{vertex.X:R}:{vertex.Y:R}")));
             builder.AppendLine(string.Create(
                 CultureInfo.InvariantCulture,
-                $"{cell.CellIndex},{cell.OriginalCellId},{cell.CenterX:R},{cell.CenterY:R},{cell.Area:R},{cell.VelocityX:R},{cell.VelocityY:R},{cell.SpeedMagnitude:R},{cell.Pressure:R},{cell.TurbulentKineticEnergy:R},{cell.SpecificDissipationRate:R},\"{vertices}\""));
+                $"{cell.CellIndex},{cell.OriginalCellId},{cell.CenterX:R},{cell.CenterY:R},{cell.Area:R},{cell.VelocityX:R},{cell.VelocityY:R},{cell.SpeedMagnitude:R},{cell.Pressure:R},{cell.TurbulentKineticEnergy:R},{cell.TurbulenceIntensityPercent:R},{cell.SpecificDissipationRate:R},\"{vertices}\""));
         }
 
         return builder.ToString();

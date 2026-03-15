@@ -4,6 +4,8 @@ using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
 using CustomFoilSolver.Meshing.Contracts;
 using CustomFoilSolver.Meshing.Surface;
+using NetTopologySuite.Geometries;
+using NetTopologySuite.Operation.Valid;
 
 namespace CustomFoilSolver.Meshing.Tests.Surface;
 
@@ -55,6 +57,41 @@ public sealed class SectionSurfaceDiscretizerTests
         Assert.Equal(
             first.Chains.Select(chain => chain.DeterministicSignature),
             second.Chains.Select(chain => chain.DeterministicSignature));
+    }
+
+    [Fact]
+    public void Discretize_resamples_dense_airfoil_loops_into_a_meshing_friendly_surface_chain()
+    {
+        var geometry = ImportAcceptedCase("uiuc-clarky");
+        var discretizer = new SectionSurfaceDiscretizer();
+
+        var result = discretizer.Discretize(geometry, MeshGenerationPreset.SolverDefault);
+
+        var chain = Assert.Single(result.Chains);
+        Assert.True(chain.Loop.Count <= 41);
+        Assert.True(chain.Segments.Count <= 41);
+        Assert.Equal(0.0, chain.LeadingEdge.X, 6);
+        Assert.Equal(1.0, chain.TrailingEdgeMidpoint.X, 6);
+        Assert.Equal(chain.Segments.Sum(segment => segment.Length), chain.Perimeter, 9);
+    }
+
+    [Fact]
+    public void Discretize_keeps_uiuc_s1210_surface_loop_topologically_valid()
+    {
+        var geometry = ImportAcceptedCase("uiuc-s1210");
+        var discretizer = new SectionSurfaceDiscretizer();
+
+        var result = discretizer.Discretize(geometry, MeshGenerationPreset.SolverDefault);
+
+        var chain = Assert.Single(result.Chains);
+        var polygon = new GeometryFactory().CreatePolygon(
+            chain.Loop
+                .Select(point => new Coordinate(point.X, point.Y))
+                .Append(new Coordinate(chain.Loop[0].X, chain.Loop[0].Y))
+                .ToArray());
+
+        Assert.Null(new IsValidOp(polygon).ValidationError);
+        Assert.True(chain.Loop.Count > 41);
     }
 
     private static SectionGeometry ImportAcceptedCase(string caseName)

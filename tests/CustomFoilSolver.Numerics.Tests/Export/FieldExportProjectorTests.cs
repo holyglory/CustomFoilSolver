@@ -39,6 +39,8 @@ public sealed class FieldExportProjectorTests
             Assert.True(cell.Pressure >= 0.0);
             Assert.True(double.IsFinite(cell.TurbulentKineticEnergy));
             Assert.True(cell.TurbulentKineticEnergy >= 0.0);
+            Assert.True(double.IsFinite(cell.TurbulenceIntensityPercent));
+            Assert.True(cell.TurbulenceIntensityPercent >= 0.0);
             Assert.True(double.IsFinite(cell.SpecificDissipationRate));
             Assert.True(cell.SpecificDissipationRate >= 0.0);
             Assert.True(cell.Vertices.Count >= 3);

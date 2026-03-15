@@ -71,7 +71,9 @@ public sealed record SampledFieldGrid(
     double ColumnSpacing,
     double RowSpacing,
     IReadOnlyList<bool> CoverageMask,
-    IReadOnlyList<SampledFieldChannel> Channels)
+    IReadOnlyList<SampledFieldChannel> Channels,
+    IReadOnlyList<double>? ColumnCoordinates = null,
+    IReadOnlyList<double>? RowCoordinates = null)
 {
     public int ColumnCount { get; } = ColumnCount > 0
         ? ColumnCount
@@ -90,6 +92,14 @@ public sealed record SampledFieldGrid(
     public double RowSpacing { get; } = RowSpacing >= 0.0 && double.IsFinite(RowSpacing)
         ? RowSpacing
         : throw new ArgumentOutOfRangeException(nameof(RowSpacing), "Row spacing must be finite and zero or greater.");
+
+    public IReadOnlyList<double> ColumnCoordinates { get; } = ColumnCoordinates is { Count: > 0 }
+        ? ValidateAxisCoordinates(ColumnCoordinates, ColumnCount, nameof(ColumnCoordinates))
+        : BuildUniformAxis(ColumnCount, Bounds.MinX, ColumnSpacing);
+
+    public IReadOnlyList<double> RowCoordinates { get; } = RowCoordinates is { Count: > 0 }
+        ? ValidateAxisCoordinates(RowCoordinates, RowCount, nameof(RowCoordinates))
+        : BuildUniformAxis(RowCount, Bounds.MinY, RowSpacing);
 
     public IReadOnlyList<bool> CoverageMask { get; } = CoverageMask is { Count: > 0 }
         ? ValidateCoverageMask(CoverageMask, ColumnCount * RowCount)
@@ -138,9 +148,48 @@ public sealed record SampledFieldGrid(
 
         var rowIndex = sampleIndex / ColumnCount;
         var columnIndex = sampleIndex % ColumnCount;
-        var x = Bounds.MinX + (columnIndex * ColumnSpacing);
-        var y = Bounds.MinY + (rowIndex * RowSpacing);
+        var x = ColumnCoordinates[columnIndex];
+        var y = RowCoordinates[rowIndex];
         return (x, y);
+    }
+
+    private static IReadOnlyList<double> ValidateAxisCoordinates(IReadOnlyList<double> values, int expectedCount, string paramName)
+    {
+        if (values.Count != expectedCount)
+        {
+            throw new ArgumentException(
+                $"Axis coordinate count {values.Count} does not match expected count {expectedCount}.",
+                paramName);
+        }
+
+        double? previous = null;
+        foreach (var value in values)
+        {
+            if (!double.IsFinite(value))
+            {
+                throw new ArgumentOutOfRangeException(paramName, "Axis coordinates must be finite.");
+            }
+
+            if (previous is not null && value < previous.Value)
+            {
+                throw new ArgumentException("Axis coordinates must be non-decreasing.", paramName);
+            }
+
+            previous = value;
+        }
+
+        return values;
+    }
+
+    private static IReadOnlyList<double> BuildUniformAxis(int count, double minValue, double spacing)
+    {
+        var axis = new double[count];
+        for (var index = 0; index < count; index++)
+        {
+            axis[index] = minValue + (index * spacing);
+        }
+
+        return axis;
     }
 
     private static IReadOnlyList<bool> ValidateCoverageMask(IReadOnlyList<bool> coverageMask, int expectedCount)

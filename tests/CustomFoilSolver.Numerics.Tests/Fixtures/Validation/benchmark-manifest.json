@@ -1,140 +1,860 @@
 {
-  "cases": [
-    {
-      "caseId": "naca0012-tmr-wt",
-      "displayName": "NACA 0012 NASA TMR single-element gate",
-      "geometryCase": "synthetic-near-duplicate-single",
-      "meshPreset": "SolverDefault",
-      "mediumPreset": "Air",
-      "modelKind": "StandardKOmega",
-      "referenceDataPath": "naca0012-tmr-reference.json",
-      "referenceSource": {
-        "kind": "WindTunnel",
-        "sourceId": "NASA-TMR-NACA0012",
-        "citation": "NASA Turbulence Modeling Resource NACA 0012 validation case",
-        "sourceUrl": "https://turbmodels.larc.nasa.gov/naca0012_val.html",
-        "notes": "Wind-tunnel style public validation data remains the preferred source when experimental data is available."
-      },
-      "conditionMapping": {
-        "publishedMachNumber": 0.15,
-        "publishedReynoldsNumber": 6000000.0,
-        "runtimeReferenceChordMeters": 2.0,
-        "speedPolicy": "MatchMach",
-        "explicitSpeedMetersPerSecond": null,
-        "meshPresetRationale": "SolverDefault is currently the accepted preset for the checked-in single-element benchmark fixture.",
-        "notes": "The runtime locks Mach against the Air preset and preserves the published Reynolds number as pedigree instead of inferring a hidden chord-speed remap. The checked-in coefficient anchors are transcribed from the NASA TMR Ladson experimental dataset and keep the published alpha values."
-      },
-      "anglesOfAttackDegrees": [
-        0.04,
-        4.06,
-        8.09
-      ],
-      "iterationCap": 12,
-      "candidateTuning": {
-        "meshOverrides": {
-          "targetSurfacePointsPerBody": 260,
-          "wakeLengthInReferenceChords": 18.0,
-          "farfieldRadiusInReferenceChords": 24.0
-        },
-        "meshOperatingPointHint": {
-          "referenceReynoldsNumber": 6000000.0,
-          "targetWallYPlus": 1.0,
-          "notes": "Phase 10 single-element candidate tuning keeps the benchmark lane on a source-owned wall-resolution target."
-        },
-        "solver": {
-          "relaxationFactor": 0.3,
-          "warmStartIterations": 4,
-          "terminationCriteria": {
-            "minimumIterationsBeforeConvergence": 3,
-            "minimumIterationsBeforeStall": 12,
-            "residualWindow": 3,
-            "forceWindow": 3,
-            "convergedResidualRatioThreshold": 0.15,
-            "stallResidualRatioThreshold": 0.9,
-            "divergedResidualRatioThreshold": 8.0,
-            "convergedForceDeltaThreshold": 0.001,
-            "convergedL2MassResidualThreshold": 0.03
-          }
-        },
-        "notes": "Phase 10 single-element candidate tuning adds explicit mesh, operating-point, and termination controls without creating a separate benchmark path."
-      },
-      "gateMode": "Blocking",
-      "gateReasonCode": "BlockingCriteriaSatisfied",
-      "gateReason": "The selected single-element public-reference lane passes its full declared case, has matching current Ready convergence evidence, and now participates in the paired blocking benchmark program.",
-      "tolerances": {
-        "liftAbs": 0.12,
-        "dragAbs": 0.01,
-        "cxAbs": 0.04,
-        "cyAbs": 0.12
-      }
-    },
-    {
-      "caseId": "high-lift-public",
-      "displayName": "Three-element high-lift public reference gate",
-      "geometryCase": "nasa-tmr-three-element",
-      "meshPreset": "HighLiftGapAware",
-      "mediumPreset": "Air",
-      "modelKind": "SstKOmega",
-      "referenceDataPath": "high-lift-reference.json",
-      "referenceSource": {
-        "kind": "WindTunnel",
-        "sourceId": "NASA-HIGH-LIFT-PUBLIC",
-        "citation": "NASA high-lift public workshop style reference conditions",
-        "sourceUrl": "https://ntrs.nasa.gov/citations/19970036024",
-        "notes": "This multi-element lane keeps experimental pedigree explicit and records the selected source kind for downstream reports."
-      },
-      "conditionMapping": {
-        "publishedMachNumber": 0.2,
-        "publishedReynoldsNumber": 9000000.0,
-        "runtimeReferenceChordMeters": 1.0,
-        "speedPolicy": "MatchMach",
-        "explicitSpeedMetersPerSecond": null,
-        "meshPresetRationale": "HighLiftGapAware is the accepted preset for the checked-in multi-element benchmark fixture.",
-        "notes": "The benchmark reuses the public three-element geometry fixture and pins the runtime chord explicitly instead of relying on hidden defaults. The current three-point internal lane keeps alpha 12 degrees by interpolating between the published 8 and 16 degree anchors from NASA TM-112858 Figure 3."
-      },
-      "anglesOfAttackDegrees": [
-        8.0,
-        12.0,
-        16.0
-      ],
-      "iterationCap": 12,
-      "candidateTuning": {
-        "meshOverrides": {
-          "targetSurfacePointsPerBody": 300,
-          "wakeLengthInReferenceChords": 22.0,
-          "farfieldRadiusInReferenceChords": 26.0
-        },
-        "meshOperatingPointHint": {
-          "referenceReynoldsNumber": 9000000.0,
-          "targetWallYPlus": 1.0,
-          "notes": "Phase 10 multi-element candidate tuning keeps the gap-aware lane on a source-owned wall-resolution target."
-        },
-        "solver": {
-          "relaxationFactor": 0.28,
-          "warmStartIterations": 4,
-          "terminationCriteria": {
-            "minimumIterationsBeforeConvergence": 3,
-            "minimumIterationsBeforeStall": 12,
-            "residualWindow": 3,
-            "forceWindow": 3,
-            "convergedResidualRatioThreshold": 0.15,
-            "stallResidualRatioThreshold": 0.9,
-            "divergedResidualRatioThreshold": 8.0,
-            "convergedForceDeltaThreshold": 0.001,
-            "convergedL2MassResidualThreshold": 0.06
-          }
-        },
-        "notes": "Phase 10 multi-element candidate tuning adds explicit mesh, operating-point, and termination controls without creating a separate benchmark path."
-      },
-      "gateMode": "Blocking",
-      "gateReasonCode": "BlockingCriteriaSatisfied",
-      "gateReason": "The selected multi-element public-reference lane passes its full declared case, has matching current Ready convergence evidence, and now participates in the paired blocking benchmark program.",
-      "tolerances": {
-        "liftAbs": 0.35,
-        "dragAbs": 0.015,
-        "cxAbs": 0.08,
-        "cyAbs": 0.35
-      }
-    }
-  ]
+    "cases":  [
+                  {
+                      "caseId":  "naca0012-tmr-wt",
+                      "displayName":  "NACA 0012 NASA TMR single-element gate",
+                      "geometryCase":  "synthetic-near-duplicate-single",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "naca0012-tmr-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "NASA-TMR-NACA0012",
+                                              "citation":  "NASA Turbulence Modeling Resource NACA 0012 validation case",
+                                              "sourceUrl":  "https://turbmodels.larc.nasa.gov/naca0012_val.html",
+                                              "notes":  "Wind-tunnel style public validation data remains the preferred source when experimental data is available."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.15,
+                                               "publishedReynoldsNumber":  6000000.0,
+                                               "runtimeReferenceChordMeters":  2.0,
+                                               "speedPolicy":  "MatchMach",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is currently the accepted preset for the checked-in single-element benchmark fixture.",
+                                               "notes":  "The runtime locks Mach against the Air preset and preserves the published Reynolds number as pedigree instead of inferring a hidden chord-speed remap. The checked-in coefficient anchors are transcribed from the NASA TMR Ladson experimental dataset and keep the published alpha values."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    0.04,
+                                                    4.06,
+                                                    8.09
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                },
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  6000000.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "Phase 10 single-element candidate tuning keeps the benchmark lane on a source-owned wall-resolution target."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "Phase 10 single-element candidate tuning adds explicit mesh, operating-point, and termination controls without creating a separate benchmark path."
+                                          },
+                      "gateMode":  "Blocking",
+                      "gateReasonCode":  "BlockingCriteriaSatisfied",
+                      "gateReason":  "The selected single-element public-reference lane passes its full declared case, has matching current Ready convergence evidence, and now participates in the paired blocking benchmark program.",
+                      "tolerances":  {
+                                         "liftAbs":  0.12,
+                                         "dragAbs":  0.01,
+                                         "cxAbs":  0.04,
+                                         "cyAbs":  0.12
+                                     }
+                  },
+                  {
+                      "caseId":  "high-lift-public",
+                      "displayName":  "Three-element high-lift public reference gate",
+                      "geometryCase":  "nasa-tmr-three-element",
+                      "meshPreset":  "HighLiftGapAware",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "SstKOmega",
+                      "referenceDataPath":  "high-lift-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "NASA-HIGH-LIFT-PUBLIC",
+                                              "citation":  "NASA high-lift public workshop style reference conditions",
+                                              "sourceUrl":  "https://ntrs.nasa.gov/citations/19970036024",
+                                              "notes":  "This multi-element lane keeps experimental pedigree explicit and records the selected source kind for downstream reports."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.2,
+                                               "publishedReynoldsNumber":  9000000.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchMach",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "HighLiftGapAware is the accepted preset for the checked-in multi-element benchmark fixture.",
+                                               "notes":  "The benchmark reuses the public three-element geometry fixture and pins the runtime chord explicitly instead of relying on hidden defaults. The current three-point internal lane keeps alpha 12 degrees by interpolating between the published 8 and 16 degree anchors from NASA TM-112858 Figure 3."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    8.0,
+                                                    12.0,
+                                                    16.0
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  300,
+                                                                    "wakeLengthInReferenceChords":  22.0,
+                                                                    "farfieldRadiusInReferenceChords":  26.0
+                                                                },
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  9000000.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "Phase 10 multi-element candidate tuning keeps the gap-aware lane on a source-owned wall-resolution target."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.28,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.06
+                                                                                     }
+                                                         },
+                                              "notes":  "Phase 10 multi-element candidate tuning adds explicit mesh, operating-point, and termination controls without creating a separate benchmark path."
+                                          },
+                      "gateMode":  "Blocking",
+                      "gateReasonCode":  "BlockingCriteriaSatisfied",
+                      "gateReason":  "The selected multi-element public-reference lane passes its full declared case, has matching current Ready convergence evidence, and now participates in the paired blocking benchmark program.",
+                      "tolerances":  {
+                                         "liftAbs":  0.35,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.08,
+                                         "cyAbs":  0.35
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-clarkyb-re200k",
+                      "displayName":  "Clark Y (UIUC LSAT)",
+                      "geometryCase":  "uiuc-clarky",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-clarkyb-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-CLARKYB-RE200000",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 3",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol3/CLARKYB.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008593,
+                                               "publishedReynoldsNumber":  200000.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -4.64,
+                                                    -1.57,
+                                                    1.74,
+                                                    4.76,
+                                                    6.24,
+                                                    9.3,
+                                                    12.35
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  200000.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-e231-re200k",
+                      "displayName":  "Eppler 231 (UIUC LSAT)",
+                      "geometryCase":  "uiuc-e231",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-e231-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-E231-RE200600",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 3",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol3/E231.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008618,
+                                               "publishedReynoldsNumber":  200600.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -4.56,
+                                                    -2.35,
+                                                    0.61,
+                                                    3.69,
+                                                    5.75,
+                                                    7.84,
+                                                    10.84
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  200600.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-e374b-re200k",
+                      "displayName":  "Eppler 374 B (UIUC LSAT)",
+                      "geometryCase":  "uiuc-e374",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-e374b-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-E374B-RE200500",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 3",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol3/E374B.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008614,
+                                               "publishedReynoldsNumber":  200500.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -5.18,
+                                                    -3.5,
+                                                    0.48,
+                                                    2.71,
+                                                    4.75,
+                                                    6.82,
+                                                    9.87
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  200500.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-e387c-re200k",
+                      "displayName":  "Eppler 387 C (UIUC LSAT)",
+                      "geometryCase":  "uiuc-e387",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-e387c-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-E387C-RE199604",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 3",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol3/E387C.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008576,
+                                               "publishedReynoldsNumber":  199604.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -3.99,
+                                                    -1.93,
+                                                    1.17,
+                                                    3.1,
+                                                    5.3,
+                                                    8.32,
+                                                    10.26
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  199604.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-naca2414-re200k",
+                      "displayName":  "NACA 2414 (UIUC LSAT)",
+                      "geometryCase":  "uiuc-naca2414",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-naca2414-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-NACA2414-RE200500",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 2",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol2/NACA2414.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008614,
+                                               "publishedReynoldsNumber":  200500.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -4.88,
+                                                    -1.77,
+                                                    -0.28,
+                                                    2.81,
+                                                    5.9,
+                                                    7.44,
+                                                    10.48
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  200500.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-naca2415-re200k",
+                      "displayName":  "NACA 2415 (UIUC LSAT)",
+                      "geometryCase":  "uiuc-naca2415",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-naca2415-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-NACA2415-RE200600",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 2",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol2/NACA2415.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008618,
+                                               "publishedReynoldsNumber":  200600.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -4.87,
+                                                    -1.8,
+                                                    -0.22,
+                                                    2.81,
+                                                    5.86,
+                                                    7.42,
+                                                    11.35
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  200600.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-s1210-re200k",
+                      "displayName":  "Selig S1210 (UIUC LSAT)",
+                      "geometryCase":  "uiuc-s1210",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-s1210-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-S1210-RE200900",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/S1210.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008631,
+                                               "publishedReynoldsNumber":  200900.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -4.14,
+                                                    -2.18,
+                                                    0.92,
+                                                    4.0,
+                                                    6.16,
+                                                    8.16,
+                                                    11.66
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  200900.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-s1223-re200k",
+                      "displayName":  "Selig S1223 (UIUC LSAT)",
+                      "geometryCase":  "uiuc-s1223",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-s1223-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-S1223-RE200400",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/S1223.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.00861,
+                                               "publishedReynoldsNumber":  200400.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -2.83,
+                                                    0.0,
+                                                    0.67,
+                                                    2.99,
+                                                    4.76,
+                                                    6.26,
+                                                    7.93
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  200400.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-sd7037b-re200k",
+                      "displayName":  "SD7037B (UIUC LSAT)",
+                      "geometryCase":  "uiuc-sd7037",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-sd7037b-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-SD7037B-RE201900",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD7037B.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008674,
+                                               "publishedReynoldsNumber":  201900.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -4.25,
+                                                    -0.99,
+                                                    0.2,
+                                                    3.47,
+                                                    6.53,
+                                                    7.94,
+                                                    11.05
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  201900.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  },
+                  {
+                      "caseId":  "uiuc-sd8000-re200k",
+                      "displayName":  "SD8000 (UIUC LSAT)",
+                      "geometryCase":  "uiuc-sd8000",
+                      "meshPreset":  "SolverDefault",
+                      "mediumPreset":  "Air",
+                      "modelKind":  "StandardKOmega",
+                      "referenceDataPath":  "study/uiuc-sd8000-re200k-reference.json",
+                      "referenceSource":  {
+                                              "kind":  "WindTunnel",
+                                              "sourceId":  "UIUC-LSAT-SD8000-RE201600",
+                                              "citation":  "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+                                              "sourceUrl":  "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+                                              "notes":  "The case is sourced from the public UIUC low-speed airfoil wind-tunnel tables. The checked-in benchmark subset is derived directly from the raw drag rows with lift interpolated from the matching lift table section."
+                                          },
+                      "conditionMapping":  {
+                                               "publishedMachNumber":  0.008661,
+                                               "publishedReynoldsNumber":  201600.0,
+                                               "runtimeReferenceChordMeters":  1.0,
+                                               "speedPolicy":  "MatchReynolds",
+                                               "explicitSpeedMetersPerSecond":  null,
+                                               "meshPresetRationale":  "SolverDefault is the single-element preset used for the UIUC low-speed validation study cases.",
+                                               "notes":  "The UIUC LSAT source tables publish Reynolds number rather than Mach. The runtime therefore matches the published Reynolds number at a 1 meter reference chord and records the implied low Mach value for traceability."
+                                           },
+                      "anglesOfAttackDegrees":  [
+                                                    -5.5,
+                                                    -2.3,
+                                                    -0.72,
+                                                    2.21,
+                                                    5.26,
+                                                    6.84,
+                                                    9.82
+                                                ],
+                      "iterationCap":  12,
+                      "candidateTuning":  {
+                                              "meshOperatingPointHint":  {
+                                                                             "referenceReynoldsNumber":  201600.0,
+                                                                             "targetWallYPlus":  1.0,
+                                                                             "notes":  "The UIUC study uses the published Reynolds number as a meshing hint while keeping wall-resolved targets explicit."
+                                                                         },
+                                              "solver":  {
+                                                             "relaxationFactor":  0.3,
+                                                             "warmStartIterations":  4,
+                                                             "terminationCriteria":  {
+                                                                                         "minimumIterationsBeforeConvergence":  3,
+                                                                                         "minimumIterationsBeforeStall":  12,
+                                                                                         "residualWindow":  3,
+                                                                                         "forceWindow":  3,
+                                                                                         "convergedResidualRatioThreshold":  0.15,
+                                                                                         "stallResidualRatioThreshold":  0.9,
+                                                                                         "divergedResidualRatioThreshold":  8.0,
+                                                                                         "convergedForceDeltaThreshold":  0.001,
+                                                                                         "convergedL2MassResidualThreshold":  0.03
+                                                                                     }
+                                                         },
+                                              "notes":  "The study reuses the shipped single-element tuning lane so the new public-reference cases exercise the ordinary solver path rather than a hidden validation-only configuration.",
+                                              "meshOverrides":  {
+                                                                    "targetSurfacePointsPerBody":  260,
+                                                                    "wakeLengthInReferenceChords":  18.0,
+                                                                    "farfieldRadiusInReferenceChords":  24.0
+                                                                }
+                                          },
+                      "gateMode":  "ReportOnly",
+                      "gateReasonCode":  "AwaitingSolverFidelity",
+                      "gateReason":  "This public-reference lane is included for review and reporting, but it is not part of the promoted blocking pair until broader solver-fidelity work is complete.",
+                      "tolerances":  {
+                                         "liftAbs":  0.2,
+                                         "dragAbs":  0.015,
+                                         "cxAbs":  0.015,
+                                         "cyAbs":  0.2
+                                     }
+                  }
+              ]
 }

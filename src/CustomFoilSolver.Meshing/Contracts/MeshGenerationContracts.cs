@@ -10,6 +10,13 @@ public enum MeshGenerationPreset
     ValidationFarfield,
 }
 
+public enum MeshTopologyKind
+{
+    Auto,
+    BodyFitted,
+    CartesianCutCell,
+}
+
 public enum MeshDiagnosticSeverity
 {
     Info,
@@ -33,15 +40,31 @@ public sealed record MeshOperatingPointHint(
 
 public sealed record MeshGenerationOverrides(
     int? TargetSurfacePointsPerBody = null,
+    int? MaximumBackgroundIntervalsPerAxis = null,
+    MeshTopologyKind? TopologyKind = null,
     double? FirstLayerHeight = null,
     double? LayerGrowthFactor = null,
     int? WallLayerCount = null,
     double? WakeLengthInReferenceChords = null,
-    double? FarfieldRadiusInReferenceChords = null)
+    double? WakeHalfWidthInReferenceChords = null,
+    double? WakeTargetCellSizeInReferenceChords = null,
+    double? FarfieldRadiusInReferenceChords = null,
+    double? NearBodyRefinementBandThicknessInReferenceChords = null,
+    double? NearBodyTargetCellSizeInReferenceChords = null,
+    double? LeadingEdgeRefinementRadiusInReferenceChords = null,
+    double? TrailingEdgeRefinementRadiusInReferenceChords = null)
 {
     public int? TargetSurfacePointsPerBody { get; } = TargetSurfacePointsPerBody is null or > 0
         ? TargetSurfacePointsPerBody
         : throw new ArgumentOutOfRangeException(nameof(TargetSurfacePointsPerBody), "Target surface points per body must be positive.");
+
+    public int? MaximumBackgroundIntervalsPerAxis { get; } = MaximumBackgroundIntervalsPerAxis is null or > 0
+        ? MaximumBackgroundIntervalsPerAxis
+        : throw new ArgumentOutOfRangeException(nameof(MaximumBackgroundIntervalsPerAxis), "Maximum background intervals per axis must be positive.");
+
+    public MeshTopologyKind? TopologyKind { get; } = TopologyKind is null || Enum.IsDefined(TopologyKind.Value)
+        ? TopologyKind
+        : throw new ArgumentOutOfRangeException(nameof(TopologyKind), "Mesh topology kind must be known when specified.");
 
     public double? FirstLayerHeight { get; } = FirstLayerHeight is null || FirstLayerHeight > 0.0
         ? FirstLayerHeight
@@ -59,9 +82,33 @@ public sealed record MeshGenerationOverrides(
         ? WakeLengthInReferenceChords
         : throw new ArgumentOutOfRangeException(nameof(WakeLengthInReferenceChords), "Wake length must be positive.");
 
+    public double? WakeHalfWidthInReferenceChords { get; } = WakeHalfWidthInReferenceChords is null || WakeHalfWidthInReferenceChords > 0.0
+        ? WakeHalfWidthInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(WakeHalfWidthInReferenceChords), "Wake half-width must be positive.");
+
+    public double? WakeTargetCellSizeInReferenceChords { get; } = WakeTargetCellSizeInReferenceChords is null || WakeTargetCellSizeInReferenceChords > 0.0
+        ? WakeTargetCellSizeInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(WakeTargetCellSizeInReferenceChords), "Wake target cell size must be positive.");
+
     public double? FarfieldRadiusInReferenceChords { get; } = FarfieldRadiusInReferenceChords is null || FarfieldRadiusInReferenceChords > 0.0
         ? FarfieldRadiusInReferenceChords
         : throw new ArgumentOutOfRangeException(nameof(FarfieldRadiusInReferenceChords), "Farfield radius must be positive.");
+
+    public double? NearBodyRefinementBandThicknessInReferenceChords { get; } = NearBodyRefinementBandThicknessInReferenceChords is null || NearBodyRefinementBandThicknessInReferenceChords > 0.0
+        ? NearBodyRefinementBandThicknessInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(NearBodyRefinementBandThicknessInReferenceChords), "Near-body refinement band thickness must be positive.");
+
+    public double? NearBodyTargetCellSizeInReferenceChords { get; } = NearBodyTargetCellSizeInReferenceChords is null || NearBodyTargetCellSizeInReferenceChords > 0.0
+        ? NearBodyTargetCellSizeInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(NearBodyTargetCellSizeInReferenceChords), "Near-body target cell size must be positive.");
+
+    public double? LeadingEdgeRefinementRadiusInReferenceChords { get; } = LeadingEdgeRefinementRadiusInReferenceChords is null || LeadingEdgeRefinementRadiusInReferenceChords > 0.0
+        ? LeadingEdgeRefinementRadiusInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(LeadingEdgeRefinementRadiusInReferenceChords), "Leading-edge refinement radius must be positive.");
+
+    public double? TrailingEdgeRefinementRadiusInReferenceChords { get; } = TrailingEdgeRefinementRadiusInReferenceChords is null || TrailingEdgeRefinementRadiusInReferenceChords > 0.0
+        ? TrailingEdgeRefinementRadiusInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(TrailingEdgeRefinementRadiusInReferenceChords), "Trailing-edge refinement radius must be positive.");
 }
 
 public sealed record MeshDiagnostic(

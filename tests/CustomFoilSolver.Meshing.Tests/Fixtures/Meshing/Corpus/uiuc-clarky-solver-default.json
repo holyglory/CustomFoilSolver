@@ -37,8 +37,8 @@
           "MESH_UNSAFE_OVERRIDE_REJECTED"
         ],
         "cellCountBand": {
-          "min": 255000,
-          "max": 257500
+          "min": 148000,
+          "max": 150500
         },
         "cutCellCountBand": {
           "min": 20,

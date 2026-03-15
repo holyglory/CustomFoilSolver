@@ -18,7 +18,9 @@ public sealed class MeshRegressionTests
         var mesher = new SectionMesher();
         var result = mesher.Generate(new MeshGenerationRequest(@case.Section, @case.Preset, @case.Overrides));
 
-        Assert.Equal(@case.Expected.Accepted, result.Accepted);
+        Assert.True(
+            @case.Expected.Accepted == result.Accepted,
+            $"Acceptance mismatch for '{@case.Name}'. {FormatDiagnostics(result)}");
         Assert.Equal(@case.Expected.WarningsIssued, result.Recipe.WarningsIssued);
         Assert.Equal(@case.Expected.Preset, result.Recipe.Preset.ToString());
         Assert.Equal(@case.Expected.ReferenceChord, result.Recipe.ReferenceChord, precision: 12);
@@ -42,13 +44,26 @@ public sealed class MeshRegressionTests
         }
 
         Assert.NotNull(result.Mesh);
-        Assert.InRange(result.Mesh!.Cells.Count, @case.Expected.CellCountBand.Min, @case.Expected.CellCountBand.Max);
-        Assert.InRange(
-            result.Mesh.Cells.Count(cell => cell.CellType == SolverCellType.CutCell),
-            @case.Expected.CutCellCountBand.Min,
-            @case.Expected.CutCellCountBand.Max);
-        Assert.Equal(@case.Expected.WallBoundaryCount, result.Mesh.Boundaries.Count(boundary => boundary.BoundaryType == SolverBoundaryType.Wall));
-        Assert.Equal(@case.Expected.FarfieldBoundaryCount, result.Mesh.Boundaries.Count(boundary => boundary.BoundaryType == SolverBoundaryType.Farfield));
+        Assert.True(
+            result.Mesh!.Cells.Count >= @case.Expected.CellCountBand.Min
+            && result.Mesh.Cells.Count <= @case.Expected.CellCountBand.Max,
+            $"Cell count mismatch for '{@case.Name}'. Expected [{@case.Expected.CellCountBand.Min}, {@case.Expected.CellCountBand.Max}] but got {result.Mesh.Cells.Count}.");
+
+        var cutCellCount = result.Mesh.Cells.Count(cell => cell.CellType == SolverCellType.CutCell);
+        Assert.True(
+            cutCellCount >= @case.Expected.CutCellCountBand.Min
+            && cutCellCount <= @case.Expected.CutCellCountBand.Max,
+            $"Cut-cell count mismatch for '{@case.Name}'. Expected [{@case.Expected.CutCellCountBand.Min}, {@case.Expected.CutCellCountBand.Max}] but got {cutCellCount}.");
+
+        var wallBoundaryCount = result.Mesh.Boundaries.Count(boundary => boundary.BoundaryType == SolverBoundaryType.Wall);
+        Assert.True(
+            wallBoundaryCount == @case.Expected.WallBoundaryCount,
+            $"Wall-boundary count mismatch for '{@case.Name}'. Expected {@case.Expected.WallBoundaryCount} but got {wallBoundaryCount}.");
+
+        var farfieldBoundaryCount = result.Mesh.Boundaries.Count(boundary => boundary.BoundaryType == SolverBoundaryType.Farfield);
+        Assert.True(
+            farfieldBoundaryCount == @case.Expected.FarfieldBoundaryCount,
+            $"Farfield-boundary count mismatch for '{@case.Name}'. Expected {@case.Expected.FarfieldBoundaryCount} but got {farfieldBoundaryCount}.");
 
         foreach (var expectedWarning in @case.Expected.RequiredGapWarnings)
         {
@@ -197,6 +212,18 @@ public sealed class MeshRegressionTests
         }
     }
 
+    private static string FormatDiagnostics(MeshGenerationResult result)
+    {
+        var eventCodes = result.Diagnostics.Events.Select(diagnostic => diagnostic.Code).ToArray();
+        var errorCodes = result.Diagnostics.Errors.Select(diagnostic => diagnostic.Code).ToArray();
+        var metrics = result.Diagnostics.Events
+            .Where(diagnostic => diagnostic.MeasuredValue is not null)
+            .Select(diagnostic => $"{diagnostic.Code}={diagnostic.MeasuredValue:G6}")
+            .ToArray();
+
+        return $"Events=[{string.Join(", ", eventCodes)}] Errors=[{string.Join(", ", errorCodes)}] Metrics=[{string.Join(", ", metrics)}]";
+    }
+
     public sealed record MeshRegressionCase(
         string Name,
         SectionGeometry Section,
@@ -252,21 +279,35 @@ public sealed class MeshRegressionTests
 
     public sealed record MeshOverridesValue(
         int? TargetSurfacePointsPerBody,
+        int? MaximumBackgroundIntervalsPerAxis,
         double? FirstLayerHeight,
         double? LayerGrowthFactor,
         int? WallLayerCount,
         double? WakeLengthInReferenceChords,
-        double? FarfieldRadiusInReferenceChords)
+        double? WakeHalfWidthInReferenceChords,
+        double? WakeTargetCellSizeInReferenceChords,
+        double? FarfieldRadiusInReferenceChords,
+        double? NearBodyRefinementBandThicknessInReferenceChords,
+        double? NearBodyTargetCellSizeInReferenceChords,
+        double? LeadingEdgeRefinementRadiusInReferenceChords,
+        double? TrailingEdgeRefinementRadiusInReferenceChords)
     {
         public MeshGenerationOverrides ToOverrides()
         {
             return new MeshGenerationOverrides(
-                TargetSurfacePointsPerBody,
-                FirstLayerHeight,
-                LayerGrowthFactor,
-                WallLayerCount,
-                WakeLengthInReferenceChords,
-                FarfieldRadiusInReferenceChords);
+                TargetSurfacePointsPerBody: TargetSurfacePointsPerBody,
+                MaximumBackgroundIntervalsPerAxis: MaximumBackgroundIntervalsPerAxis,
+                FirstLayerHeight: FirstLayerHeight,
+                LayerGrowthFactor: LayerGrowthFactor,
+                WallLayerCount: WallLayerCount,
+                WakeLengthInReferenceChords: WakeLengthInReferenceChords,
+                WakeHalfWidthInReferenceChords: WakeHalfWidthInReferenceChords,
+                WakeTargetCellSizeInReferenceChords: WakeTargetCellSizeInReferenceChords,
+                FarfieldRadiusInReferenceChords: FarfieldRadiusInReferenceChords,
+                NearBodyRefinementBandThicknessInReferenceChords: NearBodyRefinementBandThicknessInReferenceChords,
+                NearBodyTargetCellSizeInReferenceChords: NearBodyTargetCellSizeInReferenceChords,
+                LeadingEdgeRefinementRadiusInReferenceChords: LeadingEdgeRefinementRadiusInReferenceChords,
+                TrailingEdgeRefinementRadiusInReferenceChords: TrailingEdgeRefinementRadiusInReferenceChords);
         }
     }
 

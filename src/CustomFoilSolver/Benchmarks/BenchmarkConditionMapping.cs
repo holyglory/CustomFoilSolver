@@ -16,7 +16,13 @@ public sealed record BenchmarkConditionMapping(
     BenchmarkSpeedPolicy SpeedPolicy,
     double? ExplicitSpeedMetersPerSecond,
     string MeshPresetRationale,
-    string Notes)
+    string Notes,
+    double? StaticPressurePascal = null,
+    double? StaticTemperatureKelvin = null,
+    double? DensityKilogramsPerCubicMeter = null,
+    double? DynamicViscosityPascalSeconds = null,
+    double? SpeedOfSoundMetersPerSecond = null,
+    string? RuntimeMediumProvenance = null)
 {
     public double PublishedMachNumber { get; } = PublishedMachNumber > 0.0 && double.IsFinite(PublishedMachNumber)
         ? PublishedMachNumber
@@ -46,36 +52,105 @@ public sealed record BenchmarkConditionMapping(
         ? throw new ArgumentException("Condition mapping notes are required.", nameof(Notes))
         : Notes;
 
+    public double? StaticPressurePascal { get; } = ValidateOptionalPositive(StaticPressurePascal, nameof(StaticPressurePascal));
+
+    public double? StaticTemperatureKelvin { get; } = ValidateOptionalPositive(StaticTemperatureKelvin, nameof(StaticTemperatureKelvin));
+
+    public double? DensityKilogramsPerCubicMeter { get; } = ValidateOptionalPositive(DensityKilogramsPerCubicMeter, nameof(DensityKilogramsPerCubicMeter));
+
+    public double? DynamicViscosityPascalSeconds { get; } = ValidateOptionalPositive(DynamicViscosityPascalSeconds, nameof(DynamicViscosityPascalSeconds));
+
+    public double? SpeedOfSoundMetersPerSecond { get; } = ValidateOptionalPositive(SpeedOfSoundMetersPerSecond, nameof(SpeedOfSoundMetersPerSecond));
+
+    public string? RuntimeMediumProvenance { get; } = string.IsNullOrWhiteSpace(RuntimeMediumProvenance)
+        ? null
+        : RuntimeMediumProvenance;
+
     public BenchmarkResolvedConditions Resolve(WorkingMediumDefinition medium)
+    {
+        return ResolveRuntimeState(medium).Conditions;
+    }
+
+    public BenchmarkResolvedRuntimeState ResolveRuntimeState(WorkingMediumDefinition medium)
     {
         ArgumentNullException.ThrowIfNull(medium);
 
+        var density = DensityKilogramsPerCubicMeter
+            ?? medium.ThermodynamicState?.DensityKilogramsPerCubicMeter
+            ?? medium.DensityKilogramsPerCubicMeter;
+        var dynamicViscosity = DynamicViscosityPascalSeconds
+            ?? medium.ThermodynamicState?.DynamicViscosityPascalSeconds
+            ?? medium.DynamicViscosityPascalSeconds;
+        var speedOfSound = SpeedOfSoundMetersPerSecond
+            ?? medium.ThermodynamicState?.SpeedOfSoundMetersPerSecond
+            ?? medium.ReferenceSpeedOfSoundMetersPerSecond;
+        var provenance = RuntimeMediumProvenance
+            ?? medium.ThermodynamicState?.Provenance
+            ?? medium.PropertyProvenance;
+        var resolvedState = new WorkingMediumThermodynamicState(
+            StaticPressurePascal,
+            StaticTemperatureKelvin,
+            density,
+            dynamicViscosity,
+            speedOfSound,
+            PublishedReynoldsNumber,
+            PublishedMachNumber,
+            provenance);
+        var resolvedMedium = medium.ResolveReferenceState(
+            density,
+            dynamicViscosity,
+            speedOfSound,
+            resolvedState,
+            provenance);
         var speed = SpeedPolicy switch
         {
-            BenchmarkSpeedPolicy.MatchMach => PublishedMachNumber * medium.ReferenceSpeedOfSoundMetersPerSecond,
+            BenchmarkSpeedPolicy.MatchMach => PublishedMachNumber * speedOfSound,
             BenchmarkSpeedPolicy.MatchReynolds => PublishedReynoldsNumber
-                * medium.DynamicViscosityPascalSeconds
-                / (medium.DensityKilogramsPerCubicMeter * RuntimeReferenceChordMeters),
+                * dynamicViscosity
+                / (density * RuntimeReferenceChordMeters),
             BenchmarkSpeedPolicy.ExplicitSpeed => ExplicitSpeedMetersPerSecond
                 ?? throw new InvalidOperationException("Explicit speed policy requires an explicit speed."),
             _ => throw new NotSupportedException($"Unsupported benchmark speed policy '{SpeedPolicy}'."),
         };
-
-        var achievedMach = speed / medium.ReferenceSpeedOfSoundMetersPerSecond;
-        var achievedReynolds = medium.DensityKilogramsPerCubicMeter
+        var achievedMach = speed / speedOfSound;
+        var achievedReynolds = density
             * speed
             * RuntimeReferenceChordMeters
-            / medium.DynamicViscosityPascalSeconds;
+            / dynamicViscosity;
 
-        return new BenchmarkResolvedConditions(
-            speed,
-            achievedMach,
-            achievedReynolds,
-            RuntimeReferenceChordMeters,
-            PublishedMachNumber,
-            PublishedReynoldsNumber,
-            SpeedPolicy);
+        return new BenchmarkResolvedRuntimeState(
+            resolvedMedium,
+            new BenchmarkResolvedConditions(
+                speed,
+                achievedMach,
+                achievedReynolds,
+                RuntimeReferenceChordMeters,
+                PublishedMachNumber,
+                PublishedReynoldsNumber,
+                density,
+                dynamicViscosity,
+                speedOfSound,
+                StaticPressurePascal,
+                StaticTemperatureKelvin,
+                provenance,
+                SpeedPolicy));
     }
+
+    private static double? ValidateOptionalPositive(double? value, string paramName)
+    {
+        return value is null || (value.Value > 0.0 && double.IsFinite(value.Value))
+            ? value
+            : throw new ArgumentOutOfRangeException(paramName, "Optional tunnel-state properties must be finite and positive when present.");
+    }
+}
+
+public sealed record BenchmarkResolvedRuntimeState(
+    WorkingMediumDefinition Medium,
+    BenchmarkResolvedConditions Conditions)
+{
+    public WorkingMediumDefinition Medium { get; } = Medium ?? throw new ArgumentNullException(nameof(Medium));
+
+    public BenchmarkResolvedConditions Conditions { get; } = Conditions ?? throw new ArgumentNullException(nameof(Conditions));
 }
 
 public sealed record BenchmarkResolvedConditions(
@@ -85,6 +160,12 @@ public sealed record BenchmarkResolvedConditions(
     double ReferenceChordMeters,
     double PublishedMachNumber,
     double PublishedReynoldsNumber,
+    double DensityKilogramsPerCubicMeter,
+    double DynamicViscosityPascalSeconds,
+    double SpeedOfSoundMetersPerSecond,
+    double? StaticPressurePascal,
+    double? StaticTemperatureKelvin,
+    string MediumPropertyProvenance,
     BenchmarkSpeedPolicy SpeedPolicy)
 {
     public double SpeedMetersPerSecond { get; } = SpeedMetersPerSecond > 0.0 && double.IsFinite(SpeedMetersPerSecond)
@@ -110,6 +191,30 @@ public sealed record BenchmarkResolvedConditions(
     public double PublishedReynoldsNumber { get; } = PublishedReynoldsNumber > 0.0 && double.IsFinite(PublishedReynoldsNumber)
         ? PublishedReynoldsNumber
         : throw new ArgumentOutOfRangeException(nameof(PublishedReynoldsNumber), "Published Reynolds number must be finite and positive.");
+
+    public double DensityKilogramsPerCubicMeter { get; } = DensityKilogramsPerCubicMeter > 0.0 && double.IsFinite(DensityKilogramsPerCubicMeter)
+        ? DensityKilogramsPerCubicMeter
+        : throw new ArgumentOutOfRangeException(nameof(DensityKilogramsPerCubicMeter), "Resolved density must be finite and positive.");
+
+    public double DynamicViscosityPascalSeconds { get; } = DynamicViscosityPascalSeconds > 0.0 && double.IsFinite(DynamicViscosityPascalSeconds)
+        ? DynamicViscosityPascalSeconds
+        : throw new ArgumentOutOfRangeException(nameof(DynamicViscosityPascalSeconds), "Resolved viscosity must be finite and positive.");
+
+    public double SpeedOfSoundMetersPerSecond { get; } = SpeedOfSoundMetersPerSecond > 0.0 && double.IsFinite(SpeedOfSoundMetersPerSecond)
+        ? SpeedOfSoundMetersPerSecond
+        : throw new ArgumentOutOfRangeException(nameof(SpeedOfSoundMetersPerSecond), "Resolved speed of sound must be finite and positive.");
+
+    public double? StaticPressurePascal { get; } = StaticPressurePascal is null || (StaticPressurePascal.Value > 0.0 && double.IsFinite(StaticPressurePascal.Value))
+        ? StaticPressurePascal
+        : throw new ArgumentOutOfRangeException(nameof(StaticPressurePascal), "Resolved static pressure must be finite and positive when present.");
+
+    public double? StaticTemperatureKelvin { get; } = StaticTemperatureKelvin is null || (StaticTemperatureKelvin.Value > 0.0 && double.IsFinite(StaticTemperatureKelvin.Value))
+        ? StaticTemperatureKelvin
+        : throw new ArgumentOutOfRangeException(nameof(StaticTemperatureKelvin), "Resolved static temperature must be finite and positive when present.");
+
+    public string MediumPropertyProvenance { get; } = string.IsNullOrWhiteSpace(MediumPropertyProvenance)
+        ? throw new ArgumentException("Medium property provenance is required.", nameof(MediumPropertyProvenance))
+        : MediumPropertyProvenance;
 
     public BenchmarkSpeedPolicy SpeedPolicy { get; } = Enum.IsDefined(SpeedPolicy)
         ? SpeedPolicy

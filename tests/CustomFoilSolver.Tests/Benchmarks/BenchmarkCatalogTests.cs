@@ -91,6 +91,8 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(singleElementCase.ConditionMapping.RuntimeReferenceChordMeters, singleRequest.Geometry.PhysicalReferenceChord, 12);
         Assert.Single(singleRequest.Geometry.Elements);
         Assert.Equal(WorkingMediumPreset.Air, singleRequest.Medium.Preset);
+        Assert.NotNull(singleRequest.Medium.ThermodynamicState);
+        Assert.False(string.IsNullOrWhiteSpace(singleRequest.Medium.PropertyProvenance));
         Assert.Equal(singleConditions.SpeedMetersPerSecond, singleRequest.Freestream.SpeedMetersPerSecond, 12);
         Assert.Equal(4.06, singleRequest.Freestream.AngleOfAttackDegrees, 12);
         Assert.Equal(singleElementCase.ModelKind, singleRequest.ModelKind);
@@ -124,6 +126,26 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(multiElementCase.ConditionMapping.RuntimeReferenceChordMeters, multiRequest.Geometry.PhysicalReferenceChord, 12);
         Assert.Equal(300, multiRequest.MeshOverrides!.TargetSurfacePointsPerBody);
         Assert.Equal(0.28, multiRequest.SolverOptions!.RelaxationFactor!.Value, 12);
+    }
+
+    [Fact]
+    public void CreateSingleCaseRequest_builds_uiuc_validation_case_from_embedded_geometry_fixture()
+    {
+        var catalog = new BenchmarkCatalog();
+
+        var benchmarkCase = catalog.GetCase("uiuc-clarkyb-re200k");
+        var request = catalog.CreateSingleCaseRequest(benchmarkCase, -1.57);
+
+        Assert.NotNull(benchmarkCase.CandidateTuning.MeshOverrides);
+        Assert.Equal(260, benchmarkCase.CandidateTuning.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Single(request.Geometry.Elements);
+        Assert.Equal("Clark Y", request.Geometry.SectionName);
+        Assert.Equal("main", request.Geometry.Elements[0].ElementId);
+        Assert.Equal("clarky.dat", request.Geometry.Elements[0].SourceName);
+        Assert.NotNull(request.MeshOverrides);
+        Assert.Equal(260, request.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.NotNull(request.MeshOperatingPointHint);
+        Assert.Contains("Clark Y", benchmarkCase.DisplayName, StringComparison.Ordinal);
     }
 
     [Fact]

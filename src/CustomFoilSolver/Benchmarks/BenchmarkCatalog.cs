@@ -151,8 +151,10 @@ public sealed class BenchmarkCatalog
         }
 
         var geometryRequest = CreateGeometryRequest(benchmarkCase);
-        var medium = WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset);
-        var resolvedConditions = benchmarkCase.ConditionMapping.Resolve(medium);
+        var resolvedRuntimeState = benchmarkCase.ConditionMapping.ResolveRuntimeState(
+            WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset));
+        var medium = resolvedRuntimeState.Medium;
+        var resolvedConditions = resolvedRuntimeState.Conditions;
         var effectiveMeshOverrides = MergeMeshOverrides(benchmarkCase.CandidateTuning.MeshOverrides, meshOverrides);
         var effectiveOperatingPointHint = meshOperatingPointHint ?? benchmarkCase.CandidateTuning.MeshOperatingPointHint;
 
@@ -280,9 +282,18 @@ public sealed class BenchmarkCatalog
     private static Stream OpenResource(string resourceSuffix)
     {
         var assembly = typeof(BenchmarkCatalog).Assembly;
-        var resourceName = assembly
-            .GetManifestResourceNames()
+        var resourceNames = assembly.GetManifestResourceNames();
+        var resourceName = resourceNames
             .SingleOrDefault(name => name.EndsWith(resourceSuffix, StringComparison.Ordinal));
+
+        if (resourceName is null && resourceSuffix.Contains('-', StringComparison.Ordinal))
+        {
+            // External fixture paths can contain hyphenated folder names while MSBuild may normalize
+            // those intermediate segments to underscores in the manifest resource name.
+            var alternateSuffix = resourceSuffix.Replace('-', '_');
+            resourceName = resourceNames
+                .SingleOrDefault(name => name.EndsWith(alternateSuffix, StringComparison.Ordinal));
+        }
 
         return resourceName is null
             ? throw new InvalidOperationException($"Embedded benchmark resource '{resourceSuffix}' was not found in assembly '{assembly.GetName().Name}'.")
@@ -434,12 +445,19 @@ public sealed class BenchmarkCatalog
         }
 
         return new MeshGenerationOverrides(
-            overrides.TargetSurfacePointsPerBody ?? baseline.TargetSurfacePointsPerBody,
-            overrides.FirstLayerHeight ?? baseline.FirstLayerHeight,
-            overrides.LayerGrowthFactor ?? baseline.LayerGrowthFactor,
-            overrides.WallLayerCount ?? baseline.WallLayerCount,
-            overrides.WakeLengthInReferenceChords ?? baseline.WakeLengthInReferenceChords,
-            overrides.FarfieldRadiusInReferenceChords ?? baseline.FarfieldRadiusInReferenceChords);
+            TargetSurfacePointsPerBody: overrides.TargetSurfacePointsPerBody ?? baseline.TargetSurfacePointsPerBody,
+            MaximumBackgroundIntervalsPerAxis: overrides.MaximumBackgroundIntervalsPerAxis ?? baseline.MaximumBackgroundIntervalsPerAxis,
+            FirstLayerHeight: overrides.FirstLayerHeight ?? baseline.FirstLayerHeight,
+            LayerGrowthFactor: overrides.LayerGrowthFactor ?? baseline.LayerGrowthFactor,
+            WallLayerCount: overrides.WallLayerCount ?? baseline.WallLayerCount,
+            WakeLengthInReferenceChords: overrides.WakeLengthInReferenceChords ?? baseline.WakeLengthInReferenceChords,
+            WakeHalfWidthInReferenceChords: overrides.WakeHalfWidthInReferenceChords ?? baseline.WakeHalfWidthInReferenceChords,
+            WakeTargetCellSizeInReferenceChords: overrides.WakeTargetCellSizeInReferenceChords ?? baseline.WakeTargetCellSizeInReferenceChords,
+            FarfieldRadiusInReferenceChords: overrides.FarfieldRadiusInReferenceChords ?? baseline.FarfieldRadiusInReferenceChords,
+            NearBodyRefinementBandThicknessInReferenceChords: overrides.NearBodyRefinementBandThicknessInReferenceChords ?? baseline.NearBodyRefinementBandThicknessInReferenceChords,
+            NearBodyTargetCellSizeInReferenceChords: overrides.NearBodyTargetCellSizeInReferenceChords ?? baseline.NearBodyTargetCellSizeInReferenceChords,
+            LeadingEdgeRefinementRadiusInReferenceChords: overrides.LeadingEdgeRefinementRadiusInReferenceChords ?? baseline.LeadingEdgeRefinementRadiusInReferenceChords,
+            TrailingEdgeRefinementRadiusInReferenceChords: overrides.TrailingEdgeRefinementRadiusInReferenceChords ?? baseline.TrailingEdgeRefinementRadiusInReferenceChords);
     }
 
     private static MeshGenerationOverrides ScaleConvergenceMeshOverrides(
@@ -505,30 +523,52 @@ public sealed class BenchmarkCatalog
     {
         ArgumentNullException.ThrowIfNull(benchmarkCase);
 
-        return string.Join(
-            "|",
-            "benchmark-case-v2",
+        var usesExtendedConditionFingerprint =
+            benchmarkCase.ConditionMapping.StaticPressurePascal is not null
+            || benchmarkCase.ConditionMapping.StaticTemperatureKelvin is not null
+            || benchmarkCase.ConditionMapping.DensityKilogramsPerCubicMeter is not null
+            || benchmarkCase.ConditionMapping.DynamicViscosityPascalSeconds is not null
+            || benchmarkCase.ConditionMapping.SpeedOfSoundMetersPerSecond is not null
+            || benchmarkCase.ConditionMapping.RuntimeMediumProvenance is not null;
+
+        var parts = new List<string>
+        {
+            usesExtendedConditionFingerprint ? "benchmark-case-v3" : "benchmark-case-v2",
             benchmarkCase.CaseId,
             benchmarkCase.GeometryCase,
-            benchmarkCase.MeshPreset,
-            benchmarkCase.MediumPreset,
-            benchmarkCase.ModelKind,
+            benchmarkCase.MeshPreset.ToString(),
+            benchmarkCase.MediumPreset.ToString(),
+            benchmarkCase.ModelKind.ToString(),
             benchmarkCase.ReferenceDataPath,
-            benchmarkCase.ReferenceSource.Kind,
+            benchmarkCase.ReferenceSource.Kind.ToString(),
             benchmarkCase.ReferenceSource.SourceId,
-            benchmarkCase.ConditionMapping.SpeedPolicy,
+            benchmarkCase.ConditionMapping.SpeedPolicy.ToString(),
             BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.ConditionMapping.PublishedMachNumber),
             BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.ConditionMapping.PublishedReynoldsNumber),
             BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.ConditionMapping.RuntimeReferenceChordMeters),
-            string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)),
-            benchmarkCase.IterationCap.ToString(),
-            CreateCandidateTuningFingerprint(benchmarkCase),
-            benchmarkCase.GateMode.ToString(),
-            benchmarkCase.GatePolicy.ReasonCode.ToString(),
-            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.LiftAbs),
-            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.DragAbs),
-            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.CxAbs),
-            BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.CyAbs));
+        };
+
+        if (usesExtendedConditionFingerprint)
+        {
+            parts.Add(FormatNullableDouble(benchmarkCase.ConditionMapping.StaticPressurePascal));
+            parts.Add(FormatNullableDouble(benchmarkCase.ConditionMapping.StaticTemperatureKelvin));
+            parts.Add(FormatNullableDouble(benchmarkCase.ConditionMapping.DensityKilogramsPerCubicMeter));
+            parts.Add(FormatNullableDouble(benchmarkCase.ConditionMapping.DynamicViscosityPascalSeconds));
+            parts.Add(FormatNullableDouble(benchmarkCase.ConditionMapping.SpeedOfSoundMetersPerSecond));
+            parts.Add(benchmarkCase.ConditionMapping.RuntimeMediumProvenance ?? "null");
+        }
+
+        parts.Add(string.Join(",", benchmarkCase.AnglesOfAttackDegrees.Select(BenchmarkConvergenceFingerprint.FormatDouble)));
+        parts.Add(benchmarkCase.IterationCap.ToString());
+        parts.Add(CreateCandidateTuningFingerprint(benchmarkCase));
+        parts.Add(benchmarkCase.GateMode.ToString());
+        parts.Add(benchmarkCase.GatePolicy.ReasonCode.ToString());
+        parts.Add(BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.LiftAbs));
+        parts.Add(BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.DragAbs));
+        parts.Add(BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.CxAbs));
+        parts.Add(BenchmarkConvergenceFingerprint.FormatDouble(benchmarkCase.Tolerances.CyAbs));
+
+        return string.Join("|", parts);
     }
 
     internal static string CreateFamilyFingerprint(BenchmarkCaseDefinition benchmarkCase)

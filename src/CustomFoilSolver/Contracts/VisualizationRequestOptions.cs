@@ -37,8 +37,8 @@ public sealed record VisualizationRequestOptions(
             Preset,
             ColumnCountOverride ?? defaultColumns,
             RowCountOverride ?? defaultRows,
-            ArtifactStyleId: "SampledSvgHeatmapV1",
-            ArtifactHonestyNote: "The shipped visualization path uses sampled-grid SVG heatmaps and review plots. It is deterministic and useful for inspection, but it is not yet a final contour-grade rendering system.",
+            ArtifactStyleId: "BodyAwareDualViewportSvgV2",
+            ArtifactHonestyNote: "The shipped visualization path uses deterministic sampled-grid SVG views with explicit body outlines and a near-body panel. It is much more reviewable than the earlier heatmap-only path, but it is not yet a final contour-grade rendering system.",
             OverridesApplied: ColumnCountOverride is not null || RowCountOverride is not null);
     }
 }

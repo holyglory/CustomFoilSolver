@@ -10,17 +10,29 @@
       "singleElementSourceName": "naca0012-comments.dat",
       "expected": {
         "accepted": true,
-        "elementIds": [ "main" ],
-        "normalizationEventCodes": [ "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE" ],
-        "normalizationEventElementIds": [ "main" ],
+        "elementIds": [
+          "main"
+        ],
+        "normalizationEventCodes": [
+          "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE"
+        ],
+        "normalizationEventElementIds": [
+          "main"
+        ],
         "referenceChord": 2.0,
         "referenceArea": 2.0,
         "chordSource": "ExplicitPhysicalChord",
         "features": [
           {
             "elementId": "main",
-            "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 2.0, "y": 0.0 },
+            "leadingEdge": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 2.0,
+              "y": 0.0
+            },
             "span": 2.0
           }
         ]
@@ -34,7 +46,10 @@
       "physicalReferenceChord": 2.5,
       "expected": {
         "accepted": true,
-        "elementIds": [ "main", "flap" ],
+        "elementIds": [
+          "main",
+          "flap"
+        ],
         "normalizationEventCodes": [],
         "normalizationEventElementIds": [],
         "referenceChord": 2.5,
@@ -43,14 +58,26 @@
         "features": [
           {
             "elementId": "main",
-            "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 1.25, "y": 0.0 },
+            "leadingEdge": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 1.25,
+              "y": 0.0
+            },
             "span": 1.25
           },
           {
             "elementId": "flap",
-            "leadingEdge": { "x": 2.0, "y": 0.0125 },
-            "trailingEdgeMidpoint": { "x": 2.5, "y": -0.025 },
+            "leadingEdge": {
+              "x": 2.0,
+              "y": 0.0125
+            },
+            "trailingEdgeMidpoint": {
+              "x": 2.5,
+              "y": -0.025
+            },
             "span": 0.5
           }
         ]
@@ -66,17 +93,31 @@
       "singleElementSourceName": "naca0012-near-duplicate.dat",
       "expected": {
         "accepted": true,
-        "elementIds": [ "main" ],
-        "normalizationEventCodes": [ "GEOM_NORMALIZE_DUPLICATE_POINT", "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE" ],
-        "normalizationEventElementIds": [ "main", "main" ],
+        "elementIds": [
+          "main"
+        ],
+        "normalizationEventCodes": [
+          "GEOM_NORMALIZE_DUPLICATE_POINT",
+          "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE"
+        ],
+        "normalizationEventElementIds": [
+          "main",
+          "main"
+        ],
         "referenceChord": 2.0,
         "referenceArea": 2.0,
         "chordSource": "ExplicitPhysicalChord",
         "features": [
           {
             "elementId": "main",
-            "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 2.0, "y": 0.0 },
+            "leadingEdge": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 2.0,
+              "y": 0.0
+            },
             "span": 2.0
           }
         ]
@@ -90,23 +131,44 @@
       "physicalReferenceChord": 2.5,
       "expected": {
         "accepted": true,
-        "elementIds": [ "main", "flap" ],
-        "normalizationEventCodes": [ "GEOM_NORMALIZE_DUPLICATE_POINT", "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE" ],
-        "normalizationEventElementIds": [ "flap", "flap" ],
+        "elementIds": [
+          "main",
+          "flap"
+        ],
+        "normalizationEventCodes": [
+          "GEOM_NORMALIZE_DUPLICATE_POINT",
+          "GEOM_NORMALIZE_DUPLICATE_TRAILING_EDGE"
+        ],
+        "normalizationEventElementIds": [
+          "flap",
+          "flap"
+        ],
         "referenceChord": 2.5,
         "referenceArea": 2.5,
         "chordSource": "ExplicitSectionReferenceChord",
         "features": [
           {
             "elementId": "main",
-            "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 1.25, "y": 0.0 },
+            "leadingEdge": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 1.25,
+              "y": 0.0
+            },
             "span": 1.25
           },
           {
             "elementId": "flap",
-            "leadingEdge": { "x": 2.0, "y": 0.0125 },
-            "trailingEdgeMidpoint": { "x": 2.5, "y": -0.025 },
+            "leadingEdge": {
+              "x": 2.0,
+              "y": 0.0125
+            },
+            "trailingEdgeMidpoint": {
+              "x": 2.5,
+              "y": -0.025
+            },
             "span": 0.5
           }
         ]
@@ -115,14 +177,16 @@
     {
       "name": "uiuc-clarky",
       "kind": "single-dat",
-      "path": "Geometry/Corpus/uiuc-clarky.dat",
+      "path": "Geometry/Corpus/uiuc-validation/clarky.dat",
       "sectionName": "Clark Y",
       "physicalReferenceChord": 1.0,
       "singleElementId": "main",
-      "singleElementSourceName": "uiuc-clarky.dat",
+      "singleElementSourceName": "clarky.dat",
       "expected": {
         "accepted": true,
-        "elementIds": [ "main" ],
+        "elementIds": [
+          "main"
+        ],
         "normalizationEventCodes": [],
         "normalizationEventElementIds": [],
         "referenceChord": 1.0,
@@ -131,8 +195,14 @@
         "features": [
           {
             "elementId": "main",
-            "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 1.0, "y": 0.0 },
+            "leadingEdge": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 1.0,
+              "y": 0.0
+            },
             "span": 1.0
           }
         ]
@@ -146,7 +216,11 @@
       "physicalReferenceChord": 1.0,
       "expected": {
         "accepted": true,
-        "elementIds": [ "slat", "main", "flap" ],
+        "elementIds": [
+          "slat",
+          "main",
+          "flap"
+        ],
         "normalizationEventCodes": [],
         "normalizationEventElementIds": [],
         "referenceChord": 1.0,
@@ -155,20 +229,38 @@
         "features": [
           {
             "elementId": "slat",
-            "leadingEdge": { "x": 0.0, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 0.09375, "y": 0.0 },
+            "leadingEdge": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 0.09375,
+              "y": 0.0
+            },
             "span": 0.09375
           },
           {
             "elementId": "main",
-            "leadingEdge": { "x": 0.46875, "y": 0.0 },
-            "trailingEdgeMidpoint": { "x": 0.78125, "y": 0.0 },
+            "leadingEdge": {
+              "x": 0.46875,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 0.78125,
+              "y": 0.0
+            },
             "span": 0.3125
           },
           {
             "elementId": "flap",
-            "leadingEdge": { "x": 0.875, "y": -0.015625 },
-            "trailingEdgeMidpoint": { "x": 1.0, "y": -0.015625 },
+            "leadingEdge": {
+              "x": 0.875,
+              "y": -0.015625
+            },
+            "trailingEdgeMidpoint": {
+              "x": 1.0,
+              "y": -0.015625
+            },
             "span": 0.125
           }
         ]
@@ -184,7 +276,9 @@
       "singleElementSourceName": "bow-tie.dat",
       "expected": {
         "accepted": false,
-        "diagnosticCodes": [ "GEOM_TOPOLOGY_SELF_INTERSECTION" ],
+        "diagnosticCodes": [
+          "GEOM_TOPOLOGY_SELF_INTERSECTION"
+        ],
         "referenceChord": 0.0,
         "referenceArea": 0.0,
         "chordSource": ""
@@ -198,7 +292,9 @@
       "physicalReferenceChord": 1.0,
       "expected": {
         "accepted": false,
-        "diagnosticCodes": [ "GEOM_MULTI_ELEMENT_OVERLAP" ],
+        "diagnosticCodes": [
+          "GEOM_MULTI_ELEMENT_OVERLAP"
+        ],
         "referenceChord": 0.0,
         "referenceArea": 0.0,
         "chordSource": ""
@@ -212,11 +308,94 @@
       "physicalReferenceChord": 1.0,
       "expected": {
         "accepted": false,
-        "diagnosticCodes": [ "GEOM_MULTI_GAP_BELOW_TOLERANCE" ],
+        "diagnosticCodes": [
+          "GEOM_MULTI_GAP_BELOW_TOLERANCE"
+        ],
         "referenceChord": 0.0,
         "referenceArea": 0.0,
         "chordSource": ""
       }
+    },
+    {
+      "name": "uiuc-e231",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/e231.dat",
+      "sectionName": "Eppler 231",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "e231.dat"
+    },
+    {
+      "name": "uiuc-e374",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/e374.dat",
+      "sectionName": "Eppler 374 B",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "e374.dat"
+    },
+    {
+      "name": "uiuc-e387",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/e387.dat",
+      "sectionName": "Eppler 387 C",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "e387.dat"
+    },
+    {
+      "name": "uiuc-naca2414",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/n2414.dat",
+      "sectionName": "NACA 2414",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "n2414.dat"
+    },
+    {
+      "name": "uiuc-naca2415",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/n2415.dat",
+      "sectionName": "NACA 2415",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "n2415.dat"
+    },
+    {
+      "name": "uiuc-s1210",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/s1210.dat",
+      "sectionName": "Selig S1210",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "s1210.dat"
+    },
+    {
+      "name": "uiuc-s1223",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/s1223.dat",
+      "sectionName": "Selig S1223",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "s1223.dat"
+    },
+    {
+      "name": "uiuc-sd7037",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/sd7037.dat",
+      "sectionName": "SD7037B",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "sd7037.dat"
+    },
+    {
+      "name": "uiuc-sd8000",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/uiuc-validation/sd8000.dat",
+      "sectionName": "SD8000",
+      "physicalReferenceChord": 1.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "sd8000.dat"
     }
   ]
 }

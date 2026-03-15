@@ -1,1 +1,0 @@
-- `dotnet test tests/CustomFoilSolver.Numerics.Tests/CustomFoilSolver.Numerics.Tests.csproj` is not fully green after 05-03 due unrelated benchmark-lane instability in `tests/CustomFoilSolver.Numerics.Tests/Validation/ValidationBenchmarkBenchTests.cs` and post-run `testhost` hang/crash behavior. Scoped 05-03 solver and outcome contract tests pass.

@@ -30,8 +30,10 @@ public sealed class BenchmarkConvergenceRunner
         var study = catalog.GetConvergenceStudy(caseId);
         var benchmarkCase = study.BenchmarkCase;
         var referenceData = catalog.LoadReferenceData(benchmarkCase);
-        var medium = WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset);
-        var conditions = benchmarkCase.ConditionMapping.Resolve(medium);
+        var resolvedRuntimeState = benchmarkCase.ConditionMapping.ResolveRuntimeState(
+            WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset));
+        var medium = resolvedRuntimeState.Medium;
+        var conditions = resolvedRuntimeState.Conditions;
         var levels = new List<BenchmarkConvergenceLevelResult>(study.Levels.Count);
 
         foreach (var level in study.Levels.OrderBy(level => level.RefinementRank))

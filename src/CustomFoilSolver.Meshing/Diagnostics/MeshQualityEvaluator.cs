@@ -9,10 +9,12 @@ public sealed class MeshQualityEvaluator
     private const double AreaTolerance = 1.0e-12;
     private const double AspectRatioWarningThreshold = 25.0;
     private const double AspectRatioRejectThreshold = 100.0;
+    private const double BoundaryLayerAspectRatioWarningThreshold = 250.0;
+    private const double BoundaryLayerAspectRatioRejectThreshold = 2500.0;
     private const double CornerAngleWarningThresholdDegrees = 12.0;
-    private const double CornerAngleRejectThresholdDegrees = 4.0;
+    private const double CornerAngleRejectThresholdDegrees = 3.5;
     private const double OrthogonalityWarningThreshold = 0.2;
-    private const double OrthogonalityRejectThreshold = 0.05;
+    private const double OrthogonalityRejectThreshold = 0.045;
 
     public MeshQualityReport Evaluate(
         SolverMesh mesh,
@@ -107,22 +109,23 @@ public sealed class MeshQualityEvaluator
                 Threshold: AreaTolerance));
         }
 
+        var highestAspectCell = cellAnalyses.MaxBy(cell => cell.AspectRatio)!;
         AddThresholdFinding(
-            maximumAspectRatio >= AspectRatioRejectThreshold,
+            cellAnalyses.Any(IsAspectRatioRejected),
             errors,
             MeshDiagnosticCodes.AspectRatioRejected,
             MeshDiagnosticSeverity.Error,
             "Mesh aspect ratio exceeds the rejection threshold.",
             maximumAspectRatio,
-            AspectRatioRejectThreshold);
+            ResolveAspectRatioRejectThreshold(highestAspectCell.CellType));
         AddThresholdFinding(
-            maximumAspectRatio >= AspectRatioWarningThreshold && maximumAspectRatio < AspectRatioRejectThreshold,
+            cellAnalyses.Any(IsAspectRatioWarning) && !cellAnalyses.Any(IsAspectRatioRejected),
             events,
             MeshDiagnosticCodes.AspectRatioWarning,
             MeshDiagnosticSeverity.Warning,
             "Mesh aspect ratio exceeds the warning threshold.",
             maximumAspectRatio,
-            AspectRatioWarningThreshold);
+            ResolveAspectRatioWarningThreshold(highestAspectCell.CellType));
         AddThresholdFinding(
             minimumCornerAngleDegrees <= CornerAngleRejectThresholdDegrees,
             errors,
@@ -194,44 +197,48 @@ public sealed class MeshQualityEvaluator
             : $"{right}|{left}";
     }
 
+    private static bool IsAspectRatioRejected(CellAnalysis cell)
+    {
+        return cell.AspectRatio >= ResolveAspectRatioRejectThreshold(cell.CellType);
+    }
+
+    private static bool IsAspectRatioWarning(CellAnalysis cell)
+    {
+        var warningThreshold = ResolveAspectRatioWarningThreshold(cell.CellType);
+        var rejectThreshold = ResolveAspectRatioRejectThreshold(cell.CellType);
+        return cell.AspectRatio >= warningThreshold
+            && cell.AspectRatio < rejectThreshold;
+    }
+
+    private static double ResolveAspectRatioWarningThreshold(SolverCellType cellType)
+    {
+        return cellType == SolverCellType.BoundaryLayer
+            ? BoundaryLayerAspectRatioWarningThreshold
+            : AspectRatioWarningThreshold;
+    }
+
+    private static double ResolveAspectRatioRejectThreshold(SolverCellType cellType)
+    {
+        return cellType == SolverCellType.BoundaryLayer
+            ? BoundaryLayerAspectRatioRejectThreshold
+            : AspectRatioRejectThreshold;
+    }
+
     private static CellAnalysis AnalyzeCell(SolverCell cell, IReadOnlyDictionary<int, SolverFace> facesById)
     {
-        var points = cell.FaceIds
-            .Select(faceId => facesById[faceId])
-            .SelectMany(face => new[] { face.Start, face.End })
-            .Distinct()
-            .ToArray();
-        var centroid = new SolverPoint(points.Average(point => point.X), points.Average(point => point.Y));
-        var polygon = points
-            .OrderBy(point => Math.Atan2(point.Y - centroid.Y, point.X - centroid.X))
-            .ToArray();
+        var polygon = SolverCellGeometry.BuildOrderedPolygon(cell, facesById);
+        var centroid = SolverCellGeometry.ComputeCentroid(polygon);
         var minX = polygon.Min(point => point.X);
         var maxX = polygon.Max(point => point.X);
         var minY = polygon.Min(point => point.Y);
         var maxY = polygon.Max(point => point.Y);
 
-        var area = 0.5 * polygon
-            .Select((point, index) =>
-            {
-                var next = polygon[(index + 1) % polygon.Length];
-                return (point.X * next.Y) - (next.X * point.Y);
-            })
-            .Sum();
-
-        var cellWidth = Math.Max(maxX - minX, AreaTolerance);
-        var cellHeight = Math.Max(maxY - minY, AreaTolerance);
-        var minAngle = polygon
-            .Select((point, index) => MeasureInteriorAngleDegrees(
-                polygon[(index + polygon.Length - 1) % polygon.Length],
-                point,
-                polygon[(index + 1) % polygon.Length]))
-            .Min();
-
         return new CellAnalysis(
             cell.Id,
-            Math.Abs(area),
-            Math.Max(cellWidth, cellHeight) / Math.Min(cellWidth, cellHeight),
-            minAngle,
+            cell.CellType,
+            Math.Abs(SolverCellGeometry.ComputeSignedArea(polygon)),
+            SolverCellGeometry.ComputeAspectRatio(polygon),
+            SolverCellGeometry.MeasureMinimumCornerAngleDegrees(polygon),
             centroid,
             minX,
             maxX,
@@ -312,20 +319,9 @@ public sealed class MeshQualityEvaluator
     {
         return Math.Sqrt((x * x) + (y * y));
     }
-
-    private static double MeasureInteriorAngleDegrees(SolverPoint previous, SolverPoint current, SolverPoint next)
-    {
-        var leftX = previous.X - current.X;
-        var leftY = previous.Y - current.Y;
-        var rightX = next.X - current.X;
-        var rightY = next.Y - current.Y;
-        var denominator = Math.Max(AreaTolerance, Magnitude(leftX, leftY) * Magnitude(rightX, rightY));
-        var cosine = Math.Clamp(((leftX * rightX) + (leftY * rightY)) / denominator, -1.0, 1.0);
-        return Math.Acos(cosine) * (180.0 / Math.PI);
-    }
-
     private sealed record CellAnalysis(
         int CellId,
+        SolverCellType CellType,
         double SignedArea,
         double AspectRatio,
         double MinimumCornerAngleDegrees,

@@ -46,9 +46,17 @@ public sealed class SingleCaseVisualizationApiTests
         Assert.True(File.Exists(completed.Artifacts.GridCsvPath));
         Assert.True(File.Exists(completed.Artifacts.SurfaceCsvPath));
         Assert.True(File.Exists(completed.Artifacts.PressureContourPath));
+        Assert.True(File.Exists(completed.Artifacts.PressureContourPngPath));
         Assert.True(File.Exists(completed.Artifacts.SpeedContourPath));
+        Assert.True(File.Exists(completed.Artifacts.SpeedContourPngPath));
+        Assert.True(File.Exists(completed.Artifacts.TurbulenceIntensityContourPath));
+        Assert.True(File.Exists(completed.Artifacts.TurbulenceIntensityContourPngPath));
         Assert.True(File.Exists(completed.Artifacts.CpPlotPath));
         Assert.True(File.Exists(completed.Artifacts.WallShearPlotPath));
+        Assert.NotNull(completed.Artifacts.Review);
+        Assert.True(completed.Artifacts.Review.Passed);
+        Assert.True(completed.Artifacts.Review.BodyVisibilityPassed);
+        Assert.True(completed.Artifacts.Review.NearBodyCoveragePassed);
         Assert.Equal(64, completed.Quality.ColumnCount);
         Assert.Equal(48, completed.Quality.RowCount);
         Assert.Equal(64, completed.Visualization.Grid.ColumnCount);
@@ -56,6 +64,7 @@ public sealed class SingleCaseVisualizationApiTests
         Assert.NotNull(completed.Outputs);
         Assert.Equal(SolveTerminalStatus.Converged, completed.AdvancedDetail.Status);
         Assert.Contains("not yet a final contour-grade", completed.Quality.ArtifactHonestyNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("\"review\":", File.ReadAllText(completed.Artifacts.JsonSummaryPath), StringComparison.OrdinalIgnoreCase);
 
         var standardResult = await solver.RunSingleAsync(request.Solve);
         var standardCompleted = Assert.IsType<SingleCaseSolveResult.Completed>(standardResult);

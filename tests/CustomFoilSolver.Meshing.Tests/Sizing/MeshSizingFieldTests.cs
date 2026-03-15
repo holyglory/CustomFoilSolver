@@ -20,8 +20,11 @@ public sealed class MeshSizingFieldTests
         var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.HighLiftGapAware);
         var overrides = new MeshGenerationOverrides(
             TargetSurfacePointsPerBody: 240,
+            MaximumBackgroundIntervalsPerAxis: 104,
             FirstLayerHeight: 4.0e-6,
             WakeLengthInReferenceChords: 18.0,
+            WakeHalfWidthInReferenceChords: 0.8,
+            WakeTargetCellSizeInReferenceChords: 0.0125,
             FarfieldRadiusInReferenceChords: 28.0);
 
         var first = MeshSizingField.Compose(surfaces, MeshGenerationPreset.HighLiftGapAware, overrides);
@@ -29,13 +32,45 @@ public sealed class MeshSizingFieldTests
 
         Assert.Equal(geometry.ReferenceMetadata!.ReferenceChord, first.SectionReferenceChord, 6);
         Assert.Equal(4.0e-6, first.WallSpacing.FirstLayerHeight, 12);
+        Assert.Equal(104, first.BackgroundIntervalsPerAxis);
         Assert.Equal(18.0 * geometry.ReferenceMetadata.ReferenceChord, first.Wake.Length, 6);
+        Assert.Equal(0.8 * geometry.ReferenceMetadata.ReferenceChord, first.Wake.HalfWidth, 6);
+        Assert.Equal(0.0125 * geometry.ReferenceMetadata.ReferenceChord, first.Wake.StreamwiseCellSize, 9);
+        Assert.Equal(first.Wake.StreamwiseCellSize, first.Wake.CrossStreamCellSize, 12);
         Assert.Equal(28.0 * geometry.ReferenceMetadata.ReferenceChord, first.Farfield.Radius, 6);
         Assert.True(first.BaseCellSize > 0.0);
         Assert.True(first.WallTransition.TargetThickness > first.WallSpacing.FirstLayerHeight);
+        Assert.True(first.Surface.BandThickness > 0.0);
+        Assert.True(first.Surface.SurfaceCellSize < first.BaseCellSize);
+        Assert.True(first.Surface.LeadingEdgeCellSize < first.Surface.SurfaceCellSize);
+        Assert.True(first.Surface.TrailingEdgeCellSize < first.BaseCellSize);
         Assert.Contains("WakeLengthInReferenceChords=18", first.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Contains("WakeHalfWidthInReferenceChords=0.8", first.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Contains("WakeTargetCellSizeInReferenceChords=0.0125", first.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Contains("MaximumBackgroundIntervalsPerAxis=104", first.Recipe.OverrideSummary, StringComparison.Ordinal);
         Assert.Equal(first, second);
         Assert.Equal(first.DeterministicSignature, second.DeterministicSignature);
+    }
+
+    [Fact]
+    public void Compose_allows_explicit_near_body_and_feature_refinement_overrides()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.SolverDefault);
+        var overrides = new MeshGenerationOverrides(
+            NearBodyRefinementBandThicknessInReferenceChords: 0.18,
+            NearBodyTargetCellSizeInReferenceChords: 0.0075,
+            LeadingEdgeRefinementRadiusInReferenceChords: 0.06,
+            TrailingEdgeRefinementRadiusInReferenceChords: 0.03);
+
+        var field = MeshSizingField.Compose(surfaces, MeshGenerationPreset.SolverDefault, overrides);
+
+        Assert.Equal(0.18 * geometry.ReferenceMetadata!.ReferenceChord, field.Surface.BandThickness, 9);
+        Assert.Equal(0.0075 * geometry.ReferenceMetadata.ReferenceChord, field.Surface.SurfaceCellSize, 9);
+        Assert.Equal(0.06 * geometry.ReferenceMetadata.ReferenceChord, field.Surface.LeadingEdgeRadius, 9);
+        Assert.Equal(0.03 * geometry.ReferenceMetadata.ReferenceChord, field.Surface.TrailingEdgeRadius, 9);
+        Assert.Contains("NearBodyRefinementBandThicknessInReferenceChords=0.18", field.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Contains("NearBodyTargetCellSizeInReferenceChords=0.0075", field.Recipe.OverrideSummary, StringComparison.Ordinal);
     }
 
     [Fact]

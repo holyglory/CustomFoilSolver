@@ -49,9 +49,9 @@ public sealed class GeometryPointNormalizer
                 var remainingPointCount = element.Points.Count - index - 1;
                 var isRepeatedClosingPoint = index == element.Points.Count - 1 &&
                     normalized.Count > 2 &&
-                    GetDistance(normalized[0], point) <= tolerance;
+                    IsWithinTolerance(GetDistance(normalized[0], point), tolerance);
 
-                if (distance <= tolerance &&
+                if (IsWithinTolerance(distance, tolerance) &&
                     normalized.Count + remainingPointCount >= 4 &&
                     !isRepeatedClosingPoint)
                 {
@@ -72,6 +72,7 @@ public sealed class GeometryPointNormalizer
             normalized.Add(point);
         }
 
+        GeometryDiagnostic? trailingEdgeEvent = null;
         while (normalized.Count > 4)
         {
             if (normalized.Count < 2)
@@ -81,33 +82,69 @@ public sealed class GeometryPointNormalizer
 
             var first = normalized[0];
             var last = normalized[^1];
-            var penultimate = normalized[^2];
             var distance = GetDistance(first, last);
-            var penultimateDistance = GetDistance(first, penultimate);
-            if (distance > tolerance || penultimateDistance > tolerance)
+            if (!IsWithinTolerance(distance, tolerance))
             {
                 break;
             }
 
-            events.Add(new GeometryDiagnostic(
-                GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge,
-                GeometryDiagnosticSeverity.Info,
-                "Removed a repeated closing point within the duplicate-point tolerance.",
-                element.ElementId,
-                sourceName: element.SourceName,
-                sourceLine: last.SourceLine,
-                sourcePointIndex: last.SourcePointIndex,
-                measuredValue: distance,
-                tolerance: tolerance));
+            if (!AreEqual(first, last))
+            {
+                trailingEdgeEvent ??= CreateTrailingEdgeEvent(element, last, distance, tolerance);
+                normalized[^1] = new SeligSourcePoint(first.X, first.Y, last.SourceLine, last.SourcePointIndex);
+                continue;
+            }
+
+            var penultimate = normalized[^2];
+            if (!AreEqual(first, penultimate))
+            {
+                break;
+            }
+
+            trailingEdgeEvent ??= CreateTrailingEdgeEvent(element, last, distance, tolerance);
             normalized.RemoveAt(normalized.Count - 1);
+        }
+
+        if (trailingEdgeEvent is not null)
+        {
+            events.Add(trailingEdgeEvent);
         }
 
         return normalized;
     }
 
+    private static GeometryDiagnostic CreateTrailingEdgeEvent(
+        GeometryPointNormalizationElement element,
+        SeligSourcePoint point,
+        double distance,
+        double tolerance)
+    {
+        return new GeometryDiagnostic(
+            GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge,
+            GeometryDiagnosticSeverity.Info,
+            "Normalized a closing point within the duplicate-point tolerance.",
+            element.ElementId,
+            sourceName: element.SourceName,
+            sourceLine: point.SourceLine,
+            sourcePointIndex: point.SourcePointIndex,
+            measuredValue: distance,
+            tolerance: tolerance);
+    }
+
     private static double GetDistance(SeligSourcePoint first, SeligSourcePoint second)
     {
         return Math.Sqrt(Math.Pow(second.X - first.X, 2) + Math.Pow(second.Y - first.Y, 2));
+    }
+
+    private static bool IsWithinTolerance(double distance, double tolerance)
+    {
+        return distance <= tolerance + 1.0e-12;
+    }
+
+    private static bool AreEqual(SeligSourcePoint first, SeligSourcePoint second)
+    {
+        return Math.Abs(first.X - second.X) <= 1e-12 &&
+               Math.Abs(first.Y - second.Y) <= 1e-12;
     }
 }
 

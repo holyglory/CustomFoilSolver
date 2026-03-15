@@ -20,7 +20,7 @@ public sealed class VisualizationContractTests
         Assert.Equal(VisualizationQualityPreset.Review, realized.Preset);
         Assert.Equal(192, realized.ColumnCount);
         Assert.Equal(128, realized.RowCount);
-        Assert.Equal("SampledSvgHeatmapV1", realized.ArtifactStyleId);
+        Assert.Equal("BodyAwareDualViewportSvgV2", realized.ArtifactStyleId);
         Assert.False(realized.OverridesApplied);
         Assert.Contains("not yet a final contour-grade", realized.ArtifactHonestyNote, StringComparison.OrdinalIgnoreCase);
     }

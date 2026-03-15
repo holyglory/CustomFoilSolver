@@ -37,4 +37,8 @@ public sealed record SingleCaseSolveRequest(
     public TurbulenceInitializationPolicy? Initialization { get; } = Initialization;
 
     public TurbulentFlowSolverOptions? SolverOptions { get; } = SolverOptions;
+
+    public FlowRegimeKind FlowRegime { get; init; } = FlowRegimeKind.SteadyRans;
+
+    public TransitionModelKind TransitionModel { get; init; } = TransitionModelKind.None;
 }

@@ -21,6 +21,11 @@ public interface ICustomFoilSolver
         IProgress<SolverProgress>? progress = null,
         CancellationToken cancellationToken = default);
 
+    Task<SingleCaseMeshVisualizationResult> ExportSingleMeshVisualizationAsync(
+        SingleCaseMeshVisualizationRequest request,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
     Task<PolarSweepRunResult> RunPolarAsync(
         PolarSweepRequest request,
         IProgress<SolverProgress>? progress = null,

@@ -186,6 +186,36 @@ public sealed class GeometryImporterTests
     }
 
     [Fact]
+    public void Import_accepts_uiuc_sd8000_fixture_with_near_closing_trailing_edge()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var rawText = File.ReadAllText(Path.Combine(FixtureRoot(), "Geometry", "Corpus", "uiuc-validation", "sd8000.dat"));
+        var request = new GeometryImportRequest(
+            1.0,
+            [new GeometryElementInput("main", rawText, "sd8000.dat")],
+            sectionName: "SD8000");
+
+        var result = importer.Import(request);
+
+        Assert.True(result.Accepted, FormatDiagnostics(result));
+        Assert.NotNull(result.Geometry);
+
+        var trailingEdgeEvent = Assert.Single(
+            result.Diagnostics.Events,
+            evt => evt.Code == GeometryDiagnosticCodes.NormalizeDuplicateTrailingEdge);
+        Assert.Equal("main", trailingEdgeEvent.ElementId);
+        Assert.Equal("sd8000.dat", trailingEdgeEvent.SourceName);
+        Assert.NotNull(trailingEdgeEvent.MeasuredValue);
+        Assert.NotNull(trailingEdgeEvent.Tolerance);
+        Assert.Equal(1.0e-5, trailingEdgeEvent.MeasuredValue!.Value, 12);
+        Assert.Equal(1.0e-5, trailingEdgeEvent.Tolerance!.Value, 12);
+        Assert.Equal(1.0, result.Geometry!.Elements[0].CanonicalLoop[0].X, 6);
+        Assert.Equal(0.0, result.Geometry.Elements[0].CanonicalLoop[0].Y, 6);
+        Assert.Equal(result.Geometry.Elements[0].CanonicalLoop[0], result.Geometry.Elements[0].CanonicalLoop[^1]);
+        Assert.Equal(61, result.Geometry.Elements[0].CanonicalLoop.Count);
+    }
+
+    [Fact]
     public void SectionCanonicalizer_rejects_section_without_positive_chord()
     {
         var canonicalizer = new SectionCanonicalizer();
@@ -310,4 +340,11 @@ public sealed class GeometryImporterTests
     private sealed record MultiElementFixture(string SectionName, double PhysicalReferenceChord, FixtureElement[] Elements);
 
     private sealed record FixtureElement(string ElementId, string SourceName, string RawText);
+
+    private static string FormatDiagnostics(GeometryImportResult result)
+    {
+        var events = string.Join(", ", result.Diagnostics.Events.Select(evt => $"{evt.Code}:{evt.Message}"));
+        var errors = string.Join(", ", result.Diagnostics.Errors.Select(error => $"{error.Code}:{error.Message}"));
+        return $"Events=[{events}] Errors=[{errors}]";
+    }
 }

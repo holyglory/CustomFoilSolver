@@ -91,6 +91,20 @@ public sealed class MeshQualityEvaluatorTests
         Assert.DoesNotContain(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.WakeCoverageWarning);
     }
 
+    [Fact]
+    public void Evaluate_measures_thin_boundary_layer_quad_from_face_order_without_false_corner_rejection()
+    {
+        var evaluator = new MeshQualityEvaluator();
+        var mesh = CreateThinBoundaryLayerMesh();
+
+        var report = evaluator.Evaluate(mesh, mesh.Recipe, MeshGenerationDiagnostics.Empty);
+
+        Assert.True(report.Accepted);
+        Assert.True(report.MinimumCornerAngleDegrees > 80.0);
+        Assert.True(report.MaximumAspectRatio > 100.0);
+        Assert.DoesNotContain(report.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.CornerAngleRejected);
+    }
+
     private static SolverMesh CreateTwoCellMesh()
     {
         var recipe = new MeshRecipeMetadata(
@@ -214,6 +228,44 @@ public sealed class MeshQualityEvaluatorTests
                 new SolverBoundarySegment("farfield-bottom", SolverBoundaryType.Farfield, null, [0]),
                 new SolverBoundarySegment("farfield-top", SolverBoundaryType.Farfield, null, [2]),
                 new SolverBoundarySegment("farfield-left", SolverBoundaryType.Farfield, null, [3]),
+            ],
+            BodyIdentities:
+            [
+                new SolverBodyIdentity("main", "Main", 0)
+            ],
+            Recipe: recipe);
+    }
+
+    private static SolverMesh CreateThinBoundaryLayerMesh()
+    {
+        var recipe = MeshRecipeMetadata.ForAcceptedMesh(
+            MeshGenerationPreset.SolverDefault,
+            new MeshWallSpacingAssumption("wall-default", 200_000.0, 1.0, 0.00002, "Wall-resolved"),
+            1.0,
+            warningsIssued: false,
+            overrideSummary: "Preset only",
+            referenceConventions: new MeshReferenceConventions(
+                1.0,
+                1.0,
+                "ExplicitPhysicalChord",
+                "ReferenceChordTimesUnitSpan",
+                "CanonicalFreestreamPositiveX"));
+
+        return new SolverMesh(
+            Cells:
+            [
+                new SolverCell(0, [0, 1, 2, 3], SolverCellType.BoundaryLayer),
+            ],
+            Faces:
+            [
+                new SolverFace(0, new SolverPoint(0.0, 0.0), new SolverPoint(0.025, 0.0), 0, null, "wall-main"),
+                new SolverFace(1, new SolverPoint(0.025, 0.0), new SolverPoint(0.025, 0.00002), 0, null),
+                new SolverFace(2, new SolverPoint(0.025, 0.00002), new SolverPoint(0.0, 0.00002), 0, null),
+                new SolverFace(3, new SolverPoint(0.0, 0.00002), new SolverPoint(0.0, 0.0), 0, null),
+            ],
+            Boundaries:
+            [
+                new SolverBoundarySegment("wall-main", SolverBoundaryType.Wall, "main", [0]),
             ],
             BodyIdentities:
             [

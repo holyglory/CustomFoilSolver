@@ -12,6 +12,7 @@ public sealed class FieldExportProjector
 
         var dynamicPressure = SurfaceForceIntegrator.ComputeDynamicPressure(solveState);
         var staticPressureInfinity = solveState.FreestreamBoundary.StaticPressure;
+        var freestreamSpeed = Math.Max(solveState.FreestreamBoundary.SpeedMetersPerSecond, 1.0e-9);
         var cells = new FieldExportCell[solveState.Mesh.CellCount];
 
         for (var cellIndex = 0; cellIndex < solveState.Mesh.CellCount; cellIndex++)
@@ -23,6 +24,10 @@ public sealed class FieldExportProjector
                 solveState.Fields,
                 cellIndex,
                 solveState.FlowModel.HeatCapacityRatio);
+            var turbulentKineticEnergy = solveState.TurbulenceFields.TurbulentKineticEnergy[cellIndex];
+            var turbulenceIntensityPercent = 100.0
+                * Math.Sqrt((2.0 * turbulentKineticEnergy) / 3.0)
+                / freestreamSpeed;
 
             cells[cellIndex] = new FieldExportCell(
                 cellIndex,
@@ -34,7 +39,8 @@ public sealed class FieldExportProjector
                 velocityY,
                 speedMagnitude,
                 pressure,
-                solveState.TurbulenceFields.TurbulentKineticEnergy[cellIndex],
+                turbulentKineticEnergy,
+                turbulenceIntensityPercent,
                 solveState.TurbulenceFields.SpecificDissipationRate[cellIndex],
                 BuildCellVertices(solveState.Mesh, cellIndex));
         }

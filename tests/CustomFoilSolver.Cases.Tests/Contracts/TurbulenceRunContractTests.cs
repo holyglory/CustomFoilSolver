@@ -39,6 +39,37 @@ public sealed class TurbulenceRunContractTests
         Assert.Equal(initialization, request.Initialization);
     }
 
+    [Fact]
+    public void Create_supports_dual_time_urans_and_sst_transition_pairing()
+    {
+        var simulationCase = CreateSimulationCase();
+
+        var request = TurbulentRunRequest.Create(
+            simulationCase,
+            TurbulenceModelKind.SstKOmega,
+            initialization: null,
+            flowRegime: FlowRegimeKind.DualTimeUrans,
+            transitionModel: TransitionModelKind.LangtryMenter2009);
+
+        Assert.Equal(FlowRegimeKind.DualTimeUrans, request.FlowRegime);
+        Assert.Equal(TransitionModelKind.LangtryMenter2009, request.TransitionModel);
+    }
+
+    [Fact]
+    public void Create_rejects_transition_when_not_using_sst_model()
+    {
+        var simulationCase = CreateSimulationCase();
+
+        var exception = Assert.Throws<ArgumentException>(() => TurbulentRunRequest.Create(
+            simulationCase,
+            TurbulenceModelKind.StandardKOmega,
+            initialization: null,
+            flowRegime: FlowRegimeKind.SteadyRans,
+            transitionModel: TransitionModelKind.LangtryMenter2009));
+
+        Assert.Contains("SST", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static SimulationCase CreateSimulationCase()
     {
         var preflight = SimulationCase.TryCreate(

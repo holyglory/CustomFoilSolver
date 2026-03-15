@@ -8,6 +8,9 @@ public sealed record BenchmarkVisualizationArtifacts(
     string OutputDirectory,
     string JsonSummaryPath,
     string MarkdownReportPath,
+    MeshVisualizationArtifacts MeshArtifacts,
+    bool ReviewPassed,
+    int ReviewFailedPointCount,
     IReadOnlyList<BenchmarkVisualizationPointArtifacts> Points)
 {
     public string CaseId { get; } = string.IsNullOrWhiteSpace(CaseId)
@@ -23,6 +26,14 @@ public sealed record BenchmarkVisualizationArtifacts(
     public string JsonSummaryPath { get; } = ValidatePath(JsonSummaryPath, nameof(JsonSummaryPath));
 
     public string MarkdownReportPath { get; } = ValidatePath(MarkdownReportPath, nameof(MarkdownReportPath));
+
+    public MeshVisualizationArtifacts MeshArtifacts { get; } = MeshArtifacts ?? throw new ArgumentNullException(nameof(MeshArtifacts));
+
+    public bool ReviewPassed { get; } = ReviewPassed;
+
+    public int ReviewFailedPointCount { get; } = ReviewFailedPointCount >= 0
+        ? ReviewFailedPointCount
+        : throw new ArgumentOutOfRangeException(nameof(ReviewFailedPointCount), "Review failed point count must be zero or greater.");
 
     public IReadOnlyList<BenchmarkVisualizationPointArtifacts> Points { get; } = Points is { Count: > 0 }
         ? Points

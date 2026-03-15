@@ -1,0 +1,126 @@
+{
+  "caseId": "uiuc-sd8000-re200k",
+  "selectedSourceKind": "WindTunnel",
+  "gateMode": "ReportOnly",
+  "points": [
+    {
+      "angleOfAttackDegrees": -5.5,
+      "expectedRuntimeStatus": "Converged",
+      "lift": -0.329,
+      "drag": 0.0172,
+      "cx": 0.0172,
+      "cy": -0.329,
+      "notes": "Selected review point 1 from the UIUC LSAT drag table near Re=201600; lift is linearly interpolated from the matching lift table section at Re=202800.",
+      "sourceReference": {
+        "sourceId": "UIUC-LSAT-SD8000-RE201600",
+        "citation": "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+        "sourceUrl": "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+        "extractedFrom": "SD8000.DRG section Re=201600, alpha=-5.5; lift interpolated from SD8000.LFT section Re=202800",
+        "extractionMethod": "Drag is taken directly from the published UIUC LSAT drag table row. Lift is linearly interpolated from the matching Reynolds-number lift table, then mapped onto the shipped runtime review surface as coefficient-space Cy while Cx follows the drag coefficient.",
+        "notes": "The study keeps a seven-point subset per airfoil to make the comparison and contour bundle reviewable while retaining endpoints and mid-polar behavior from the public source tables."
+      }
+    },
+    {
+      "angleOfAttackDegrees": -2.3,
+      "expectedRuntimeStatus": "Converged",
+      "lift": -0.048221,
+      "drag": 0.0111,
+      "cx": 0.0111,
+      "cy": -0.048221,
+      "notes": "Selected review point 2 from the UIUC LSAT drag table near Re=201600; lift is linearly interpolated from the matching lift table section at Re=202800.",
+      "sourceReference": {
+        "sourceId": "UIUC-LSAT-SD8000-RE201600",
+        "citation": "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+        "sourceUrl": "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+        "extractedFrom": "SD8000.DRG section Re=201600, alpha=-2.3; lift interpolated from SD8000.LFT section Re=202800",
+        "extractionMethod": "Drag is taken directly from the published UIUC LSAT drag table row. Lift is linearly interpolated from the matching Reynolds-number lift table, then mapped onto the shipped runtime review surface as coefficient-space Cy while Cx follows the drag coefficient.",
+        "notes": "The study keeps a seven-point subset per airfoil to make the comparison and contour bundle reviewable while retaining endpoints and mid-polar behavior from the public source tables."
+      }
+    },
+    {
+      "angleOfAttackDegrees": -0.72,
+      "expectedRuntimeStatus": "Converged",
+      "lift": 0.167,
+      "drag": 0.0091,
+      "cx": 0.0091,
+      "cy": 0.167,
+      "notes": "Selected review point 3 from the UIUC LSAT drag table near Re=201600; lift is linearly interpolated from the matching lift table section at Re=202800.",
+      "sourceReference": {
+        "sourceId": "UIUC-LSAT-SD8000-RE201600",
+        "citation": "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+        "sourceUrl": "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+        "extractedFrom": "SD8000.DRG section Re=201600, alpha=-0.72; lift interpolated from SD8000.LFT section Re=202800",
+        "extractionMethod": "Drag is taken directly from the published UIUC LSAT drag table row. Lift is linearly interpolated from the matching Reynolds-number lift table, then mapped onto the shipped runtime review surface as coefficient-space Cy while Cx follows the drag coefficient.",
+        "notes": "The study keeps a seven-point subset per airfoil to make the comparison and contour bundle reviewable while retaining endpoints and mid-polar behavior from the public source tables."
+      }
+    },
+    {
+      "angleOfAttackDegrees": 2.21,
+      "expectedRuntimeStatus": "Converged",
+      "lift": 0.480799,
+      "drag": 0.0095,
+      "cx": 0.0095,
+      "cy": 0.480799,
+      "notes": "Selected review point 4 from the UIUC LSAT drag table near Re=201600; lift is linearly interpolated from the matching lift table section at Re=202800.",
+      "sourceReference": {
+        "sourceId": "UIUC-LSAT-SD8000-RE201600",
+        "citation": "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+        "sourceUrl": "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+        "extractedFrom": "SD8000.DRG section Re=201600, alpha=2.21; lift interpolated from SD8000.LFT section Re=202800",
+        "extractionMethod": "Drag is taken directly from the published UIUC LSAT drag table row. Lift is linearly interpolated from the matching Reynolds-number lift table, then mapped onto the shipped runtime review surface as coefficient-space Cy while Cx follows the drag coefficient.",
+        "notes": "The study keeps a seven-point subset per airfoil to make the comparison and contour bundle reviewable while retaining endpoints and mid-polar behavior from the public source tables."
+      }
+    },
+    {
+      "angleOfAttackDegrees": 5.26,
+      "expectedRuntimeStatus": "Converged",
+      "lift": 0.772333,
+      "drag": 0.0134,
+      "cx": 0.0134,
+      "cy": 0.772333,
+      "notes": "Selected review point 5 from the UIUC LSAT drag table near Re=201600; lift is linearly interpolated from the matching lift table section at Re=202800.",
+      "sourceReference": {
+        "sourceId": "UIUC-LSAT-SD8000-RE201600",
+        "citation": "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+        "sourceUrl": "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+        "extractedFrom": "SD8000.DRG section Re=201600, alpha=5.26; lift interpolated from SD8000.LFT section Re=202800",
+        "extractionMethod": "Drag is taken directly from the published UIUC LSAT drag table row. Lift is linearly interpolated from the matching Reynolds-number lift table, then mapped onto the shipped runtime review surface as coefficient-space Cy while Cx follows the drag coefficient.",
+        "notes": "The study keeps a seven-point subset per airfoil to make the comparison and contour bundle reviewable while retaining endpoints and mid-polar behavior from the public source tables."
+      }
+    },
+    {
+      "angleOfAttackDegrees": 6.84,
+      "expectedRuntimeStatus": "Converged",
+      "lift": 0.9108,
+      "drag": 0.0176,
+      "cx": 0.0176,
+      "cy": 0.9108,
+      "notes": "Selected review point 6 from the UIUC LSAT drag table near Re=201600; lift is linearly interpolated from the matching lift table section at Re=202800.",
+      "sourceReference": {
+        "sourceId": "UIUC-LSAT-SD8000-RE201600",
+        "citation": "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+        "sourceUrl": "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+        "extractedFrom": "SD8000.DRG section Re=201600, alpha=6.84; lift interpolated from SD8000.LFT section Re=202800",
+        "extractionMethod": "Drag is taken directly from the published UIUC LSAT drag table row. Lift is linearly interpolated from the matching Reynolds-number lift table, then mapped onto the shipped runtime review surface as coefficient-space Cy while Cx follows the drag coefficient.",
+        "notes": "The study keeps a seven-point subset per airfoil to make the comparison and contour bundle reviewable while retaining endpoints and mid-polar behavior from the public source tables."
+      }
+    },
+    {
+      "angleOfAttackDegrees": 9.82,
+      "expectedRuntimeStatus": "Converged",
+      "lift": 1.122439,
+      "drag": 0.0295,
+      "cx": 0.0295,
+      "cy": 1.122439,
+      "notes": "Selected review point 7 from the UIUC LSAT drag table near Re=201600; lift is linearly interpolated from the matching lift table section at Re=202800.",
+      "sourceReference": {
+        "sourceId": "UIUC-LSAT-SD8000-RE201600",
+        "citation": "Selig et al., Summary of Low-Speed Airfoil Data, Volume 1",
+        "sourceUrl": "https://m-selig.ae.illinois.edu/pd/pub/lsat/vol1/SD8000.DRG",
+        "extractedFrom": "SD8000.DRG section Re=201600, alpha=9.82; lift interpolated from SD8000.LFT section Re=202800",
+        "extractionMethod": "Drag is taken directly from the published UIUC LSAT drag table row. Lift is linearly interpolated from the matching Reynolds-number lift table, then mapped onto the shipped runtime review surface as coefficient-space Cy while Cx follows the drag coefficient.",
+        "notes": "The study keeps a seven-point subset per airfoil to make the comparison and contour bundle reviewable while retaining endpoints and mid-polar behavior from the public source tables."
+      }
+    }
+  ]
+}

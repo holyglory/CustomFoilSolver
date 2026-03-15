@@ -87,6 +87,19 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
             cancellationToken);
     }
 
+    public Task<SingleCaseMeshVisualizationResult> ExportSingleMeshVisualizationAsync(
+        SingleCaseMeshVisualizationRequest request,
+        IProgress<SolverProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.Run(
+            () => ExportSingleMeshVisualizationCore(request, progress, cancellationToken),
+            cancellationToken);
+    }
+
     public Task<BenchmarkCaseRunResult> RunBenchmarkCaseAsync(
         string caseId,
         IProgress<SolverProgress>? progress = null,
@@ -290,7 +303,9 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         var runRequest = TurbulentRunRequest.Create(
             preflight.Case,
             request.ModelKind,
-            request.Initialization);
+            request.Initialization,
+            request.FlowRegime,
+            request.TransitionModel);
         var outcome = RunPreparedSingle(
             runRequest,
             prepared.Topology,
@@ -340,7 +355,9 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         var runRequest = TurbulentRunRequest.Create(
             preflight.Case,
             request.ModelKind,
-            request.Initialization);
+            request.Initialization,
+            request.FlowRegime,
+            request.TransitionModel);
         var solveState = RunPreparedSolve(
             runRequest,
             prepared.Topology,
@@ -408,7 +425,9 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
         var runRequest = TurbulentRunRequest.Create(
             preflight.Case,
             request.Solve.ModelKind,
-            request.Solve.Initialization);
+            request.Solve.Initialization,
+            request.Solve.FlowRegime,
+            request.Solve.TransitionModel);
         var solveState = RunPreparedSolve(
             runRequest,
             prepared.Topology,
@@ -445,6 +464,47 @@ public class CustomFoilSolverFacade : ICustomFoilSolver
             outcome.Outputs,
             warnings,
             outcome);
+    }
+
+    private SingleCaseMeshVisualizationResult ExportSingleMeshVisualizationCore(
+        SingleCaseMeshVisualizationRequest request,
+        IProgress<SolverProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.ImportingGeometry, 1, "Importing geometry.");
+        var geometryResult = geometryImporter.Import(request.Geometry);
+        if (!geometryResult.Accepted || geometryResult.Geometry is null)
+        {
+            return new SingleCaseMeshVisualizationResult.GeometryRejected(geometryResult);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.GeneratingMesh, 2, "Generating mesh.");
+        var meshRequest = new MeshGenerationRequest(
+            geometryResult.Geometry,
+            request.MeshPreset,
+            request.MeshOverrides,
+            request.MeshOperatingPointHint);
+        var meshResult = sectionMesher.Generate(meshRequest, cancellationToken);
+        if (meshResult.Mesh is null)
+        {
+            return new SingleCaseMeshVisualizationResult.MeshRejected(geometryResult, meshResult);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        Report(progress, SolverProgressStage.AssemblingResult, 5, "Writing mesh visualization artifacts.");
+        var artifactId = request.ArtifactId ?? request.Geometry.SectionName ?? "mesh-review";
+        var bundle = new MeshVisualizationArtifactWriter().Write(
+            meshResult.Mesh,
+            meshResult,
+            request.Visualization,
+            request.OutputRoot,
+            artifactId);
+
+        return meshResult.Accepted
+            ? new SingleCaseMeshVisualizationResult.Completed(geometryResult, meshResult, bundle.Artifacts, bundle.Summary)
+            : new SingleCaseMeshVisualizationResult.MeshRejected(geometryResult, meshResult, bundle.Artifacts, bundle.Summary);
     }
 
     private PolarSweepRunResult RunPolarCore(

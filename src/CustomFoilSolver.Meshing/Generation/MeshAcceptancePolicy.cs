@@ -78,11 +78,19 @@ public sealed class MeshAcceptancePolicy
 
         var entries = new List<string>();
         Add(entries, nameof(MeshGenerationOverrides.TargetSurfacePointsPerBody), overrides.TargetSurfacePointsPerBody);
+        Add(entries, nameof(MeshGenerationOverrides.MaximumBackgroundIntervalsPerAxis), overrides.MaximumBackgroundIntervalsPerAxis);
+        Add(entries, nameof(MeshGenerationOverrides.TopologyKind), overrides.TopologyKind);
         Add(entries, nameof(MeshGenerationOverrides.FirstLayerHeight), overrides.FirstLayerHeight);
         Add(entries, nameof(MeshGenerationOverrides.LayerGrowthFactor), overrides.LayerGrowthFactor);
         Add(entries, nameof(MeshGenerationOverrides.WallLayerCount), overrides.WallLayerCount);
         Add(entries, nameof(MeshGenerationOverrides.WakeLengthInReferenceChords), overrides.WakeLengthInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.WakeHalfWidthInReferenceChords), overrides.WakeHalfWidthInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.WakeTargetCellSizeInReferenceChords), overrides.WakeTargetCellSizeInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.FarfieldRadiusInReferenceChords), overrides.FarfieldRadiusInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyRefinementBandThicknessInReferenceChords), overrides.NearBodyRefinementBandThicknessInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyTargetCellSizeInReferenceChords), overrides.NearBodyTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.LeadingEdgeRefinementRadiusInReferenceChords), overrides.LeadingEdgeRefinementRadiusInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.TrailingEdgeRefinementRadiusInReferenceChords), overrides.TrailingEdgeRefinementRadiusInReferenceChords);
 
         return entries.Count == 0
             ? "Preset only"

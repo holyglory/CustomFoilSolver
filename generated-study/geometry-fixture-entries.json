@@ -1,0 +1,92 @@
+[
+  {
+    "name": "uiuc-clarky",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/clarky.dat",
+    "sectionName": "Clark Y",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "clarky.dat"
+  },
+  {
+    "name": "uiuc-e231",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/e231.dat",
+    "sectionName": "Eppler 231",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "e231.dat"
+  },
+  {
+    "name": "uiuc-e374",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/e374.dat",
+    "sectionName": "Eppler 374 B",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "e374.dat"
+  },
+  {
+    "name": "uiuc-e387",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/e387.dat",
+    "sectionName": "Eppler 387 C",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "e387.dat"
+  },
+  {
+    "name": "uiuc-naca2414",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/n2414.dat",
+    "sectionName": "NACA 2414",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "n2414.dat"
+  },
+  {
+    "name": "uiuc-naca2415",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/n2415.dat",
+    "sectionName": "NACA 2415",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "n2415.dat"
+  },
+  {
+    "name": "uiuc-s1210",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/s1210.dat",
+    "sectionName": "Selig S1210",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "s1210.dat"
+  },
+  {
+    "name": "uiuc-s1223",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/s1223.dat",
+    "sectionName": "Selig S1223",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "s1223.dat"
+  },
+  {
+    "name": "uiuc-sd7037",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/sd7037.dat",
+    "sectionName": "SD7037B",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "sd7037.dat"
+  },
+  {
+    "name": "uiuc-sd8000",
+    "kind": "single-dat",
+    "path": "Geometry/Corpus/uiuc-validation/sd8000.dat",
+    "sectionName": "SD8000",
+    "physicalReferenceChord": 1.0,
+    "singleElementId": "main",
+    "singleElementSourceName": "sd8000.dat"
+  }
+]

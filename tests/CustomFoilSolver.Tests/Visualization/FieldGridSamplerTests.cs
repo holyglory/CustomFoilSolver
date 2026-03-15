@@ -31,6 +31,7 @@ public sealed class FieldGridSamplerTests
                 "speedMagnitude",
                 "pressure",
                 "turbulentKineticEnergy",
+                "turbulenceIntensityPercent",
                 "specificDissipationRate",
             ],
             visualization.Grid.Channels.Select(channel => channel.ChannelId).ToArray());
@@ -54,6 +55,7 @@ public sealed class FieldGridSamplerTests
                     SpeedMagnitude: 12.041594578792296,
                     Pressure: 101325.0,
                     TurbulentKineticEnergy: 0.2,
+                    TurbulenceIntensityPercent: 1.5,
                     SpecificDissipationRate: 1.1,
                     Vertices:
                     [
@@ -118,6 +120,7 @@ public sealed class FieldGridSamplerTests
                     SpeedMagnitude: 30.066592756745816,
                     Pressure: 101325.0,
                     TurbulentKineticEnergy: 0.4,
+                    TurbulenceIntensityPercent: 2.1,
                     SpecificDissipationRate: 1.8,
                     Vertices:
                     [
@@ -136,6 +139,7 @@ public sealed class FieldGridSamplerTests
                     SpeedMagnitude: 29.53811097548386,
                     Pressure: 101100.0,
                     TurbulentKineticEnergy: 0.35,
+                    TurbulenceIntensityPercent: 1.9,
                     SpecificDissipationRate: 1.6,
                     Vertices:
                     [

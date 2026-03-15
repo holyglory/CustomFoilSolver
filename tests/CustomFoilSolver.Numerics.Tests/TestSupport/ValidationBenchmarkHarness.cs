@@ -74,7 +74,13 @@ internal sealed record ValidationBenchmarkConditionMapping(
     BenchmarkSpeedPolicy SpeedPolicy,
     double? ExplicitSpeedMetersPerSecond,
     string MeshPresetRationale,
-    string Notes)
+    string Notes,
+    double? StaticPressurePascal = null,
+    double? StaticTemperatureKelvin = null,
+    double? DensityKilogramsPerCubicMeter = null,
+    double? DynamicViscosityPascalSeconds = null,
+    double? SpeedOfSoundMetersPerSecond = null,
+    string? RuntimeMediumProvenance = null)
 {
     public double PublishedMachNumber { get; } = PublishedMachNumber > 0.0 && double.IsFinite(PublishedMachNumber)
         ? PublishedMachNumber
@@ -99,6 +105,18 @@ internal sealed record ValidationBenchmarkConditionMapping(
     public string Notes { get; } = string.IsNullOrWhiteSpace(Notes)
         ? throw new ArgumentException("Condition mapping notes are required.", nameof(Notes))
         : Notes;
+
+    public double? StaticPressurePascal { get; } = StaticPressurePascal;
+
+    public double? StaticTemperatureKelvin { get; } = StaticTemperatureKelvin;
+
+    public double? DensityKilogramsPerCubicMeter { get; } = DensityKilogramsPerCubicMeter;
+
+    public double? DynamicViscosityPascalSeconds { get; } = DynamicViscosityPascalSeconds;
+
+    public double? SpeedOfSoundMetersPerSecond { get; } = SpeedOfSoundMetersPerSecond;
+
+    public string? RuntimeMediumProvenance { get; } = RuntimeMediumProvenance;
 
     public ValidationBenchmarkResolvedConditions Resolve(WorkingMediumDefinition medium)
     {
@@ -128,6 +146,12 @@ internal sealed record ValidationBenchmarkConditionMapping(
             RuntimeReferenceChordMeters,
             PublishedMachNumber,
             PublishedReynoldsNumber,
+            DensityKilogramsPerCubicMeter ?? medium.DensityKilogramsPerCubicMeter,
+            DynamicViscosityPascalSeconds ?? medium.DynamicViscosityPascalSeconds,
+            SpeedOfSoundMetersPerSecond ?? medium.ReferenceSpeedOfSoundMetersPerSecond,
+            StaticPressurePascal,
+            StaticTemperatureKelvin,
+            RuntimeMediumProvenance ?? medium.PropertyProvenance,
             SpeedPolicy);
     }
 }
@@ -139,6 +163,12 @@ internal sealed record ValidationBenchmarkResolvedConditions(
     double ReferenceChordMeters,
     double PublishedMachNumber,
     double PublishedReynoldsNumber,
+    double DensityKilogramsPerCubicMeter,
+    double DynamicViscosityPascalSeconds,
+    double SpeedOfSoundMetersPerSecond,
+    double? StaticPressurePascal,
+    double? StaticTemperatureKelvin,
+    string MediumPropertyProvenance,
     BenchmarkSpeedPolicy SpeedPolicy);
 
 internal sealed record ValidationBenchmarkTolerances(
