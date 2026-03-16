@@ -1,0 +1,18 @@
+using System;
+using System.IO;
+using System.Linq;
+using CustomFoilSolver.Geometry.Import;
+using CustomFoilSolver.Geometry.Selig;
+using CustomFoilSolver.Meshing.Surface;
+using CustomFoilSolver.Meshing.Contracts;
+var root = @"D:\Agents\CustomFoilSolver\tests\CustomFoilSolver.Geometry.Tests\Fixtures\Geometry\Corpus\uiuc-validation\s1210.dat";
+var raw = File.ReadAllText(root);
+var importer = new GeometryImporter(new SeligParser());
+var imported = importer.Import(new GeometryImportRequest(1.0,[new GeometryElementInput("main",raw,"s1210.dat")],"s1210"));
+var surf = new SectionSurfaceDiscretizer().Discretize(imported.Geometry!, MeshGenerationPreset.SolverDefault);
+var chain = surf.Chains.Single();
+Console.WriteLine($"Loop count: {chain.Loop.Count}");
+Console.WriteLine($"LE: {chain.LeadingEdge.X:G17},{chain.LeadingEdge.Y:G17}");
+Console.WriteLine($"TE mid: {chain.TrailingEdgeMidpoint.X:G17},{chain.TrailingEdgeMidpoint.Y:G17}");
+for (int i=0;i<Math.Min(8, chain.Loop.Count);i++) Console.WriteLine($"head {i}: {chain.Loop[i].X:G17}, {chain.Loop[i].Y:G17}");
+for (int i=Math.Max(0, chain.Loop.Count-8);i<chain.Loop.Count;i++) Console.WriteLine($"tail {i}: {chain.Loop[i].X:G17}, {chain.Loop[i].Y:G17}");

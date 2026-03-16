@@ -96,7 +96,12 @@ public sealed class WakeStripPlanner
                     chain.InputOrder,
                     chain.TrailingEdgeMidpoint,
                     sizingField.Wake.Length,
-                    Math.Max(sizingField.Wake.HalfWidth, trailingEdgeThickness * 6.0 + sizingField.BaseCellSize),
+                    Math.Max(
+                        sizingField.Wake.HalfWidth,
+                        trailingEdgeThickness * 6.0
+                        + Math.Max(
+                            sizingField.Wake.CrossStreamCellSize * 2.0,
+                            sizingField.Surface.TrailingEdgeCellSize * 2.0)),
                     sizingField.Wake.StreamwiseCellSize,
                     Math.Min(sizingField.Wake.CrossStreamCellSize, sizingField.BaseCellSize),
                     trailingEdgeThickness);
@@ -114,11 +119,29 @@ public sealed class WakeStripPlanner
         var uniqueLoop = chain.Loop[^1].Equals(chain.Loop[0])
             ? chain.Loop.Take(chain.Loop.Count - 1).ToArray()
             : chain.Loop.ToArray();
-        var upper = uniqueLoop[0];
-        var lower = uniqueLoop[^1];
-        var dx = upper.X - lower.X;
-        var dy = upper.Y - lower.Y;
-        return Math.Sqrt((dx * dx) + (dy * dy));
+        var chordScale = Math.Max(chain.ReferenceChord, 1.0);
+        var trailingBand = Math.Max(chordScale * 0.0025, 1.0e-6);
+        var maxX = uniqueLoop.Max(point => point.X);
+        var trailingPoints = uniqueLoop
+            .Where(point => (maxX - point.X) <= trailingBand)
+            .ToArray();
+        if (trailingPoints.Length < 2)
+        {
+            return 0.0;
+        }
+
+        var maximumDistance = 0.0;
+        for (var leftIndex = 0; leftIndex < trailingPoints.Length - 1; leftIndex++)
+        {
+            for (var rightIndex = leftIndex + 1; rightIndex < trailingPoints.Length; rightIndex++)
+            {
+                var dx = trailingPoints[leftIndex].X - trailingPoints[rightIndex].X;
+                var dy = trailingPoints[leftIndex].Y - trailingPoints[rightIndex].Y;
+                maximumDistance = Math.Max(maximumDistance, Math.Sqrt((dx * dx) + (dy * dy)));
+            }
+        }
+
+        return maximumDistance;
     }
 
     private static string Format(WakeStripRule strip)

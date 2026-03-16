@@ -53,6 +53,8 @@ public sealed class SectionMesher
                 request.Section.ReferenceMetadata ?? throw new InvalidOperationException("Accepted mesh generation requires section reference metadata.")));
 
         SolverMesh mesh;
+        MeshQualityReport qualityReport;
+        var qualityEvaluator = new MeshQualityEvaluator();
         if (topologyKind == MeshTopologyKind.BodyFitted)
         {
             if (surfaces.Chains.Count != 1)
@@ -60,11 +62,37 @@ public sealed class SectionMesher
                 throw new InvalidOperationException("Body-fitted meshing is currently available for single-element sections only.");
             }
 
-            mesh = bodyFittedMesher.Generate(surfaces, sizing, collarPlan, wakePlan, recipe, cancellationToken);
+            mesh = bodyFittedMesher.Generate(
+                surfaces,
+                sizing,
+                collarPlan,
+                wakePlan,
+                recipe,
+                BodyFittedOuterCoreMode.ConstrainedAnnulus,
+                cancellationToken);
+            qualityReport = qualityEvaluator.Evaluate(mesh, recipe, diagnostics);
+            if (!qualityReport.Accepted)
+            {
+                var fallbackMesh = bodyFittedMesher.Generate(
+                    surfaces,
+                    sizing,
+                    collarPlan,
+                    wakePlan,
+                    recipe,
+                    BodyFittedOuterCoreMode.ConformingCoverage,
+                    cancellationToken);
+                var fallbackReport = qualityEvaluator.Evaluate(fallbackMesh, recipe, diagnostics);
+                WriteBodyFittedFallbackDebug(primaryReport: qualityReport, fallbackReport);
+                (mesh, qualityReport) = ChoosePreferredBodyFittedCandidate(
+                    mesh,
+                    qualityReport,
+                    fallbackMesh,
+                    fallbackReport);
+            }
         }
         else
         {
-            var domain = new FarfieldDomainBuilder().Build(surfaces, sizing);
+            var domain = new FarfieldDomainBuilder().Build(surfaces, sizing, wakePlan);
             var backgroundGrid = new CartesianBackgroundGridBuilder().Build(surfaces, sizing, domain);
             var refinedGrid = ApplyRefinement(backgroundGrid, domain, surfaces, sizing, wakePlan, gapPlan, cancellationToken);
             var clipper = new CutCellClipper();
@@ -77,11 +105,56 @@ public sealed class SectionMesher
                 clipped.Boundaries,
                 clipped.BodyIdentities,
                 recipe);
+            qualityReport = qualityEvaluator.Evaluate(mesh, recipe, diagnostics);
         }
 
-        var qualityReport = new MeshQualityEvaluator().Evaluate(mesh, recipe, diagnostics);
-
         return acceptancePolicy.CreateResult(mesh, qualityReport);
+    }
+
+    private static void WriteBodyFittedFallbackDebug(MeshQualityReport primaryReport, MeshQualityReport fallbackReport)
+    {
+        if (!string.Equals(
+            Environment.GetEnvironmentVariable("CUSTOMFOILSOLVER_DEBUG_BODYFITTED_RETRY"),
+            "1",
+            StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        Console.WriteLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"Body-fitted retry debug | primary accepted={primaryReport.Accepted} angle={primaryReport.MinimumCornerAngleDegrees:G6} ortho={primaryReport.MinimumFaceOrthogonality:G6} aspect={primaryReport.MaximumAspectRatio:G6} errors={primaryReport.Diagnostics.Errors.Count} | fallback accepted={fallbackReport.Accepted} angle={fallbackReport.MinimumCornerAngleDegrees:G6} ortho={fallbackReport.MinimumFaceOrthogonality:G6} aspect={fallbackReport.MaximumAspectRatio:G6} errors={fallbackReport.Diagnostics.Errors.Count}"));
+    }
+
+    private static (SolverMesh Mesh, MeshQualityReport Report) ChoosePreferredBodyFittedCandidate(
+        SolverMesh primaryMesh,
+        MeshQualityReport primaryReport,
+        SolverMesh fallbackMesh,
+        MeshQualityReport fallbackReport)
+    {
+        if (fallbackReport.Accepted && !primaryReport.Accepted)
+        {
+            return (fallbackMesh, fallbackReport);
+        }
+
+        if (primaryReport.Accepted || !fallbackReport.Accepted)
+        {
+            var primaryErrorCount = primaryReport.Diagnostics.Errors.Count;
+            var fallbackErrorCount = fallbackReport.Diagnostics.Errors.Count;
+            if (primaryReport.Accepted == fallbackReport.Accepted
+                && (fallbackErrorCount < primaryErrorCount
+                    || (fallbackErrorCount == primaryErrorCount
+                        && (fallbackReport.MinimumCornerAngleDegrees > primaryReport.MinimumCornerAngleDegrees
+                            || (Math.Abs(fallbackReport.MinimumCornerAngleDegrees - primaryReport.MinimumCornerAngleDegrees) <= 1.0e-9
+                                && fallbackReport.MinimumFaceOrthogonality > primaryReport.MinimumFaceOrthogonality)))))
+            {
+                return (fallbackMesh, fallbackReport);
+            }
+
+            return (primaryMesh, primaryReport);
+        }
+
+        return (fallbackMesh, fallbackReport);
     }
 
     private static MeshTopologyKind ResolveTopologyKind(

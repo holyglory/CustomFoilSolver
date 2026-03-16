@@ -21,7 +21,7 @@ public sealed class SectionMesherTests
         var first = mesher.Generate(request);
         var second = mesher.Generate(request);
 
-        Assert.True(first.Accepted);
+        Assert.True(first.Accepted, FormatDiagnostics(first));
         Assert.NotNull(first.Mesh);
         Assert.Equal(FormatMesh(first.Mesh!), FormatMesh(second.Mesh!));
         Assert.Equal(first.Recipe.Preset, second.Recipe.Preset);
@@ -36,6 +36,7 @@ public sealed class SectionMesherTests
         Assert.Contains(mesh.Cells, cell => cell.CellType == SolverCellType.Fluid);
         Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Wall && boundary.BodyId == "main");
         Assert.Contains(mesh.Boundaries, boundary => boundary.BoundaryType == SolverBoundaryType.Farfield);
+        AssertHasNoUnmatchedInteriorFaces(mesh);
         Assert.Single(first.Recipe.Refinement.WakeRegions);
         Assert.Empty(first.Recipe.Refinement.GapRegions);
 
@@ -71,7 +72,7 @@ public sealed class SectionMesherTests
         var first = mesher.Generate(request);
         var second = mesher.Generate(request);
 
-        Assert.True(first.Accepted);
+        Assert.True(first.Accepted, FormatDiagnostics(first));
         Assert.NotNull(first.Mesh);
         Assert.Equal(FormatMesh(first.Mesh!), FormatMesh(second.Mesh!));
         Assert.Equal(first.Recipe.Refinement.DeterministicSignature, second.Recipe.Refinement.DeterministicSignature);
@@ -102,7 +103,7 @@ public sealed class SectionMesherTests
         var first = mesher.Generate(request);
         var second = mesher.Generate(request);
 
-        Assert.True(first.Accepted);
+        Assert.True(first.Accepted, FormatDiagnostics(first));
         Assert.NotNull(first.Mesh);
         Assert.Equal(FormatMesh(first.Mesh!), FormatMesh(second.Mesh!));
         Assert.Equal(["slat", "main", "flap"], first.Mesh!.BodyIdentities.Select(body => body.BodyId).ToArray());
@@ -147,6 +148,7 @@ public sealed class SectionMesherTests
         var result = mesher.Generate(request);
 
         Assert.True(result.Accepted, FormatDiagnostics(result));
+        AssertHasNoUnmatchedInteriorFaces(result.Mesh!);
     }
 
     [Fact]
@@ -169,6 +171,7 @@ public sealed class SectionMesherTests
         var result = mesher.Generate(request);
 
         Assert.True(result.Accepted, FormatDiagnostics(result));
+        AssertHasNoUnmatchedInteriorFaces(result.Mesh!);
     }
 
     [Fact]
@@ -191,6 +194,14 @@ public sealed class SectionMesherTests
         var result = mesher.Generate(request);
 
         Assert.True(result.Accepted, FormatDiagnostics(result));
+        AssertHasNoUnmatchedInteriorFaces(result.Mesh!);
+    }
+
+    private static void AssertHasNoUnmatchedInteriorFaces(SolverMesh mesh)
+    {
+        Assert.DoesNotContain(
+            mesh.Faces,
+            face => face.RightCellId is null && string.IsNullOrWhiteSpace(face.BoundarySegmentId));
     }
 
     private static SectionGeometry ImportAcceptedCase(string caseName)
