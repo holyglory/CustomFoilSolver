@@ -2,13 +2,17 @@ using CustomFoilSolver.Cases.Contracts;
 using CustomFoilSolver.Numerics.BoundaryConditions;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Results;
+using CustomFoilSolver.Numerics.Solvers;
 
 namespace CustomFoilSolver.Numerics.Turbulence;
 
 public sealed record TurbulenceStepMetrics(
     double MaximumKResidual,
     double MaximumOmegaResidual,
-    double MaximumEddyViscosity)
+    double MaximumEddyViscosity,
+    LinearSolveEvidence? KLinearSolve = null,
+    LinearSolveEvidence? OmegaLinearSolve = null)
 {
     public double MaximumKResidual { get; } = MaximumKResidual >= 0.0 && double.IsFinite(MaximumKResidual)
         ? MaximumKResidual
@@ -21,13 +25,19 @@ public sealed record TurbulenceStepMetrics(
     public double MaximumEddyViscosity { get; } = MaximumEddyViscosity >= 0.0 && double.IsFinite(MaximumEddyViscosity)
         ? MaximumEddyViscosity
         : throw new ArgumentOutOfRangeException(nameof(MaximumEddyViscosity), "Maximum eddy viscosity must be finite and zero or greater.");
+
+    public LinearSolveEvidence? KLinearSolve { get; } = KLinearSolve;
+
+    public LinearSolveEvidence? OmegaLinearSolve { get; } = OmegaLinearSolve;
 }
 
 public class StandardKOmegaModel
 {
-    protected const double BetaStar = 0.09;
-    protected const double KFloor = 1.0e-8;
-    protected const double OmegaFloor = 1.0e-6;
+    internal const double BetaStar = 0.09;
+    internal const double KFloor = 1.0e-8;
+    internal const double OmegaFloor = 1.0e-6;
+    internal const double StartupEddyViscosityCapRatio = 10.0;
+    internal const double DynamicEddyViscosityCapRatio = 50.0;
 
     public virtual TurbulenceModelKind ModelKind => TurbulenceModelKind.StandardKOmega;
 
@@ -57,15 +67,14 @@ public class StandardKOmegaModel
 
         for (var cellIndex = 0; cellIndex < mesh.CellCount; cellIndex++)
         {
-            var wallBias = ComputeWallBias(wallDistance.DistanceToWall[cellIndex], simulationCase.Mesh.Recipe.ReferenceChord);
-            var k = Math.Max(KFloor, freestreamK * (1.0 + (0.18 * wallBias)));
+            var k = Math.Max(KFloor, freestreamK);
             var omega = Math.Max(
                 ComputeWallLimitedOmega(simulationCase, wallDistance.DistanceToWall[cellIndex], density),
-                freestreamOmega * (1.0 + (0.45 * wallBias)));
+                freestreamOmega);
 
             turbulence.TurbulentKineticEnergy[cellIndex] = k;
             turbulence.SpecificDissipationRate[cellIndex] = omega;
-            turbulence.EddyViscosity[cellIndex] = ComputeEddyViscosity(
+            turbulence.EddyViscosity[cellIndex] = ComputeInitializationEddyViscosity(
                 density,
                 k,
                 omega,
@@ -82,7 +91,10 @@ public class StandardKOmegaModel
         TurbulenceFieldState turbulence,
         WallDistanceField wallDistance,
         FreestreamBoundaryCondition freestreamBoundary,
-        double relaxationFactor)
+        double relaxationFactor,
+        RansNumericalControls? numericalControls = null,
+        TransportDiscretizationKind transportScheme = TransportDiscretizationKind.FirstOrderUpwind,
+        TurbulenceInitializationPolicy? initialization = null)
     {
         ArgumentNullException.ThrowIfNull(simulationCase);
         ArgumentNullException.ThrowIfNull(mesh);
@@ -96,59 +108,17 @@ public class StandardKOmegaModel
             throw new ArgumentOutOfRangeException(nameof(relaxationFactor), "Relaxation factor must be finite and in (0, 1].");
         }
 
-        var freestreamK = ComputeFreestreamK(
-            freestreamBoundary.SpeedMetersPerSecond,
-            TurbulenceInitializationPolicy.DocumentedDefaultIntensity);
-        var freestreamOmega = ComputeFreestreamOmega(
-            freestreamK,
-            Math.Max(
-                simulationCase.Mesh.Recipe.ReferenceChord * TurbulenceInitializationPolicy.DocumentedDefaultLengthScaleFractionOfChord,
-                1.0e-6));
-        var maximumKResidual = 0.0;
-        var maximumOmegaResidual = 0.0;
-        var maximumEddyViscosity = 0.0;
-        var density = freestreamBoundary.Density;
-        var aoaRadians = simulationCase.Freestream.AngleOfAttackDegrees * Math.PI / 180.0;
-        var signedAoABias = 1.0 + (0.35 * Math.Abs(Math.Sin(aoaRadians)));
-
-        for (var cellIndex = 0; cellIndex < mesh.CellCount; cellIndex++)
-        {
-            var previousK = Math.Max(turbulence.TurbulentKineticEnergy[cellIndex], KFloor);
-            var previousOmega = Math.Max(turbulence.SpecificDissipationRate[cellIndex], OmegaFloor);
-            var wallDistanceMeters = wallDistance.DistanceToWall[cellIndex];
-            var wallBias = ComputeWallBias(wallDistanceMeters, simulationCase.Mesh.Recipe.ReferenceChord);
-            var localSpeed = Math.Sqrt(
-                (flowFields.GetVelocityX(cellIndex) * flowFields.GetVelocityX(cellIndex))
-                + (flowFields.GetVelocityY(cellIndex) * flowFields.GetVelocityY(cellIndex)));
-            var localShear = localSpeed / Math.Max(wallDistanceMeters, 1.0e-6);
-
-            var targetK = Math.Max(
-                KFloor,
-                freestreamK * signedAoABias * (1.0 + (0.20 * wallBias) + (0.015 * localShear * simulationCase.Mesh.Recipe.ReferenceChord)));
-            var targetOmega = Math.Max(
-                ComputeWallLimitedOmega(simulationCase, wallDistanceMeters, density),
-                freestreamOmega * (1.0 + (0.35 * wallBias)));
-
-            var updatedK = Lerp(previousK, targetK, relaxationFactor);
-            var updatedOmega = Lerp(previousOmega, targetOmega, relaxationFactor);
-            var updatedEddyViscosity = ComputeEddyViscosity(
-                density,
-                updatedK,
-                updatedOmega,
-                simulationCase.Medium.DynamicViscosityPascalSeconds);
-
-            turbulence.TurbulentKineticEnergy[cellIndex] = updatedK;
-            turbulence.SpecificDissipationRate[cellIndex] = updatedOmega;
-            turbulence.EddyViscosity[cellIndex] = updatedEddyViscosity;
-            turbulence.TurbulentKineticEnergyResidual[cellIndex] = Math.Abs(updatedK - previousK);
-            turbulence.SpecificDissipationRateResidual[cellIndex] = Math.Abs(updatedOmega - previousOmega);
-
-            maximumKResidual = Math.Max(maximumKResidual, turbulence.TurbulentKineticEnergyResidual[cellIndex]);
-            maximumOmegaResidual = Math.Max(maximumOmegaResidual, turbulence.SpecificDissipationRateResidual[cellIndex]);
-            maximumEddyViscosity = Math.Max(maximumEddyViscosity, updatedEddyViscosity);
-        }
-
-        return new TurbulenceStepMetrics(maximumKResidual, maximumOmegaResidual, maximumEddyViscosity);
+        return new KOmegaTransportSolver(mesh).Advance(
+            simulationCase,
+            flowFields,
+            turbulence,
+            wallDistance,
+            freestreamBoundary,
+            useSst: false,
+            initialization ?? TurbulenceInitializationPolicy.CreateDocumentedDefault(simulationCase.Mesh.Recipe.ReferenceChord),
+            relaxationFactor,
+            numericalControls,
+            transportScheme);
     }
 
     protected virtual double ComputeEddyViscosity(
@@ -158,15 +128,15 @@ public class StandardKOmegaModel
         double molecularViscosity)
     {
         var eddyViscosity = density * turbulentKineticEnergy / Math.Max(specificDissipationRate, OmegaFloor);
-        return Math.Clamp(eddyViscosity, 0.0, molecularViscosity * 250.0);
+        return Math.Clamp(eddyViscosity, 0.0, molecularViscosity * DynamicEddyViscosityCapRatio);
     }
 
-    protected static double ComputeFreestreamK(double freestreamSpeed, double turbulenceIntensity)
+    internal static double ComputeFreestreamK(double freestreamSpeed, double turbulenceIntensity)
     {
         return Math.Max(KFloor, 1.5 * Math.Pow(freestreamSpeed * turbulenceIntensity, 2.0));
     }
 
-    protected static double ComputeFreestreamOmega(double freestreamK, double lengthScaleMeters)
+    internal static double ComputeFreestreamOmega(double freestreamK, double lengthScaleMeters)
     {
         return Math.Max(OmegaFloor, Math.Sqrt(Math.Max(freestreamK, KFloor)) / Math.Max(lengthScaleMeters, 1.0e-6));
     }
@@ -177,12 +147,22 @@ public class StandardKOmegaModel
         return 1.0 + Math.Exp(-wallDistanceMeters / decayLength);
     }
 
+    protected virtual double ComputeInitializationEddyViscosity(
+        double density,
+        double turbulentKineticEnergy,
+        double specificDissipationRate,
+        double molecularViscosity)
+    {
+        var eddyViscosity = density * turbulentKineticEnergy / Math.Max(specificDissipationRate, OmegaFloor);
+        return Math.Clamp(eddyViscosity, 0.0, molecularViscosity * StartupEddyViscosityCapRatio);
+    }
+
     protected static double Lerp(double current, double target, double relaxationFactor)
     {
         return current + (relaxationFactor * (target - current));
     }
 
-    protected static double ComputeWallLimitedOmega(
+    internal static double ComputeWallLimitedOmega(
         SimulationCase simulationCase,
         double wallDistanceMeters,
         double density)

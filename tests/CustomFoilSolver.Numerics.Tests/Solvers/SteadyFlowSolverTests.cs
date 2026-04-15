@@ -1,4 +1,5 @@
 using CustomFoilSolver.Cases.Diagnostics;
+using CustomFoilSolver.Numerics.Results;
 using CustomFoilSolver.Numerics.Solvers;
 using CustomFoilSolver.Numerics.Tests.TestSupport;
 
@@ -62,5 +63,30 @@ public sealed class SteadyFlowSolverTests
         Assert.Equal(5, restarted.IterationHistory.Count);
         Assert.Equal(initial.IterationHistory, restarted.IterationHistory.Take(initial.IterationHistory.Count).ToArray());
         Assert.Equal(5, restarted.RestartHandle.CompletedIterations);
+    }
+
+    [Fact]
+    public void Run_records_linear_solve_and_transport_scheme_diagnostics()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var solver = new SteadyFlowSolver();
+
+        var result = solver.Run(
+            simulationCase,
+            topology,
+            new SteadyFlowSolverOptions(
+                IterationCount: 1,
+                NumericalControls: new RansNumericalControls(
+                    StartupFirstOrderIterations: 0,
+                    EnableSecondOrderAfterStartup: true,
+                    MaximumPressureCorrectionIterations: 3)));
+
+        var sample = Assert.Single(result.IterationHistory);
+        Assert.NotNull(sample.MomentumXLinearSolve);
+        Assert.NotNull(sample.MomentumYLinearSolve);
+        Assert.NotNull(sample.PressureCorrectionLinearSolve);
+        Assert.True(sample.PressureCorrectionSweepCount > 0);
+        Assert.True(sample.IterationSolveMilliseconds >= 0.0);
+        Assert.Equal(TransportDiscretizationKind.BoundedSecondOrderUpwind, sample.TransportScheme);
     }
 }

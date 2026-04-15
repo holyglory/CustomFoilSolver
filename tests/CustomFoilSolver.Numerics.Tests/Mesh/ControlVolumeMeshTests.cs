@@ -1,5 +1,6 @@
 using CustomFoilSolver.Numerics.Mesh;
 using CustomFoilSolver.Numerics.Tests.TestSupport;
+using CustomFoilSolver.Meshing.Domain;
 
 namespace CustomFoilSolver.Numerics.Tests.Mesh;
 
@@ -45,6 +46,69 @@ public sealed class ControlVolumeMeshTests
                 Assert.Equal(zone.ZoneIndex, topology.FaceBoundaryZoneIndices[faceIndex]);
             }
         }
+    }
+
+    [Fact]
+    public void FromSolverMesh_reconstructs_cell_polygons_when_face_ids_are_not_loop_ordered()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out _);
+        var reference = ControlVolumeMesh.FromSolverMesh(simulationCase.Mesh);
+        var shuffledMesh = new SolverMesh(
+            simulationCase.Mesh.Cells
+                .Select(cell => new SolverCell(
+                    cell.Id,
+                    cell.FaceIds.OrderByDescending(faceId => faceId).ToArray(),
+                    cell.CellType))
+                .ToArray(),
+            simulationCase.Mesh.Faces,
+            simulationCase.Mesh.Boundaries,
+            simulationCase.Mesh.BodyIdentities,
+            simulationCase.Mesh.Recipe);
+
+        var reconstructed = ControlVolumeMesh.FromSolverMesh(shuffledMesh);
+
+        Assert.Equal(reference.CellCount, reconstructed.CellCount);
+        for (var cellIndex = 0; cellIndex < reference.CellCount; cellIndex++)
+        {
+            Assert.Equal(reference.CellArea[cellIndex], reconstructed.CellArea[cellIndex], 12);
+            Assert.Equal(reference.CellCenterX[cellIndex], reconstructed.CellCenterX[cellIndex], 12);
+            Assert.Equal(reference.CellCenterY[cellIndex], reconstructed.CellCenterY[cellIndex], 12);
+        }
+    }
+
+    [Fact]
+    public void FromSolverMesh_assigns_generated_farfield_zone_to_unclassified_open_faces()
+    {
+        var recipe = NumericsTestCaseFactory.CreateMinimalWallCase(out _).Mesh.Recipe;
+        var solverMesh = new SolverMesh(
+            Cells:
+            [
+                new SolverCell(0, [0, 1, 2, 3], SolverCellType.Fluid),
+            ],
+            Faces:
+            [
+                new SolverFace(0, new SolverPoint(0.0, 0.0), new SolverPoint(1.0, 0.0), 0, null, "bottom"),
+                new SolverFace(1, new SolverPoint(1.0, 0.0), new SolverPoint(1.0, 1.0), 0, null, "right"),
+                new SolverFace(2, new SolverPoint(1.0, 1.0), new SolverPoint(0.0, 1.0), 0, null, null),
+                new SolverFace(3, new SolverPoint(0.0, 1.0), new SolverPoint(0.0, 0.0), 0, null, "left"),
+            ],
+            Boundaries:
+            [
+                new SolverBoundarySegment("bottom", SolverBoundaryType.Farfield, null, [0]),
+                new SolverBoundarySegment("right", SolverBoundaryType.Farfield, null, [1]),
+                new SolverBoundarySegment("left", SolverBoundaryType.Farfield, null, [3]),
+            ],
+            BodyIdentities: [],
+            Recipe: recipe);
+
+        var topology = ControlVolumeMesh.FromSolverMesh(solverMesh);
+        var generatedZone = Assert.Single(
+            topology.BoundaryZones,
+            zone => zone.SegmentId == "__generated_farfield_unclassified__");
+
+        Assert.Equal(SolverBoundaryType.Farfield, generatedZone.BoundaryType);
+        Assert.Equal([2], generatedZone.FaceIndices);
+        Assert.Equal(generatedZone.ZoneIndex, topology.FaceBoundaryZoneIndices[2]);
     }
 
     private static string FormatTopology(ControlVolumeMesh mesh)

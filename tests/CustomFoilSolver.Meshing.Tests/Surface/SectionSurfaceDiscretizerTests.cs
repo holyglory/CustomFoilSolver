@@ -68,8 +68,8 @@ public sealed class SectionSurfaceDiscretizerTests
         var result = discretizer.Discretize(geometry, MeshGenerationPreset.SolverDefault);
 
         var chain = Assert.Single(result.Chains);
-        Assert.True(chain.Loop.Count <= 41);
-        Assert.True(chain.Segments.Count <= 41);
+        Assert.True(chain.Loop.Count > 150);
+        Assert.Equal(chain.Loop.Count, chain.Segments.Count);
         Assert.Equal(0.0, chain.LeadingEdge.X, 6);
         Assert.Equal(1.0, chain.TrailingEdgeMidpoint.X, 6);
         Assert.Equal(chain.Segments.Sum(segment => segment.Length), chain.Perimeter, 9);

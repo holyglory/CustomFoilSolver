@@ -23,8 +23,18 @@ public sealed class MeshQualityEvaluatorTests
         Assert.True(report.MinimumFaceOrthogonality > 0.0);
         Assert.True(report.WakeCellCount > 0);
         Assert.Equal(0, report.CompressedLayerCount);
+        Assert.True(report.AverageBodyTouchingCellArea > 0.0);
+        Assert.True(report.AverageBodyCrossingLength > 0.0);
+        Assert.True(report.BodyTouchingCellAreaStandardDeviation >= 0.0);
+        Assert.True(report.BodyCrossingLengthStandardDeviation >= 0.0);
+        Assert.True(report.SharpCornerCellCount >= 0);
+        Assert.True(report.VeryHighAspectRatioCellCount >= 0);
         Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricMinimumSignedCellArea);
         Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricWakeCoverage);
+        Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricAverageBodyTouchingCellArea);
+        Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricAverageBodyCrossingLength);
+        Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricSharpCornerCellCount);
+        Assert.Contains(report.Diagnostics.Events, diagnostic => diagnostic.Code == MeshDiagnosticCodes.MetricVeryHighAspectRatioCellCount);
         Assert.DoesNotContain(report.Diagnostics.Errors, diagnostic => diagnostic.Code == MeshDiagnosticCodes.InvalidCellArea);
     }
 

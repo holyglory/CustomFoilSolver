@@ -38,6 +38,19 @@ public sealed record MeshOperatingPointHint(
         : throw new ArgumentOutOfRangeException(nameof(TargetWallYPlus), "Target wall y+ must be positive.");
 }
 
+public sealed record MeshDistanceRefinementBand(
+    double DistanceInReferenceChords,
+    int RefinementLevel)
+{
+    public double DistanceInReferenceChords { get; } = DistanceInReferenceChords > 0.0
+        ? DistanceInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(DistanceInReferenceChords), "Refinement-band distance must be positive.");
+
+    public int RefinementLevel { get; } = RefinementLevel >= 0
+        ? RefinementLevel
+        : throw new ArgumentOutOfRangeException(nameof(RefinementLevel), "Refinement level must be zero or greater.");
+}
+
 public sealed record MeshGenerationOverrides(
     int? TargetSurfacePointsPerBody = null,
     int? MaximumBackgroundIntervalsPerAxis = null,
@@ -49,10 +62,25 @@ public sealed record MeshGenerationOverrides(
     double? WakeHalfWidthInReferenceChords = null,
     double? WakeTargetCellSizeInReferenceChords = null,
     double? FarfieldRadiusInReferenceChords = null,
+    double? UpstreamFarfieldExtentInReferenceChords = null,
+    double? DownstreamFarfieldExtentInReferenceChords = null,
+    double? LateralFarfieldExtentInReferenceChords = null,
     double? NearBodyRefinementBandThicknessInReferenceChords = null,
     double? NearBodyTargetCellSizeInReferenceChords = null,
+    double? NearBodyGlobalXAxisBandThicknessInReferenceChords = null,
+    double? NearBodyGlobalYAxisBandThicknessInReferenceChords = null,
+    double? NearBodyGlobalXAxisTargetCellSizeInReferenceChords = null,
+    double? NearBodyGlobalYAxisTargetCellSizeInReferenceChords = null,
+    double? BodyIntersectingCellMaximumSizeRatio = null,
     double? LeadingEdgeRefinementRadiusInReferenceChords = null,
-    double? TrailingEdgeRefinementRadiusInReferenceChords = null)
+    double? TrailingEdgeRefinementRadiusInReferenceChords = null,
+    double? GlobalTargetCellSizeInReferenceChords = null,
+    int? MaximumLocalRefinementDepth = null,
+    IReadOnlyList<MeshDistanceRefinementBand>? BoundaryLayerRefinementBands = null,
+    IReadOnlyList<MeshDistanceRefinementBand>? WakeRefinementBands = null,
+    double? WakeSpreadAngleDegrees = null,
+    double? WakeAngleOfAttackMinimumDegrees = null,
+    double? WakeAngleOfAttackMaximumDegrees = null)
 {
     public int? TargetSurfacePointsPerBody { get; } = TargetSurfacePointsPerBody is null or > 0
         ? TargetSurfacePointsPerBody
@@ -94,6 +122,18 @@ public sealed record MeshGenerationOverrides(
         ? FarfieldRadiusInReferenceChords
         : throw new ArgumentOutOfRangeException(nameof(FarfieldRadiusInReferenceChords), "Farfield radius must be positive.");
 
+    public double? UpstreamFarfieldExtentInReferenceChords { get; } = UpstreamFarfieldExtentInReferenceChords is null || UpstreamFarfieldExtentInReferenceChords > 0.0
+        ? UpstreamFarfieldExtentInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(UpstreamFarfieldExtentInReferenceChords), "Upstream farfield extent must be positive.");
+
+    public double? DownstreamFarfieldExtentInReferenceChords { get; } = DownstreamFarfieldExtentInReferenceChords is null || DownstreamFarfieldExtentInReferenceChords > 0.0
+        ? DownstreamFarfieldExtentInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(DownstreamFarfieldExtentInReferenceChords), "Downstream farfield extent must be positive.");
+
+    public double? LateralFarfieldExtentInReferenceChords { get; } = LateralFarfieldExtentInReferenceChords is null || LateralFarfieldExtentInReferenceChords > 0.0
+        ? LateralFarfieldExtentInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(LateralFarfieldExtentInReferenceChords), "Lateral farfield extent must be positive.");
+
     public double? NearBodyRefinementBandThicknessInReferenceChords { get; } = NearBodyRefinementBandThicknessInReferenceChords is null || NearBodyRefinementBandThicknessInReferenceChords > 0.0
         ? NearBodyRefinementBandThicknessInReferenceChords
         : throw new ArgumentOutOfRangeException(nameof(NearBodyRefinementBandThicknessInReferenceChords), "Near-body refinement band thickness must be positive.");
@@ -102,6 +142,26 @@ public sealed record MeshGenerationOverrides(
         ? NearBodyTargetCellSizeInReferenceChords
         : throw new ArgumentOutOfRangeException(nameof(NearBodyTargetCellSizeInReferenceChords), "Near-body target cell size must be positive.");
 
+    public double? NearBodyGlobalXAxisBandThicknessInReferenceChords { get; } = NearBodyGlobalXAxisBandThicknessInReferenceChords is null || NearBodyGlobalXAxisBandThicknessInReferenceChords > 0.0
+        ? NearBodyGlobalXAxisBandThicknessInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(NearBodyGlobalXAxisBandThicknessInReferenceChords), "Near-body global x-axis band thickness must be positive.");
+
+    public double? NearBodyGlobalYAxisBandThicknessInReferenceChords { get; } = NearBodyGlobalYAxisBandThicknessInReferenceChords is null || NearBodyGlobalYAxisBandThicknessInReferenceChords > 0.0
+        ? NearBodyGlobalYAxisBandThicknessInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(NearBodyGlobalYAxisBandThicknessInReferenceChords), "Near-body global y-axis band thickness must be positive.");
+
+    public double? NearBodyGlobalXAxisTargetCellSizeInReferenceChords { get; } = NearBodyGlobalXAxisTargetCellSizeInReferenceChords is null || NearBodyGlobalXAxisTargetCellSizeInReferenceChords > 0.0
+        ? NearBodyGlobalXAxisTargetCellSizeInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(NearBodyGlobalXAxisTargetCellSizeInReferenceChords), "Near-body global x-axis target cell size must be positive.");
+
+    public double? NearBodyGlobalYAxisTargetCellSizeInReferenceChords { get; } = NearBodyGlobalYAxisTargetCellSizeInReferenceChords is null || NearBodyGlobalYAxisTargetCellSizeInReferenceChords > 0.0
+        ? NearBodyGlobalYAxisTargetCellSizeInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(NearBodyGlobalYAxisTargetCellSizeInReferenceChords), "Near-body global y-axis target cell size must be positive.");
+
+    public double? BodyIntersectingCellMaximumSizeRatio { get; } = BodyIntersectingCellMaximumSizeRatio is null || BodyIntersectingCellMaximumSizeRatio > 1.0
+        ? BodyIntersectingCellMaximumSizeRatio
+        : throw new ArgumentOutOfRangeException(nameof(BodyIntersectingCellMaximumSizeRatio), "Body-intersecting cell maximum size ratio must be greater than 1.0.");
+
     public double? LeadingEdgeRefinementRadiusInReferenceChords { get; } = LeadingEdgeRefinementRadiusInReferenceChords is null || LeadingEdgeRefinementRadiusInReferenceChords > 0.0
         ? LeadingEdgeRefinementRadiusInReferenceChords
         : throw new ArgumentOutOfRangeException(nameof(LeadingEdgeRefinementRadiusInReferenceChords), "Leading-edge refinement radius must be positive.");
@@ -109,6 +169,45 @@ public sealed record MeshGenerationOverrides(
     public double? TrailingEdgeRefinementRadiusInReferenceChords { get; } = TrailingEdgeRefinementRadiusInReferenceChords is null || TrailingEdgeRefinementRadiusInReferenceChords > 0.0
         ? TrailingEdgeRefinementRadiusInReferenceChords
         : throw new ArgumentOutOfRangeException(nameof(TrailingEdgeRefinementRadiusInReferenceChords), "Trailing-edge refinement radius must be positive.");
+
+    public double? GlobalTargetCellSizeInReferenceChords { get; } = GlobalTargetCellSizeInReferenceChords is null || GlobalTargetCellSizeInReferenceChords > 0.0
+        ? GlobalTargetCellSizeInReferenceChords
+        : throw new ArgumentOutOfRangeException(nameof(GlobalTargetCellSizeInReferenceChords), "Global target cell size must be positive.");
+
+    public int? MaximumLocalRefinementDepth { get; } = MaximumLocalRefinementDepth is null or >= 0
+        ? MaximumLocalRefinementDepth
+        : throw new ArgumentOutOfRangeException(nameof(MaximumLocalRefinementDepth), "Maximum local refinement depth must be zero or greater.");
+
+    public IReadOnlyList<MeshDistanceRefinementBand>? BoundaryLayerRefinementBands { get; } = BoundaryLayerRefinementBands is null
+        ? null
+        : ValidateBands(nameof(BoundaryLayerRefinementBands), BoundaryLayerRefinementBands);
+
+    public IReadOnlyList<MeshDistanceRefinementBand>? WakeRefinementBands { get; } = WakeRefinementBands is null
+        ? null
+        : ValidateBands(nameof(WakeRefinementBands), WakeRefinementBands);
+
+    public double? WakeSpreadAngleDegrees { get; } = WakeSpreadAngleDegrees is null || WakeSpreadAngleDegrees >= 0.0
+        ? WakeSpreadAngleDegrees
+        : throw new ArgumentOutOfRangeException(nameof(WakeSpreadAngleDegrees), "Wake spread angle must be zero or greater.");
+
+    public double? WakeAngleOfAttackMinimumDegrees { get; } = WakeAngleOfAttackMinimumDegrees;
+
+    public double? WakeAngleOfAttackMaximumDegrees { get; } = WakeAngleOfAttackMaximumDegrees;
+
+    private static IReadOnlyList<MeshDistanceRefinementBand> ValidateBands(
+        string parameterName,
+        IReadOnlyList<MeshDistanceRefinementBand> bands)
+    {
+        if (bands.Count == 0)
+        {
+            throw new ArgumentException("Refinement-band lists must contain at least one entry when provided.", parameterName);
+        }
+
+        return bands
+            .OrderBy(band => band.DistanceInReferenceChords)
+            .ThenBy(band => band.RefinementLevel)
+            .ToArray();
+    }
 }
 
 public sealed record MeshDiagnostic(
@@ -357,7 +456,8 @@ public sealed record MeshGenerationRequest(
     SectionGeometry Section,
     MeshGenerationPreset Preset,
     MeshGenerationOverrides? Overrides = null,
-    MeshOperatingPointHint? OperatingPointHint = null)
+    MeshOperatingPointHint? OperatingPointHint = null,
+    double? AngleOfAttackDegrees = null)
 {
     public SectionGeometry Section { get; } = Section ?? throw new ArgumentNullException(nameof(Section));
 

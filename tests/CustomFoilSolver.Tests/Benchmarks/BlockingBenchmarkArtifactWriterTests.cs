@@ -13,6 +13,7 @@ public sealed class BlockingBenchmarkArtifactWriterTests
         var writer = new BlockingBenchmarkArtifactWriter(catalog);
         var outputRoot = Path.Combine(Path.GetTempPath(), "CustomFoilSolver.BlockingBenchmarkArtifacts", Guid.NewGuid().ToString("N"));
         var result = await CreateDriftFailureAsync();
+        var blockingCaseId = Assert.Single(catalog.LoadBlockingSuiteCases()).CaseId;
 
         var evidence = writer.WriteFailureArtifacts(result, outputRoot);
 
@@ -28,7 +29,7 @@ public sealed class BlockingBenchmarkArtifactWriterTests
         var markdown = File.ReadAllText(evidence.SummaryMarkdownPath);
         var csv = File.ReadAllText(evidence.SummaryCsvPath);
 
-        Assert.Equal("naca0012-tmr-wt", jsonRoot.GetProperty("caseId").GetString());
+        Assert.Equal(blockingCaseId, jsonRoot.GetProperty("caseId").GetString());
         Assert.Equal("BenchmarkDrift", jsonRoot.GetProperty("failureKind").GetString());
         Assert.True(jsonRoot.TryGetProperty("benchmarkFingerprint", out _));
         Assert.True(jsonRoot.TryGetProperty("convergenceFingerprint", out _));
@@ -83,7 +84,9 @@ public sealed class BlockingBenchmarkArtifactWriterTests
 
     private static async Task<BlockingBenchmarkSuiteResult> CreateDriftFailureAsync()
     {
-        var passing = await new CustomFoilSolverFacade().RunBenchmarkCaseAsync("naca0012-tmr-wt");
+        var catalog = new BenchmarkCatalog();
+        var blockingCaseId = Assert.Single(catalog.LoadBlockingSuiteCases()).CaseId;
+        var passing = await new CustomFoilSolverFacade().RunBenchmarkCaseAsync(blockingCaseId);
         var originalPoint = passing.Points[0];
         var driftedPoint = new BenchmarkPointReview(
             originalPoint.Reference,

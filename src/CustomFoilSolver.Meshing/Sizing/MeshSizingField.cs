@@ -17,11 +17,26 @@ public sealed record MeshSizingIntentOverrides(
     double? WakeHalfWidthInReferenceChords,
     double? WakeTargetCellSizeInReferenceChords,
     double? FarfieldRadiusInReferenceChords,
+    double? UpstreamFarfieldExtentInReferenceChords = null,
+    double? DownstreamFarfieldExtentInReferenceChords = null,
+    double? LateralFarfieldExtentInReferenceChords = null,
     double? GapTargetCellSize = null,
     double? NearBodyRefinementBandThicknessInReferenceChords = null,
     double? NearBodyTargetCellSizeInReferenceChords = null,
+    double? NearBodyGlobalXAxisBandThicknessInReferenceChords = null,
+    double? NearBodyGlobalYAxisBandThicknessInReferenceChords = null,
+    double? NearBodyGlobalXAxisTargetCellSizeInReferenceChords = null,
+    double? NearBodyGlobalYAxisTargetCellSizeInReferenceChords = null,
+    double? BodyIntersectingCellMaximumSizeRatio = null,
     double? LeadingEdgeRefinementRadiusInReferenceChords = null,
-    double? TrailingEdgeRefinementRadiusInReferenceChords = null);
+    double? TrailingEdgeRefinementRadiusInReferenceChords = null,
+    double? GlobalTargetCellSizeInReferenceChords = null,
+    int? MaximumLocalRefinementDepth = null,
+    IReadOnlyList<MeshDistanceRefinementBand>? BoundaryLayerRefinementBands = null,
+    IReadOnlyList<MeshDistanceRefinementBand>? WakeRefinementBands = null,
+    double? WakeSpreadAngleDegrees = null,
+    double? WakeAngleOfAttackMinimumDegrees = null,
+    double? WakeAngleOfAttackMaximumDegrees = null);
 
 public sealed record MeshFarfieldSizingRule(
     double Radius,
@@ -108,6 +123,11 @@ public sealed record MeshGapSizingRule(
 public sealed record MeshSurfaceSizingRule(
     double BandThickness,
     double SurfaceCellSize,
+    double GlobalXAxisBandThickness,
+    double GlobalYAxisBandThickness,
+    double GlobalXAxisCellSize,
+    double GlobalYAxisCellSize,
+    double BodyIntersectingCellMaximumSizeRatio,
     double LeadingEdgeRadius,
     double LeadingEdgeCellSize,
     double TrailingEdgeRadius,
@@ -120,6 +140,26 @@ public sealed record MeshSurfaceSizingRule(
     public double SurfaceCellSize { get; } = SurfaceCellSize > 0.0
         ? SurfaceCellSize
         : throw new ArgumentOutOfRangeException(nameof(SurfaceCellSize), "Surface target cell size must be positive.");
+
+    public double GlobalXAxisBandThickness { get; } = GlobalXAxisBandThickness > 0.0
+        ? GlobalXAxisBandThickness
+        : throw new ArgumentOutOfRangeException(nameof(GlobalXAxisBandThickness), "Near-body global x-axis band thickness must be positive.");
+
+    public double GlobalYAxisBandThickness { get; } = GlobalYAxisBandThickness > 0.0
+        ? GlobalYAxisBandThickness
+        : throw new ArgumentOutOfRangeException(nameof(GlobalYAxisBandThickness), "Near-body global y-axis band thickness must be positive.");
+
+    public double GlobalXAxisCellSize { get; } = GlobalXAxisCellSize > 0.0
+        ? GlobalXAxisCellSize
+        : throw new ArgumentOutOfRangeException(nameof(GlobalXAxisCellSize), "Near-body global x-axis target cell size must be positive.");
+
+    public double GlobalYAxisCellSize { get; } = GlobalYAxisCellSize > 0.0
+        ? GlobalYAxisCellSize
+        : throw new ArgumentOutOfRangeException(nameof(GlobalYAxisCellSize), "Near-body global y-axis target cell size must be positive.");
+
+    public double BodyIntersectingCellMaximumSizeRatio { get; } = BodyIntersectingCellMaximumSizeRatio > 1.0
+        ? BodyIntersectingCellMaximumSizeRatio
+        : throw new ArgumentOutOfRangeException(nameof(BodyIntersectingCellMaximumSizeRatio), "Body-intersecting cell maximum size ratio must be greater than 1.0.");
 
     public double LeadingEdgeRadius { get; } = LeadingEdgeRadius > 0.0
         ? LeadingEdgeRadius
@@ -138,6 +178,36 @@ public sealed record MeshSurfaceSizingRule(
         : throw new ArgumentOutOfRangeException(nameof(TrailingEdgeCellSize), "Trailing-edge target cell size must be positive.");
 }
 
+public sealed record MeshAdaptiveRefinementRule(
+    double GlobalTargetCellSize,
+    int MaximumLocalRefinementDepth,
+    IReadOnlyList<MeshDistanceRefinementBand> BoundaryLayerBands,
+    IReadOnlyList<MeshDistanceRefinementBand> WakeBands,
+    double WakeSpreadAngleDegrees,
+    double WakeAngleOfAttackMinimumDegrees,
+    double WakeAngleOfAttackMaximumDegrees)
+{
+    public double GlobalTargetCellSize { get; } = GlobalTargetCellSize > 0.0
+        ? GlobalTargetCellSize
+        : throw new ArgumentOutOfRangeException(nameof(GlobalTargetCellSize), "Global target cell size must be positive.");
+
+    public int MaximumLocalRefinementDepth { get; } = MaximumLocalRefinementDepth >= 0
+        ? MaximumLocalRefinementDepth
+        : throw new ArgumentOutOfRangeException(nameof(MaximumLocalRefinementDepth), "Maximum local refinement depth must be zero or greater.");
+
+    public IReadOnlyList<MeshDistanceRefinementBand> BoundaryLayerBands { get; } = BoundaryLayerBands is { Count: > 0 }
+        ? BoundaryLayerBands
+        : throw new ArgumentException("Boundary-layer refinement bands are required.", nameof(BoundaryLayerBands));
+
+    public IReadOnlyList<MeshDistanceRefinementBand> WakeBands { get; } = WakeBands is { Count: > 0 }
+        ? WakeBands
+        : throw new ArgumentException("Wake refinement bands are required.", nameof(WakeBands));
+
+    public double WakeSpreadAngleDegrees { get; } = WakeSpreadAngleDegrees >= 0.0
+        ? WakeSpreadAngleDegrees
+        : throw new ArgumentOutOfRangeException(nameof(WakeSpreadAngleDegrees), "Wake spread angle must be zero or greater.");
+}
+
 public sealed record MeshSizingField(
     MeshGenerationPreset Preset,
     double SectionReferenceChord,
@@ -150,6 +220,7 @@ public sealed record MeshSizingField(
     MeshWakeSizingRule Wake,
     MeshGapSizingRule Gap,
     MeshSurfaceSizingRule Surface,
+    MeshAdaptiveRefinementRule Adaptive,
     MeshSizingIntentOverrides? IntentOverrides,
     MeshRecipeMetadata Recipe,
     string DeterministicSignature)
@@ -186,6 +257,8 @@ public sealed record MeshSizingField(
 
     public MeshSurfaceSizingRule Surface { get; } = Surface ?? throw new ArgumentNullException(nameof(Surface));
 
+    public MeshAdaptiveRefinementRule Adaptive { get; } = Adaptive ?? throw new ArgumentNullException(nameof(Adaptive));
+
     public MeshRecipeMetadata Recipe { get; } = Recipe ?? throw new ArgumentNullException(nameof(Recipe));
 
     public string DeterministicSignature { get; } = string.IsNullOrWhiteSpace(DeterministicSignature)
@@ -215,7 +288,10 @@ public sealed record MeshSizingField(
             wallSpacing.FirstLayerHeight,
             layerCount,
             growthFactor,
-            farfieldRadiusInChords);
+            farfieldRadiusInChords,
+            overrides?.UpstreamFarfieldExtentInReferenceChords,
+            overrides?.DownstreamFarfieldExtentInReferenceChords,
+            overrides?.LateralFarfieldExtentInReferenceChords);
 
         var baseCellSize = sectionReferenceChord / (targetSurfacePointsPerBody / GetBaseCellDivisor(preset));
         var wallThickness = ComputeTotalThickness(wallSpacing.FirstLayerHeight, growthFactor, layerCount);
@@ -226,7 +302,13 @@ public sealed record MeshSizingField(
             Math.Max(baseCellSize * 0.7, wallThickness / Math.Max(1.0, layerCount * 0.55)));
 
         var farfieldRadius = farfieldRadiusInChords * sectionReferenceChord;
-        var farfield = CreateFarfieldRule(preset, farfieldRadius);
+        var farfield = CreateFarfieldRule(
+            preset,
+            sectionReferenceChord,
+            farfieldRadius,
+            overrides?.UpstreamFarfieldExtentInReferenceChords,
+            overrides?.DownstreamFarfieldExtentInReferenceChords,
+            overrides?.LateralFarfieldExtentInReferenceChords);
         var wake = new MeshWakeSizingRule(
             wakeLengthInChords * sectionReferenceChord,
             wakeHalfWidthInChords * sectionReferenceChord,
@@ -251,9 +333,31 @@ public sealed record MeshSizingField(
             : Math.Max(
                 wallThickness * GetSurfaceBandWallThicknessFactor(preset),
                 nearBodyTargetCellSize * GetSurfaceBandCellDepth(preset));
+        var globalXAxisBandThickness = overrides?.NearBodyGlobalXAxisBandThicknessInReferenceChords is double explicitGlobalXBand
+            ? explicitGlobalXBand * sectionReferenceChord
+            : Math.Max(nearBodyBandThickness * 1.35, nearBodyTargetCellSize * 10.0);
+        var globalYAxisBandThickness = overrides?.NearBodyGlobalYAxisBandThicknessInReferenceChords is double explicitGlobalYBand
+            ? explicitGlobalYBand * sectionReferenceChord
+            : Math.Max(nearBodyBandThickness * 1.50, nearBodyTargetCellSize * 10.5);
+        var globalXAxisCellSize = overrides?.NearBodyGlobalXAxisTargetCellSizeInReferenceChords is double explicitGlobalXTarget
+            ? explicitGlobalXTarget * sectionReferenceChord
+            : Math.Min(
+                nearBodyTargetCellSize * 0.50,
+                sectionReferenceChord / (targetSurfacePointsPerBody * 1.75));
+        var globalYAxisCellSize = overrides?.NearBodyGlobalYAxisTargetCellSizeInReferenceChords is double explicitGlobalYTarget
+            ? explicitGlobalYTarget * sectionReferenceChord
+            : Math.Min(
+                nearBodyTargetCellSize * 0.60,
+                sectionReferenceChord / (targetSurfacePointsPerBody * 1.35));
+        var bodyIntersectingCellMaximumSizeRatio = overrides?.BodyIntersectingCellMaximumSizeRatio ?? 1.85;
         var surface = new MeshSurfaceSizingRule(
             nearBodyBandThickness,
             nearBodyTargetCellSize,
+            globalXAxisBandThickness,
+            globalYAxisBandThickness,
+            globalXAxisCellSize,
+            globalYAxisCellSize,
+            bodyIntersectingCellMaximumSizeRatio,
             overrides?.LeadingEdgeRefinementRadiusInReferenceChords is double explicitLeadingEdgeRadius
                 ? explicitLeadingEdgeRadius * sectionReferenceChord
                 : Math.Max(sectionReferenceChord * GetLeadingEdgeRadiusInChords(preset), nearBodyBandThickness * 0.85),
@@ -266,6 +370,14 @@ public sealed record MeshSizingField(
             Math.Min(
                 nearBodyTargetCellSize * GetTrailingEdgeTighteningFactor(preset),
                 sectionReferenceChord / (targetSurfacePointsPerBody * GetTrailingEdgeTargetDivisor(preset))));
+        var adaptive = CreateAdaptiveRefinementRule(
+            preset,
+            sectionReferenceChord,
+            baseCellSize,
+            nearBodyBandThickness,
+            wakeLengthInChords,
+            wakeHalfWidthInChords,
+            overrides);
         var intentOverrides = new MeshSizingIntentOverrides(
             overrides?.TargetSurfacePointsPerBody,
             overrides?.MaximumBackgroundIntervalsPerAxis,
@@ -277,10 +389,25 @@ public sealed record MeshSizingField(
             overrides?.WakeHalfWidthInReferenceChords,
             overrides?.WakeTargetCellSizeInReferenceChords,
             overrides?.FarfieldRadiusInReferenceChords,
+            UpstreamFarfieldExtentInReferenceChords: overrides?.UpstreamFarfieldExtentInReferenceChords,
+            DownstreamFarfieldExtentInReferenceChords: overrides?.DownstreamFarfieldExtentInReferenceChords,
+            LateralFarfieldExtentInReferenceChords: overrides?.LateralFarfieldExtentInReferenceChords,
             NearBodyRefinementBandThicknessInReferenceChords: overrides?.NearBodyRefinementBandThicknessInReferenceChords,
             NearBodyTargetCellSizeInReferenceChords: overrides?.NearBodyTargetCellSizeInReferenceChords,
+            NearBodyGlobalXAxisBandThicknessInReferenceChords: overrides?.NearBodyGlobalXAxisBandThicknessInReferenceChords,
+            NearBodyGlobalYAxisBandThicknessInReferenceChords: overrides?.NearBodyGlobalYAxisBandThicknessInReferenceChords,
+            NearBodyGlobalXAxisTargetCellSizeInReferenceChords: overrides?.NearBodyGlobalXAxisTargetCellSizeInReferenceChords,
+            NearBodyGlobalYAxisTargetCellSizeInReferenceChords: overrides?.NearBodyGlobalYAxisTargetCellSizeInReferenceChords,
+            BodyIntersectingCellMaximumSizeRatio: overrides?.BodyIntersectingCellMaximumSizeRatio,
             LeadingEdgeRefinementRadiusInReferenceChords: overrides?.LeadingEdgeRefinementRadiusInReferenceChords,
-            TrailingEdgeRefinementRadiusInReferenceChords: overrides?.TrailingEdgeRefinementRadiusInReferenceChords);
+            TrailingEdgeRefinementRadiusInReferenceChords: overrides?.TrailingEdgeRefinementRadiusInReferenceChords,
+            GlobalTargetCellSizeInReferenceChords: overrides?.GlobalTargetCellSizeInReferenceChords,
+            MaximumLocalRefinementDepth: overrides?.MaximumLocalRefinementDepth,
+            BoundaryLayerRefinementBands: overrides?.BoundaryLayerRefinementBands,
+            WakeRefinementBands: overrides?.WakeRefinementBands,
+            WakeSpreadAngleDegrees: overrides?.WakeSpreadAngleDegrees,
+            WakeAngleOfAttackMinimumDegrees: overrides?.WakeAngleOfAttackMinimumDegrees,
+            WakeAngleOfAttackMaximumDegrees: overrides?.WakeAngleOfAttackMaximumDegrees);
         var overrideSummary = BuildOverrideSummary(overrides);
         var recipe = MeshRecipeMetadata.ForAcceptedMesh(
             preset,
@@ -302,6 +429,7 @@ public sealed record MeshSizingField(
             wake,
             gap,
             surface,
+            adaptive,
             intentOverrides,
             recipe,
             CreateSignature(
@@ -312,14 +440,29 @@ public sealed record MeshSizingField(
                 baseCellSize.ToString("G17", CultureInfo.InvariantCulture),
                 wallThickness.ToString("G17", CultureInfo.InvariantCulture),
                 farfield.Radius.ToString("G17", CultureInfo.InvariantCulture),
+                farfield.UpstreamExtent.ToString("G17", CultureInfo.InvariantCulture),
+                farfield.DownstreamExtent.ToString("G17", CultureInfo.InvariantCulture),
+                farfield.LateralExtent.ToString("G17", CultureInfo.InvariantCulture),
                 wake.Length.ToString("G17", CultureInfo.InvariantCulture),
                 gap.TargetCellSize.ToString("G17", CultureInfo.InvariantCulture),
                 surface.BandThickness.ToString("G17", CultureInfo.InvariantCulture),
                 surface.SurfaceCellSize.ToString("G17", CultureInfo.InvariantCulture),
+                surface.GlobalXAxisBandThickness.ToString("G17", CultureInfo.InvariantCulture),
+                surface.GlobalYAxisBandThickness.ToString("G17", CultureInfo.InvariantCulture),
+                surface.GlobalXAxisCellSize.ToString("G17", CultureInfo.InvariantCulture),
+                surface.GlobalYAxisCellSize.ToString("G17", CultureInfo.InvariantCulture),
+                surface.BodyIntersectingCellMaximumSizeRatio.ToString("G17", CultureInfo.InvariantCulture),
                 surface.LeadingEdgeRadius.ToString("G17", CultureInfo.InvariantCulture),
                 surface.LeadingEdgeCellSize.ToString("G17", CultureInfo.InvariantCulture),
                 surface.TrailingEdgeRadius.ToString("G17", CultureInfo.InvariantCulture),
                 surface.TrailingEdgeCellSize.ToString("G17", CultureInfo.InvariantCulture),
+                adaptive.GlobalTargetCellSize.ToString("G17", CultureInfo.InvariantCulture),
+                adaptive.MaximumLocalRefinementDepth.ToString(CultureInfo.InvariantCulture),
+                string.Join(",", adaptive.BoundaryLayerBands.Select(FormatBand)),
+                string.Join(",", adaptive.WakeBands.Select(FormatBand)),
+                adaptive.WakeSpreadAngleDegrees.ToString("G17", CultureInfo.InvariantCulture),
+                adaptive.WakeAngleOfAttackMinimumDegrees.ToString("G17", CultureInfo.InvariantCulture),
+                adaptive.WakeAngleOfAttackMaximumDegrees.ToString("G17", CultureInfo.InvariantCulture),
                 overrideSummary));
     }
 
@@ -366,21 +509,37 @@ public sealed record MeshSizingField(
         return firstLayerHeight * ((Math.Pow(growthFactor, layerCount) - 1.0) / (growthFactor - 1.0));
     }
 
-    private static MeshFarfieldSizingRule CreateFarfieldRule(MeshGenerationPreset preset, double farfieldRadius)
+    private static MeshFarfieldSizingRule CreateFarfieldRule(
+        MeshGenerationPreset preset,
+        double sectionReferenceChord,
+        double farfieldRadius,
+        double? upstreamExtentInChords,
+        double? downstreamExtentInChords,
+        double? lateralExtentInChords)
     {
         var (upstreamFactor, downstreamFactor, lateralFactor) = preset switch
         {
-            MeshGenerationPreset.SolverDefault => (0.65, 1.10, 0.85),
-            MeshGenerationPreset.HighLiftGapAware => (0.70, 1.15, 0.90),
+            MeshGenerationPreset.SolverDefault => (0.45, 0.95, 0.68),
+            MeshGenerationPreset.HighLiftGapAware => (0.55, 1.10, 0.78),
             MeshGenerationPreset.ValidationFarfield => (0.90, 1.35, 1.10),
             _ => throw new ArgumentOutOfRangeException(nameof(preset)),
         };
 
+        var upstreamExtent = upstreamExtentInChords is double explicitUpstreamExtent
+            ? explicitUpstreamExtent * sectionReferenceChord
+            : farfieldRadius * upstreamFactor;
+        var downstreamExtent = downstreamExtentInChords is double explicitDownstreamExtent
+            ? explicitDownstreamExtent * sectionReferenceChord
+            : farfieldRadius * downstreamFactor;
+        var lateralExtent = lateralExtentInChords is double explicitLateralExtent
+            ? explicitLateralExtent * sectionReferenceChord
+            : farfieldRadius * lateralFactor;
+
         return new MeshFarfieldSizingRule(
             farfieldRadius,
-            farfieldRadius * upstreamFactor,
-            farfieldRadius * downstreamFactor,
-            farfieldRadius * lateralFactor);
+            upstreamExtent,
+            downstreamExtent,
+            lateralExtent);
     }
 
     private static void ValidateOverrideEnvelope(
@@ -388,18 +547,130 @@ public sealed record MeshSizingField(
         double firstLayerHeight,
         int layerCount,
         double growthFactor,
-        double farfieldRadiusInChords)
+        double farfieldRadiusInChords,
+        double? upstreamExtentInChords,
+        double? downstreamExtentInChords,
+        double? lateralExtentInChords)
     {
         var totalThickness = ComputeTotalThickness(firstLayerHeight, growthFactor, layerCount);
-        if (farfieldRadiusInChords < 6.0)
+        if (farfieldRadiusInChords < 3.0)
         {
-            throw new ArgumentException("Farfield overrides must keep the outer boundary at least 6 reference chords away.", nameof(farfieldRadiusInChords));
+            throw new ArgumentException("Farfield overrides must keep the outer boundary at least 3 reference chords away.", nameof(farfieldRadiusInChords));
+        }
+
+        if (upstreamExtentInChords is double explicitUpstreamExtent && explicitUpstreamExtent < 0.1)
+        {
+            throw new ArgumentException("Upstream farfield extent overrides must keep the inlet at least 0.1 reference chords ahead of the geometry.", nameof(upstreamExtentInChords));
+        }
+
+        if (downstreamExtentInChords is double explicitDownstreamExtent && explicitDownstreamExtent < 2.0)
+        {
+            throw new ArgumentException("Downstream farfield extent overrides must keep the outlet at least 2.0 reference chords behind the geometry.", nameof(downstreamExtentInChords));
+        }
+
+        if (lateralExtentInChords is double explicitLateralExtent && explicitLateralExtent < 1.0)
+        {
+            throw new ArgumentException("Lateral farfield extent overrides must keep the top and bottom boundaries at least 1.0 reference chords from the geometry centerline.", nameof(lateralExtentInChords));
         }
 
         if (totalThickness >= sectionReferenceChord * 0.12)
         {
             throw new ArgumentException("Wall-transition overrides produce a wall envelope that is too thick for the selected farfield policy.");
         }
+    }
+
+    private static MeshAdaptiveRefinementRule CreateAdaptiveRefinementRule(
+        MeshGenerationPreset preset,
+        double sectionReferenceChord,
+        double baseCellSize,
+        double nearBodyBandThickness,
+        double wakeLengthInChords,
+        double wakeHalfWidthInChords,
+        MeshGenerationOverrides? overrides)
+    {
+        var globalTargetCellSize = overrides?.GlobalTargetCellSizeInReferenceChords is double explicitGlobalTarget
+            ? explicitGlobalTarget * sectionReferenceChord
+            : baseCellSize;
+        var maximumLocalRefinementDepth = Math.Clamp(overrides?.MaximumLocalRefinementDepth ?? GetDefaultAdaptiveDepth(preset), 0, 8);
+        var boundaryLayerBands = (overrides?.BoundaryLayerRefinementBands is { Count: > 0 } explicitBoundaryBands
+                ? explicitBoundaryBands
+                : CreateDefaultBoundaryLayerBands(sectionReferenceChord, nearBodyBandThickness, maximumLocalRefinementDepth))
+            .Where(band => band.RefinementLevel <= maximumLocalRefinementDepth)
+            .DefaultIfEmpty(new MeshDistanceRefinementBand(Math.Max(nearBodyBandThickness / sectionReferenceChord, 0.02), Math.Min(maximumLocalRefinementDepth, 1)))
+            .OrderBy(band => band.DistanceInReferenceChords)
+            .ThenByDescending(band => band.RefinementLevel)
+            .ToArray();
+        var wakeBands = (overrides?.WakeRefinementBands is { Count: > 0 } explicitWakeBands
+                ? explicitWakeBands
+                : CreateDefaultWakeBands(wakeLengthInChords, wakeHalfWidthInChords, maximumLocalRefinementDepth))
+            .Where(band => band.RefinementLevel <= maximumLocalRefinementDepth)
+            .DefaultIfEmpty(new MeshDistanceRefinementBand(Math.Max(1.0, wakeLengthInChords), Math.Min(maximumLocalRefinementDepth, 1)))
+            .OrderBy(band => band.DistanceInReferenceChords)
+            .ThenByDescending(band => band.RefinementLevel)
+            .ToArray();
+
+        var angleMinimum = overrides?.WakeAngleOfAttackMinimumDegrees ?? 0.0;
+        var angleMaximum = overrides?.WakeAngleOfAttackMaximumDegrees ?? angleMinimum;
+        if (angleMaximum < angleMinimum)
+        {
+            (angleMinimum, angleMaximum) = (angleMaximum, angleMinimum);
+        }
+
+        return new MeshAdaptiveRefinementRule(
+            globalTargetCellSize,
+            maximumLocalRefinementDepth,
+            boundaryLayerBands,
+            wakeBands,
+            overrides?.WakeSpreadAngleDegrees ?? 8.0,
+            angleMinimum,
+            angleMaximum);
+    }
+
+    private static IReadOnlyList<MeshDistanceRefinementBand> CreateDefaultBoundaryLayerBands(
+        double sectionReferenceChord,
+        double nearBodyBandThickness,
+        int maximumLocalRefinementDepth)
+    {
+        var nearBodyBandInChords = Math.Max(nearBodyBandThickness / sectionReferenceChord, 0.02);
+        return
+        [
+            new MeshDistanceRefinementBand(Math.Min(nearBodyBandInChords * 0.30, 0.025), Math.Min(maximumLocalRefinementDepth, 3)),
+            new MeshDistanceRefinementBand(Math.Min(nearBodyBandInChords * 0.65, 0.08), Math.Min(maximumLocalRefinementDepth, 2)),
+            new MeshDistanceRefinementBand(Math.Max(nearBodyBandInChords, 0.12), Math.Min(maximumLocalRefinementDepth, 1)),
+        ];
+    }
+
+    private static IReadOnlyList<MeshDistanceRefinementBand> CreateDefaultWakeBands(
+        double wakeLengthInChords,
+        double wakeHalfWidthInChords,
+        int maximumLocalRefinementDepth)
+    {
+        var nearWakeDistance = Math.Max(Math.Min(0.75, wakeLengthInChords * 0.18), wakeHalfWidthInChords * 0.75);
+        var midWakeDistance = Math.Max(Math.Min(2.0, wakeLengthInChords * 0.45), nearWakeDistance + 0.5);
+        return
+        [
+            new MeshDistanceRefinementBand(nearWakeDistance, Math.Min(maximumLocalRefinementDepth, 3)),
+            new MeshDistanceRefinementBand(midWakeDistance, Math.Min(maximumLocalRefinementDepth, 2)),
+            new MeshDistanceRefinementBand(Math.Max(wakeLengthInChords, midWakeDistance + 0.5), Math.Min(maximumLocalRefinementDepth, 1)),
+        ];
+    }
+
+    private static int GetDefaultAdaptiveDepth(MeshGenerationPreset preset)
+    {
+        return preset switch
+        {
+            MeshGenerationPreset.SolverDefault => 4,
+            MeshGenerationPreset.HighLiftGapAware => 4,
+            MeshGenerationPreset.ValidationFarfield => 5,
+            _ => throw new ArgumentOutOfRangeException(nameof(preset)),
+        };
+    }
+
+    private static string FormatBand(MeshDistanceRefinementBand band)
+    {
+        return string.Create(
+            CultureInfo.InvariantCulture,
+            $"{band.DistanceInReferenceChords:G17}:{band.RefinementLevel}");
     }
 
     private static string BuildOverrideSummary(MeshGenerationOverrides? overrides)
@@ -420,10 +691,25 @@ public sealed record MeshSizingField(
         Add(entries, nameof(MeshGenerationOverrides.WakeHalfWidthInReferenceChords), overrides.WakeHalfWidthInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.WakeTargetCellSizeInReferenceChords), overrides.WakeTargetCellSizeInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.FarfieldRadiusInReferenceChords), overrides.FarfieldRadiusInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.UpstreamFarfieldExtentInReferenceChords), overrides.UpstreamFarfieldExtentInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.DownstreamFarfieldExtentInReferenceChords), overrides.DownstreamFarfieldExtentInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.LateralFarfieldExtentInReferenceChords), overrides.LateralFarfieldExtentInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.NearBodyRefinementBandThicknessInReferenceChords), overrides.NearBodyRefinementBandThicknessInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.NearBodyTargetCellSizeInReferenceChords), overrides.NearBodyTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalXAxisBandThicknessInReferenceChords), overrides.NearBodyGlobalXAxisBandThicknessInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalYAxisBandThicknessInReferenceChords), overrides.NearBodyGlobalYAxisBandThicknessInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalXAxisTargetCellSizeInReferenceChords), overrides.NearBodyGlobalXAxisTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalYAxisTargetCellSizeInReferenceChords), overrides.NearBodyGlobalYAxisTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.BodyIntersectingCellMaximumSizeRatio), overrides.BodyIntersectingCellMaximumSizeRatio);
         Add(entries, nameof(MeshGenerationOverrides.LeadingEdgeRefinementRadiusInReferenceChords), overrides.LeadingEdgeRefinementRadiusInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.TrailingEdgeRefinementRadiusInReferenceChords), overrides.TrailingEdgeRefinementRadiusInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.GlobalTargetCellSizeInReferenceChords), overrides.GlobalTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.MaximumLocalRefinementDepth), overrides.MaximumLocalRefinementDepth);
+        Add(entries, nameof(MeshGenerationOverrides.WakeSpreadAngleDegrees), overrides.WakeSpreadAngleDegrees);
+        Add(entries, nameof(MeshGenerationOverrides.WakeAngleOfAttackMinimumDegrees), overrides.WakeAngleOfAttackMinimumDegrees);
+        Add(entries, nameof(MeshGenerationOverrides.WakeAngleOfAttackMaximumDegrees), overrides.WakeAngleOfAttackMaximumDegrees);
+        AddBands(entries, nameof(MeshGenerationOverrides.BoundaryLayerRefinementBands), overrides.BoundaryLayerRefinementBands);
+        AddBands(entries, nameof(MeshGenerationOverrides.WakeRefinementBands), overrides.WakeRefinementBands);
 
         return entries.Count == 0
             ? "Preset only"
@@ -442,12 +728,27 @@ public sealed record MeshSizingField(
             $"{name}={value}"));
     }
 
+    private static void AddBands(
+        ICollection<string> entries,
+        string name,
+        IReadOnlyList<MeshDistanceRefinementBand>? bands)
+    {
+        if (bands is null || bands.Count == 0)
+        {
+            return;
+        }
+
+        entries.Add(string.Create(
+            CultureInfo.InvariantCulture,
+            $"{name}=[{string.Join(",", bands.Select(FormatBand))}]"));
+    }
+
     private static int GetDefaultSurfacePointTarget(MeshGenerationPreset preset)
     {
         return preset switch
         {
-            MeshGenerationPreset.SolverDefault => 220,
-            MeshGenerationPreset.HighLiftGapAware => 260,
+            MeshGenerationPreset.SolverDefault => 300,
+            MeshGenerationPreset.HighLiftGapAware => 300,
             MeshGenerationPreset.ValidationFarfield => 300,
             _ => throw new ArgumentOutOfRangeException(nameof(preset)),
         };
@@ -490,8 +791,8 @@ public sealed record MeshSizingField(
     {
         return preset switch
         {
-            MeshGenerationPreset.SolverDefault => 14.0,
-            MeshGenerationPreset.HighLiftGapAware => 18.0,
+            MeshGenerationPreset.SolverDefault => 8.0,
+            MeshGenerationPreset.HighLiftGapAware => 12.0,
             MeshGenerationPreset.ValidationFarfield => 20.0,
             _ => throw new ArgumentOutOfRangeException(nameof(preset)),
         };
@@ -501,8 +802,8 @@ public sealed record MeshSizingField(
     {
         return preset switch
         {
-            MeshGenerationPreset.SolverDefault => 18.0,
-            MeshGenerationPreset.HighLiftGapAware => 24.0,
+            MeshGenerationPreset.SolverDefault => 8.0,
+            MeshGenerationPreset.HighLiftGapAware => 14.0,
             MeshGenerationPreset.ValidationFarfield => 30.0,
             _ => throw new ArgumentOutOfRangeException(nameof(preset)),
         };

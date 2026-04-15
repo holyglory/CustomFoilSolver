@@ -16,6 +16,8 @@ public static class CaseDiagnosticCodes
     public const string AngleOfAttackInvalid = "FLOW_ANGLE_OF_ATTACK_INVALID";
     public const string MachLimitExceededWarning = "FLOW_MACH_LIMIT_EXCEEDED_WARNING";
     public const string WallResolutionWarning = "SOLV_WALL_RESOLUTION_WARNING";
+    public const string UnsupportedFlowRegimeError = "SOLV_FLOW_REGIME_UNSUPPORTED_ERROR";
+    public const string UnsupportedTransitionModelError = "SOLV_TRANSITION_MODEL_UNSUPPORTED_ERROR";
 }
 
 public sealed record CaseValidationDiagnostic(

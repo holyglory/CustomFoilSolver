@@ -50,7 +50,7 @@ public sealed class LowMachFlowModel
         modelId: "phase3-low-mach-baseline",
         heatCapacityRatio: Phase3HeatCapacityRatio,
         envelopeMachLimit: Phase3MachLimit,
-        initializationPerturbationFraction: 0.02,
+        initializationPerturbationFraction: 0.0,
         defaultRelaxationFactor: 0.45);
 
     public LowMachFlowModel(

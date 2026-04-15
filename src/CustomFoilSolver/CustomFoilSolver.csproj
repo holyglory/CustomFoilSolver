@@ -28,6 +28,8 @@
                       Link="Benchmarks\Fixtures\Geometry\fixture-manifest.json" />
     <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Geometry.Tests\Fixtures\Geometry\Valid\naca0012-near-duplicate.dat"
                       Link="Benchmarks\Fixtures\Geometry\Valid\naca0012-near-duplicate.dat" />
+    <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Geometry.Tests\Fixtures\Geometry\Corpus\naca0012.dat"
+                      Link="Benchmarks\Fixtures\Geometry\Corpus\naca0012.dat" />
     <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Geometry.Tests\Fixtures\Geometry\Corpus\nasa-tmr-three-element.json"
                       Link="Benchmarks\Fixtures\Geometry\Corpus\nasa-tmr-three-element.json" />
     <EmbeddedResource Include="..\..\tests\CustomFoilSolver.Geometry.Tests\Fixtures\Geometry\Corpus\uiuc-validation\*.dat"

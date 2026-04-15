@@ -113,7 +113,6 @@ public sealed record SectionSurfaceDiscretization(
 public sealed class SectionSurfaceDiscretizer
 {
     private const double EqualityTolerance = 1.0e-9;
-    private const int MaxLoopPointsForMeshing = 41;
     private static readonly GeometryFactory GeometryFactory = new();
 
     public SectionSurfaceDiscretization Discretize(
@@ -152,7 +151,7 @@ public sealed class SectionSurfaceDiscretizer
 
         var uniquePoints = GetUniqueLoop(loop);
         var leadingEdgeIndex = FindLeadingEdgeIndex(uniquePoints);
-        var workingPoints = ResampleLoopIfNeeded(uniquePoints, leadingEdgeIndex);
+        var workingPoints = uniquePoints.ToArray();
         leadingEdgeIndex = FindLeadingEdgeIndex(workingPoints);
         var leadingEdge = workingPoints[leadingEdgeIndex];
         var trailingEdgeMidpoint = FindTrailingEdgeMidpoint(workingPoints);
@@ -186,102 +185,6 @@ public sealed class SectionSurfaceDiscretizer
                 trailingEdgeMidpoint.Y.ToString("G17", CultureInfo.InvariantCulture),
                 string.Join("|", segments.Select(FormatSegment)),
             }));
-    }
-
-    private static IReadOnlyList<SectionPoint> ResampleLoopIfNeeded(
-        IReadOnlyList<SectionPoint> uniquePoints,
-        int leadingEdgeIndex)
-    {
-        if (uniquePoints.Count <= MaxLoopPointsForMeshing)
-        {
-            return uniquePoints.ToArray();
-        }
-
-        var upperSurface = uniquePoints.Take(leadingEdgeIndex + 1).ToArray();
-        var lowerSurface = uniquePoints.Skip(leadingEdgeIndex).ToArray();
-        if (upperSurface.Length < 2 || lowerSurface.Length < 2)
-        {
-            return uniquePoints.ToArray();
-        }
-
-        var upperSegmentCount = upperSurface.Length - 1;
-        var lowerSegmentCount = lowerSurface.Length - 1;
-        var targetSegmentCount = MaxLoopPointsForMeshing - 1;
-        var totalSegmentCount = upperSegmentCount + lowerSegmentCount;
-        var targetUpperSegmentCount = Math.Clamp(
-            (int)Math.Round(
-                targetSegmentCount * (upperSegmentCount / (double)totalSegmentCount),
-                MidpointRounding.AwayFromZero),
-            1,
-            targetSegmentCount - 1);
-        var targetLowerSegmentCount = targetSegmentCount - targetUpperSegmentCount;
-
-        var resampledUpper = ResampleSurfaceByArcLength(upperSurface, targetUpperSegmentCount + 1);
-        var resampledLower = ResampleSurfaceByArcLength(lowerSurface, targetLowerSegmentCount + 1);
-        var resampledLoop = resampledUpper
-            .Concat(resampledLower.Skip(1))
-            .ToArray();
-
-        return CreatesValidPolygon(resampledLoop)
-            ? resampledLoop
-            : uniquePoints.ToArray();
-    }
-
-    private static IReadOnlyList<SectionPoint> ResampleSurfaceByArcLength(
-        IReadOnlyList<SectionPoint> surface,
-        int targetPointCount)
-    {
-        if (surface.Count <= targetPointCount)
-        {
-            return surface.ToArray();
-        }
-
-        var cumulativeLength = new double[surface.Count];
-        for (var index = 1; index < surface.Count; index++)
-        {
-            cumulativeLength[index] = cumulativeLength[index - 1] + Distance(surface[index - 1], surface[index]);
-        }
-
-        var totalLength = cumulativeLength[^1];
-        if (totalLength <= EqualityTolerance)
-        {
-            return surface.ToArray();
-        }
-
-        var resampled = new SectionPoint[targetPointCount];
-        resampled[0] = surface[0];
-        resampled[^1] = surface[^1];
-
-        for (var sampleIndex = 1; sampleIndex < targetPointCount - 1; sampleIndex++)
-        {
-            var targetLength = totalLength * sampleIndex / (targetPointCount - 1);
-            var segmentIndex = FindSegmentIndex(cumulativeLength, targetLength);
-            var segmentStart = surface[segmentIndex];
-            var segmentEnd = surface[segmentIndex + 1];
-            var segmentLength = cumulativeLength[segmentIndex + 1] - cumulativeLength[segmentIndex];
-            var interpolation = segmentLength <= EqualityTolerance
-                ? 0.0
-                : (targetLength - cumulativeLength[segmentIndex]) / segmentLength;
-
-            resampled[sampleIndex] = new SectionPoint(
-                Lerp(segmentStart.X, segmentEnd.X, interpolation),
-                Lerp(segmentStart.Y, segmentEnd.Y, interpolation));
-        }
-
-        return resampled;
-    }
-
-    private static int FindSegmentIndex(IReadOnlyList<double> cumulativeLength, double targetLength)
-    {
-        for (var index = 0; index < cumulativeLength.Count - 1; index++)
-        {
-            if (targetLength <= cumulativeLength[index + 1] + EqualityTolerance)
-            {
-                return index;
-            }
-        }
-
-        return cumulativeLength.Count - 2;
     }
 
     private static IReadOnlyList<SectionPoint> GetUniqueLoop(IReadOnlyList<SectionPoint> loop)

@@ -12,6 +12,12 @@ public static class MeshDiagnosticCodes
     public const string MetricWakeCoverage = "MESH_METRIC_WAKE_CELL_COUNT";
     public const string MetricCompressedLayers = "MESH_METRIC_COMPRESSED_LAYER_COUNT";
     public const string MetricNarrowGapPairs = "MESH_METRIC_NARROW_GAP_PAIR_COUNT";
+    public const string MetricAverageBodyTouchingCellArea = "MESH_METRIC_AVG_BODY_TOUCH_CELL_AREA";
+    public const string MetricBodyTouchingCellAreaStandardDeviation = "MESH_METRIC_STDDEV_BODY_TOUCH_CELL_AREA";
+    public const string MetricAverageBodyCrossingLength = "MESH_METRIC_AVG_BODY_CROSSING_LENGTH";
+    public const string MetricBodyCrossingLengthStandardDeviation = "MESH_METRIC_STDDEV_BODY_CROSSING_LENGTH";
+    public const string MetricSharpCornerCellCount = "MESH_METRIC_SHARP_CORNER_CELL_COUNT";
+    public const string MetricVeryHighAspectRatioCellCount = "MESH_METRIC_VERY_HIGH_ASPECT_CELL_COUNT";
 
     public const string InvalidCellArea = "MESH_INVALID_CELL_AREA";
     public const string AspectRatioWarning = "MESH_ASPECT_RATIO_WARNING";

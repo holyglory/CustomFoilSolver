@@ -48,7 +48,15 @@ public sealed class MeshSizingFieldTests
         Assert.Contains("WakeHalfWidthInReferenceChords=0.8", first.Recipe.OverrideSummary, StringComparison.Ordinal);
         Assert.Contains("WakeTargetCellSizeInReferenceChords=0.0125", first.Recipe.OverrideSummary, StringComparison.Ordinal);
         Assert.Contains("MaximumBackgroundIntervalsPerAxis=104", first.Recipe.OverrideSummary, StringComparison.Ordinal);
-        Assert.Equal(first, second);
+        Assert.Equal(first.BaseCellSize, second.BaseCellSize, 12);
+        Assert.Equal(first.Surface, second.Surface);
+        Assert.Equal(first.Farfield, second.Farfield);
+        Assert.Equal(first.Wake, second.Wake);
+        Assert.Equal(first.Adaptive.GlobalTargetCellSize, second.Adaptive.GlobalTargetCellSize, 12);
+        Assert.Equal(first.Adaptive.MaximumLocalRefinementDepth, second.Adaptive.MaximumLocalRefinementDepth);
+        Assert.Equal(first.Adaptive.WakeSpreadAngleDegrees, second.Adaptive.WakeSpreadAngleDegrees, 12);
+        Assert.Equal(first.Adaptive.BoundaryLayerBands, second.Adaptive.BoundaryLayerBands);
+        Assert.Equal(first.Adaptive.WakeBands, second.Adaptive.WakeBands);
         Assert.Equal(first.DeterministicSignature, second.DeterministicSignature);
     }
 
@@ -74,6 +82,47 @@ public sealed class MeshSizingFieldTests
     }
 
     [Fact]
+    public void Compose_allows_explicit_rectangular_farfield_extent_overrides()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.SolverDefault);
+        var overrides = new MeshGenerationOverrides(
+            FarfieldRadiusInReferenceChords: 8.0,
+            UpstreamFarfieldExtentInReferenceChords: 4.0,
+            DownstreamFarfieldExtentInReferenceChords: 8.0,
+            LateralFarfieldExtentInReferenceChords: 5.0);
+
+        var field = MeshSizingField.Compose(surfaces, MeshGenerationPreset.SolverDefault, overrides);
+
+        Assert.Equal(8.0 * geometry.ReferenceMetadata!.ReferenceChord, field.Farfield.Radius, 9);
+        Assert.Equal(4.0 * geometry.ReferenceMetadata.ReferenceChord, field.Farfield.UpstreamExtent, 9);
+        Assert.Equal(8.0 * geometry.ReferenceMetadata.ReferenceChord, field.Farfield.DownstreamExtent, 9);
+        Assert.Equal(5.0 * geometry.ReferenceMetadata.ReferenceChord, field.Farfield.LateralExtent, 9);
+        Assert.Contains("UpstreamFarfieldExtentInReferenceChords=4", field.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Contains("DownstreamFarfieldExtentInReferenceChords=8", field.Recipe.OverrideSummary, StringComparison.Ordinal);
+        Assert.Contains("LateralFarfieldExtentInReferenceChords=5", field.Recipe.OverrideSummary, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Compose_accepts_relaxed_rectangular_farfield_lower_bounds_for_quick_review_workflows()
+    {
+        var geometry = ImportAcceptedCase("synthetic-noisy-single");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.SolverDefault);
+        var overrides = new MeshGenerationOverrides(
+            FarfieldRadiusInReferenceChords: 3.0,
+            UpstreamFarfieldExtentInReferenceChords: 1.0,
+            DownstreamFarfieldExtentInReferenceChords: 2.0,
+            LateralFarfieldExtentInReferenceChords: 1.0);
+
+        var field = MeshSizingField.Compose(surfaces, MeshGenerationPreset.SolverDefault, overrides);
+
+        Assert.Equal(3.0 * geometry.ReferenceMetadata!.ReferenceChord, field.Farfield.Radius, 9);
+        Assert.Equal(1.0 * geometry.ReferenceMetadata.ReferenceChord, field.Farfield.UpstreamExtent, 9);
+        Assert.Equal(2.0 * geometry.ReferenceMetadata.ReferenceChord, field.Farfield.DownstreamExtent, 9);
+        Assert.Equal(1.0 * geometry.ReferenceMetadata.ReferenceChord, field.Farfield.LateralExtent, 9);
+    }
+
+    [Fact]
     public void Compose_rejects_unsafe_override_combinations_early()
     {
         var geometry = ImportAcceptedCase("synthetic-noisy-single");
@@ -96,10 +145,7 @@ public sealed class MeshSizingFieldTests
         var geometry = ImportAcceptedCase("synthetic-noisy-single");
         var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.ValidationFarfield);
         var validationField = MeshSizingField.Compose(surfaces, MeshGenerationPreset.ValidationFarfield);
-        var solverField = MeshSizingField.Compose(
-            surfaces,
-            MeshGenerationPreset.SolverDefault,
-            new MeshGenerationOverrides(FarfieldRadiusInReferenceChords: 18.0));
+        var solverField = MeshSizingField.Compose(surfaces, MeshGenerationPreset.SolverDefault);
 
         var validationDomain = new FarfieldDomainBuilder().Build(surfaces, validationField);
         var solverDomain = new FarfieldDomainBuilder().Build(surfaces, solverField);

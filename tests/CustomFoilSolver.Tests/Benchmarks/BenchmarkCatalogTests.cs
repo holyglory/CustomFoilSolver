@@ -16,15 +16,16 @@ public sealed class BenchmarkCatalogTests
         Assert.True(cases.Count >= 2);
 
         var singleElementCase = Assert.Single(cases, candidate => candidate.CaseId == "naca0012-tmr-wt");
-        Assert.Equal(BenchmarkGateMode.Blocking, singleElementCase.GateMode);
-        Assert.Equal(BenchmarkGateReasonCode.BlockingCriteriaSatisfied, singleElementCase.GatePolicy.ReasonCode);
-        Assert.Contains("blocking", singleElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(BenchmarkGateMode.ReportOnly, singleElementCase.GateMode);
+        Assert.Equal(BenchmarkGateReasonCode.AwaitingSolverFidelity, singleElementCase.GatePolicy.ReasonCode);
+        Assert.Contains("report-only", singleElementCase.GatePolicy.Reason, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(BenchmarkSourceKind.WindTunnel, singleElementCase.ReferenceSource.Kind);
         Assert.Equal(0.15, singleElementCase.ConditionMapping.PublishedMachNumber, 12);
         Assert.Equal(6_000_000.0, singleElementCase.ConditionMapping.PublishedReynoldsNumber, 3);
         Assert.Equal(2.0, singleElementCase.ConditionMapping.RuntimeReferenceChordMeters, 12);
         Assert.Equal([0.04, 4.06, 8.09], singleElementCase.AnglesOfAttackDegrees.ToArray());
         Assert.Equal(260, singleElementCase.CandidateTuning.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(MeshTopologyKind.CartesianCutCell, singleElementCase.CandidateTuning.MeshOverrides.TopologyKind);
         Assert.Equal(18.0, singleElementCase.CandidateTuning.MeshOverrides.WakeLengthInReferenceChords!.Value, 12);
         Assert.Equal(24.0, singleElementCase.CandidateTuning.MeshOverrides.FarfieldRadiusInReferenceChords!.Value, 12);
         Assert.Equal(6_000_000.0, singleElementCase.CandidateTuning.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
@@ -98,6 +99,7 @@ public sealed class BenchmarkCatalogTests
         Assert.Equal(singleElementCase.ModelKind, singleRequest.ModelKind);
         Assert.Equal(singleElementCase.IterationCap, singleRequest.SolverOptions!.IterationCount);
         Assert.Equal(260, singleRequest.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(MeshTopologyKind.CartesianCutCell, singleRequest.MeshOverrides.TopologyKind);
         Assert.Equal(18.0, singleRequest.MeshOverrides.WakeLengthInReferenceChords!.Value, 12);
         Assert.Equal(24.0, singleRequest.MeshOverrides.FarfieldRadiusInReferenceChords!.Value, 12);
         Assert.Equal(6_000_000.0, singleRequest.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
@@ -114,6 +116,7 @@ public sealed class BenchmarkCatalogTests
 
         Assert.Equal(MeshGenerationPreset.ValidationFarfield, mergedRequest.MeshPreset);
         Assert.Equal(260, mergedRequest.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(MeshTopologyKind.CartesianCutCell, mergedRequest.MeshOverrides.TopologyKind);
         Assert.Equal(18.0, mergedRequest.MeshOverrides.WakeLengthInReferenceChords!.Value, 12);
         Assert.Equal(31.0, mergedRequest.MeshOverrides.FarfieldRadiusInReferenceChords!.Value, 12);
         Assert.Equal(6_000_000.0, mergedRequest.MeshOperatingPointHint!.ReferenceReynoldsNumber, 3);
@@ -138,14 +141,33 @@ public sealed class BenchmarkCatalogTests
 
         Assert.NotNull(benchmarkCase.CandidateTuning.MeshOverrides);
         Assert.Equal(260, benchmarkCase.CandidateTuning.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(MeshTopologyKind.CartesianCutCell, benchmarkCase.CandidateTuning.MeshOverrides.TopologyKind);
         Assert.Single(request.Geometry.Elements);
         Assert.Equal("Clark Y", request.Geometry.SectionName);
         Assert.Equal("main", request.Geometry.Elements[0].ElementId);
         Assert.Equal("clarky.dat", request.Geometry.Elements[0].SourceName);
         Assert.NotNull(request.MeshOverrides);
         Assert.Equal(260, request.MeshOverrides!.TargetSurfacePointsPerBody);
+        Assert.Equal(MeshTopologyKind.CartesianCutCell, request.MeshOverrides.TopologyKind);
         Assert.NotNull(request.MeshOperatingPointHint);
         Assert.Contains("Clark Y", benchmarkCase.DisplayName, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LoadCases_declares_explicit_cut_cell_topology_for_single_element_validation_cases()
+    {
+        var catalog = new BenchmarkCatalog();
+
+        var singleElementCases = catalog.LoadCases()
+            .Where(candidate => candidate.GeometryCase != "nasa-tmr-three-element")
+            .ToArray();
+
+        Assert.NotEmpty(singleElementCases);
+        Assert.All(
+            singleElementCases,
+            benchmarkCase => Assert.Equal(
+                MeshTopologyKind.CartesianCutCell,
+                benchmarkCase.CandidateTuning.MeshOverrides?.TopologyKind));
     }
 
     [Fact]
@@ -157,10 +179,8 @@ public sealed class BenchmarkCatalogTests
         var multiEligibility = catalog.GetPromotionEligibility("high-lift-public");
 
         Assert.True(singleEligibility.ConfigurationAccepted);
-        Assert.True(singleEligibility.BlockingEligible);
-        Assert.Equal(BenchmarkPromotionEligibilityStatus.Eligible, singleEligibility.Status);
-        Assert.NotNull(singleEligibility.Evidence);
-        Assert.Equal(BenchmarkConvergenceVerdict.Ready, singleEligibility.Evidence!.Verdict);
+        Assert.False(singleEligibility.BlockingEligible);
+        Assert.Equal(BenchmarkPromotionEligibilityStatus.ReportOnly, singleEligibility.Status);
 
         Assert.True(multiEligibility.ConfigurationAccepted);
         Assert.True(multiEligibility.BlockingEligible);

@@ -5,6 +5,8 @@ namespace CustomFoilSolver.Numerics.Mesh;
 
 public sealed class ControlVolumeMesh
 {
+    private const string GeneratedFarfieldBoundarySegmentId = "__generated_farfield_unclassified__";
+
     private ControlVolumeMesh(
         int[] originalCellIds,
         SolverCellType[] cellTypes,
@@ -116,6 +118,7 @@ public sealed class ControlVolumeMesh
         var orderedFaces = solverMesh.Faces
             .OrderBy(face => face.Id)
             .ToArray();
+        var facesById = orderedFaces.ToDictionary(face => face.Id);
         var cellIndexById = orderedCells
             .Select((cell, index) => (cell.Id, index))
             .ToDictionary(entry => entry.Id, entry => entry.index);
@@ -136,7 +139,7 @@ public sealed class ControlVolumeMesh
             .Select(body => new BodyReference(body.BodyId, body.DisplayName, body.InputOrder))
             .ToArray();
 
-        var boundaryZones = new BoundaryZone[orderedBoundaries.Length];
+        var boundaryZones = new List<BoundaryZone>(orderedBoundaries.Length + 1);
         var faceBoundaryZoneIndices = Enumerable.Repeat(-1, orderedFaces.Length).ToArray();
         for (var zoneIndex = 0; zoneIndex < orderedBoundaries.Length; zoneIndex++)
         {
@@ -147,16 +150,37 @@ public sealed class ControlVolumeMesh
                 .OrderBy(faceIndex => faceIndex)
                 .ToArray();
 
-            boundaryZones[zoneIndex] = new BoundaryZone(
+            boundaryZones.Add(new BoundaryZone(
                 zoneIndex,
                 boundary.SegmentId,
                 boundary.BoundaryType,
                 boundary.BodyId,
-                orderedBoundaryFaceIndices);
+                orderedBoundaryFaceIndices));
 
             foreach (var faceIndex in orderedBoundaryFaceIndices)
             {
                 faceBoundaryZoneIndices[faceIndex] = zoneIndex;
+            }
+        }
+
+        var unclassifiedBoundaryFaceIndices = orderedFaces
+            .Select((face, index) => (Face: face, Index: index))
+            .Where(entry => entry.Face.RightCellId is null && faceBoundaryZoneIndices[entry.Index] < 0)
+            .Select(entry => entry.Index)
+            .ToArray();
+        if (unclassifiedBoundaryFaceIndices.Length > 0)
+        {
+            var generatedZoneIndex = boundaryZones.Count;
+            boundaryZones.Add(new BoundaryZone(
+                generatedZoneIndex,
+                GeneratedFarfieldBoundarySegmentId,
+                SolverBoundaryType.Farfield,
+                null,
+                unclassifiedBoundaryFaceIndices));
+
+            foreach (var faceIndex in unclassifiedBoundaryFaceIndices)
+            {
+                faceBoundaryZoneIndices[faceIndex] = generatedZoneIndex;
             }
         }
 
@@ -181,15 +205,17 @@ public sealed class ControlVolumeMesh
                 cellFaceIndices.Add(faceIndexById[faceId]);
             }
 
-            var polygon = BuildCellPolygon(cell, orderedFaces);
-            var signedArea = ComputeSignedArea(polygon);
+            var polygon = SolverCellGeometry.BuildOrderedPolygon(cell, facesById);
+            var signedArea = SolverCellGeometry.ComputeSignedArea(polygon);
+
             if (Math.Abs(signedArea) <= 1.0e-12 || !double.IsFinite(signedArea))
             {
-                throw new InvalidOperationException($"Cell {cell.Id} produced a degenerate area in the control-volume topology.");
+                throw new InvalidOperationException(
+                    $"Cell {cell.Id} produced a degenerate area in the control-volume topology. Face ids: {string.Join(",", cell.FaceIds)}. Polygon: {FormatPolygon(polygon)}.");
             }
 
             cellArea[cellIndex] = Math.Abs(signedArea);
-            var centroid = ComputeCentroid(polygon, signedArea);
+            var centroid = SolverCellGeometry.ComputeCentroid(polygon);
             cellCenterX[cellIndex] = centroid.X;
             cellCenterY[cellIndex] = centroid.Y;
         }
@@ -275,7 +301,7 @@ public sealed class ControlVolumeMesh
             faceNormalX,
             faceNormalY,
             faceLength,
-            boundaryZones,
+            boundaryZones.ToArray(),
             bodyReferences);
     }
 
@@ -335,48 +361,13 @@ public sealed class ControlVolumeMesh
         }
     }
 
-    private static SolverPoint[] BuildCellPolygon(SolverCell cell, IReadOnlyList<SolverFace> orderedFaces)
+    private static string FormatPolygon(IReadOnlyList<SolverPoint> polygon)
     {
-        var polygon = new SolverPoint[cell.FaceIds.Count];
-        for (var index = 0; index < cell.FaceIds.Count; index++)
-        {
-            var face = orderedFaces[cell.FaceIds[index]];
-            polygon[index] = face.LeftCellId == cell.Id
-                ? face.Start
-                : face.End;
-        }
-
-        return polygon;
-    }
-
-    private static double ComputeSignedArea(IReadOnlyList<SolverPoint> polygon)
-    {
-        var twiceArea = 0.0;
-        for (var index = 0; index < polygon.Count; index++)
-        {
-            var current = polygon[index];
-            var next = polygon[(index + 1) % polygon.Count];
-            twiceArea += (current.X * next.Y) - (next.X * current.Y);
-        }
-
-        return 0.5 * twiceArea;
-    }
-
-    private static SolverPoint ComputeCentroid(IReadOnlyList<SolverPoint> polygon, double signedArea)
-    {
-        var scale = 1.0 / (6.0 * signedArea);
-        var centroidX = 0.0;
-        var centroidY = 0.0;
-        for (var index = 0; index < polygon.Count; index++)
-        {
-            var current = polygon[index];
-            var next = polygon[(index + 1) % polygon.Count];
-            var cross = (current.X * next.Y) - (next.X * current.Y);
-            centroidX += (current.X + next.X) * cross;
-            centroidY += (current.Y + next.Y) * cross;
-        }
-
-        return new SolverPoint(centroidX * scale, centroidY * scale);
+        return string.Join(
+            " -> ",
+            polygon.Select(point => string.Create(
+                CultureInfo.InvariantCulture,
+                $"({point.X:G17},{point.Y:G17})")));
     }
 
     private int[] CreateOrderedWallFaceLoop(IReadOnlyCollection<int> faceIndices)
@@ -427,8 +418,7 @@ public sealed class ControlVolumeMesh
             }
         }
 
-        return bestFaceOrder
-            ?? throw new InvalidOperationException("Failed to derive a deterministic wall-surface traversal from the compact topology.");
+        return bestFaceOrder ?? CreateGeometricWallFaceOrder(faceIndices);
     }
 
     private bool TryTraverseWallLoop(
@@ -515,6 +505,43 @@ public sealed class ControlVolumeMesh
         }
 
         bucket.Add(faceIndex);
+    }
+
+    private int[] CreateGeometricWallFaceOrder(IReadOnlyCollection<int> faceIndices)
+    {
+        var centroidX = faceIndices.Average(faceIndex => FaceCenterX[faceIndex]);
+        var centroidY = faceIndices.Average(faceIndex => FaceCenterY[faceIndex]);
+        var ordered = faceIndices
+            .Select(faceIndex => new
+            {
+                FaceIndex = faceIndex,
+                Angle = Math.Atan2(FaceCenterY[faceIndex] - centroidY, FaceCenterX[faceIndex] - centroidX),
+                Radius = Math.Sqrt(
+                    Math.Pow(FaceCenterX[faceIndex] - centroidX, 2.0)
+                    + Math.Pow(FaceCenterY[faceIndex] - centroidY, 2.0)),
+                Key = CreatePointKey(FaceCenterX[faceIndex], FaceCenterY[faceIndex]),
+            })
+            .OrderBy(entry => entry.Angle)
+            .ThenBy(entry => entry.Radius)
+            .ThenBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry => entry.FaceIndex)
+            .ToArray();
+        var startOffset = Enumerable.Range(0, ordered.Length)
+            .OrderBy(index => CreatePointKey(FaceCenterX[ordered[index]], FaceCenterY[ordered[index]]), StringComparer.Ordinal)
+            .ThenBy(index => ordered[index])
+            .First();
+        if (startOffset == 0)
+        {
+            return ordered;
+        }
+
+        var rotated = new int[ordered.Length];
+        for (var index = 0; index < ordered.Length; index++)
+        {
+            rotated[index] = ordered[(index + startOffset) % ordered.Length];
+        }
+
+        return rotated;
     }
 
     private static string CreatePointKey(double x, double y)

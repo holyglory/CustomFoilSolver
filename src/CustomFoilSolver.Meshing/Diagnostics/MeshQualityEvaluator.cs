@@ -9,6 +9,8 @@ public sealed class MeshQualityEvaluator
     private const double AreaTolerance = 1.0e-12;
     private const double AspectRatioWarningThreshold = 25.0;
     private const double AspectRatioRejectThreshold = 100.0;
+    private const double StructuredFluidAspectRatioWarningThreshold = 240.0;
+    private const double StructuredFluidAspectRatioRejectThreshold = 900.0;
     private const double BoundaryLayerAspectRatioWarningThreshold = 250.0;
     private const double BoundaryLayerAspectRatioRejectThreshold = 2500.0;
     private const double CornerAngleWarningThresholdDegrees = 12.0;
@@ -30,11 +32,14 @@ public sealed class MeshQualityEvaluator
             .Select(cell => AnalyzeCell(cell, facesById))
             .ToArray();
         var cellAnalysesById = cellAnalyses.ToDictionary(cell => cell.CellId);
+        var highestAspectCell = cellAnalyses.MaxBy(cell => cell.AspectRatio)!;
+        var lowestAngleCell = cellAnalyses.MinBy(cell => cell.MinimumCornerAngleDegrees)!;
+        var lowestOrthogonalityFace = MeasureMinimumOrthogonality(mesh, cellAnalysesById);
 
         var minimumSignedCellArea = cellAnalyses.Min(cell => cell.SignedArea);
         var maximumAspectRatio = cellAnalyses.Max(cell => cell.AspectRatio);
         var minimumCornerAngleDegrees = cellAnalyses.Min(cell => cell.MinimumCornerAngleDegrees);
-        var minimumFaceOrthogonality = MeasureMinimumOrthogonality(mesh, cellAnalysesById);
+        var minimumFaceOrthogonality = lowestOrthogonalityFace.Orthogonality;
         var wakeCellCount = CountWakeCells(cellAnalyses, recipe);
         var compressionDiagnostics = preflightDiagnostics.Events
             .Where(diagnostic => diagnostic.Code == MeshDiagnosticCodes.GapLayerRelaxed)
@@ -44,6 +49,25 @@ public sealed class MeshQualityEvaluator
             .Select(CreateGapPairKey)
             .Distinct(StringComparer.Ordinal)
             .Count();
+        var wallFaceGroups = mesh.Boundaries
+            .Where(boundary => boundary.BoundaryType == SolverBoundaryType.Wall)
+            .SelectMany(boundary => boundary.FaceIds)
+            .Distinct()
+            .Select(faceId => facesById[faceId])
+            .GroupBy(face => face.LeftCellId)
+            .ToArray();
+        var bodyTouchingCellAreas = wallFaceGroups
+            .Select(group => cellAnalysesById[group.Key].SignedArea)
+            .ToArray();
+        var bodyCrossingLengths = wallFaceGroups
+            .Select(group => group.Sum(face => Magnitude(face.End.X - face.Start.X, face.End.Y - face.Start.Y)))
+            .ToArray();
+        var averageBodyTouchingCellArea = Mean(bodyTouchingCellAreas);
+        var bodyTouchingCellAreaStandardDeviation = StandardDeviation(bodyTouchingCellAreas, averageBodyTouchingCellArea);
+        var averageBodyCrossingLength = Mean(bodyCrossingLengths);
+        var bodyCrossingLengthStandardDeviation = StandardDeviation(bodyCrossingLengths, averageBodyCrossingLength);
+        var sharpCornerCellCount = cellAnalyses.Count(cell => cell.MinimumCornerAngleDegrees <= CornerAngleWarningThresholdDegrees);
+        var veryHighAspectRatioCellCount = cellAnalyses.Count(IsAspectRatioWarning);
 
         var events = new List<MeshDiagnostic>(preflightDiagnostics.Events.Count + 8);
         var errors = new List<MeshDiagnostic>(preflightDiagnostics.Errors.Count + 4);
@@ -86,6 +110,36 @@ public sealed class MeshQualityEvaluator
             "Narrow-gap pair count",
             narrowGapPairCount,
             0.0));
+        events.Add(CreateMetric(
+            MeshDiagnosticCodes.MetricAverageBodyTouchingCellArea,
+            "Average body-touching cell area",
+            averageBodyTouchingCellArea,
+            0.0));
+        events.Add(CreateMetric(
+            MeshDiagnosticCodes.MetricBodyTouchingCellAreaStandardDeviation,
+            "Stddev body-touching cell area",
+            bodyTouchingCellAreaStandardDeviation,
+            0.0));
+        events.Add(CreateMetric(
+            MeshDiagnosticCodes.MetricAverageBodyCrossingLength,
+            "Average cell-to-body crossing length",
+            averageBodyCrossingLength,
+            0.0));
+        events.Add(CreateMetric(
+            MeshDiagnosticCodes.MetricBodyCrossingLengthStandardDeviation,
+            "Stddev cell-to-body crossing length",
+            bodyCrossingLengthStandardDeviation,
+            0.0));
+        events.Add(CreateMetric(
+            MeshDiagnosticCodes.MetricSharpCornerCellCount,
+            "Sharp-corner cell count",
+            sharpCornerCellCount,
+            0.0));
+        events.Add(CreateMetric(
+            MeshDiagnosticCodes.MetricVeryHighAspectRatioCellCount,
+            "Very-high-aspect cell count",
+            veryHighAspectRatioCellCount,
+            0.0));
 
         foreach (var diagnostic in compressionDiagnostics)
         {
@@ -109,7 +163,6 @@ public sealed class MeshQualityEvaluator
                 Threshold: AreaTolerance));
         }
 
-        var highestAspectCell = cellAnalyses.MaxBy(cell => cell.AspectRatio)!;
         AddThresholdFinding(
             cellAnalyses.Any(IsAspectRatioRejected),
             errors,
@@ -117,7 +170,8 @@ public sealed class MeshQualityEvaluator
             MeshDiagnosticSeverity.Error,
             "Mesh aspect ratio exceeds the rejection threshold.",
             maximumAspectRatio,
-            ResolveAspectRatioRejectThreshold(highestAspectCell.CellType));
+            ResolveAspectRatioRejectThreshold(highestAspectCell.CellType),
+            elementId: highestAspectCell.CellId.ToString(CultureInfo.InvariantCulture));
         AddThresholdFinding(
             cellAnalyses.Any(IsAspectRatioWarning) && !cellAnalyses.Any(IsAspectRatioRejected),
             events,
@@ -125,7 +179,8 @@ public sealed class MeshQualityEvaluator
             MeshDiagnosticSeverity.Warning,
             "Mesh aspect ratio exceeds the warning threshold.",
             maximumAspectRatio,
-            ResolveAspectRatioWarningThreshold(highestAspectCell.CellType));
+            ResolveAspectRatioWarningThreshold(highestAspectCell.CellType),
+            elementId: highestAspectCell.CellId.ToString(CultureInfo.InvariantCulture));
         AddThresholdFinding(
             minimumCornerAngleDegrees <= CornerAngleRejectThresholdDegrees,
             errors,
@@ -133,7 +188,8 @@ public sealed class MeshQualityEvaluator
             MeshDiagnosticSeverity.Error,
             "Mesh corner angle falls below the rejection threshold.",
             minimumCornerAngleDegrees,
-            CornerAngleRejectThresholdDegrees);
+            CornerAngleRejectThresholdDegrees,
+            elementId: lowestAngleCell.CellId.ToString(CultureInfo.InvariantCulture));
         AddThresholdFinding(
             minimumCornerAngleDegrees <= CornerAngleWarningThresholdDegrees && minimumCornerAngleDegrees > CornerAngleRejectThresholdDegrees,
             events,
@@ -141,7 +197,8 @@ public sealed class MeshQualityEvaluator
             MeshDiagnosticSeverity.Warning,
             "Mesh corner angle falls below the warning threshold.",
             minimumCornerAngleDegrees,
-            CornerAngleWarningThresholdDegrees);
+            CornerAngleWarningThresholdDegrees,
+            elementId: lowestAngleCell.CellId.ToString(CultureInfo.InvariantCulture));
         AddThresholdFinding(
             minimumFaceOrthogonality <= OrthogonalityRejectThreshold,
             errors,
@@ -149,7 +206,9 @@ public sealed class MeshQualityEvaluator
             MeshDiagnosticSeverity.Error,
             "Mesh face orthogonality falls below the rejection threshold.",
             minimumFaceOrthogonality,
-            OrthogonalityRejectThreshold);
+            OrthogonalityRejectThreshold,
+            elementId: lowestOrthogonalityFace.LeftCellId.ToString(CultureInfo.InvariantCulture),
+            relatedElementId: lowestOrthogonalityFace.RightCellId.ToString(CultureInfo.InvariantCulture));
         AddThresholdFinding(
             minimumFaceOrthogonality <= OrthogonalityWarningThreshold && minimumFaceOrthogonality > OrthogonalityRejectThreshold,
             events,
@@ -157,7 +216,11 @@ public sealed class MeshQualityEvaluator
             MeshDiagnosticSeverity.Warning,
             "Mesh face orthogonality falls below the warning threshold.",
             minimumFaceOrthogonality,
-            OrthogonalityWarningThreshold);
+            OrthogonalityWarningThreshold,
+            elementId: lowestOrthogonalityFace.LeftCellId.ToString(CultureInfo.InvariantCulture),
+            relatedElementId: lowestOrthogonalityFace.RightCellId.ToString(CultureInfo.InvariantCulture));
+
+        WriteQualityDebug(mesh, facesById, highestAspectCell, lowestAngleCell, lowestOrthogonalityFace);
 
         if (recipe.Refinement.WakeRegions.Count > 0 && wakeCellCount == 0)
         {
@@ -180,7 +243,29 @@ public sealed class MeshQualityEvaluator
             WakeCellCount: wakeCellCount,
             CompressedLayerCount: compressedLayerCount,
             NarrowGapPairCount: narrowGapPairCount,
+            AverageBodyTouchingCellArea: averageBodyTouchingCellArea,
+            BodyTouchingCellAreaStandardDeviation: bodyTouchingCellAreaStandardDeviation,
+            AverageBodyCrossingLength: averageBodyCrossingLength,
+            BodyCrossingLengthStandardDeviation: bodyCrossingLengthStandardDeviation,
+            SharpCornerCellCount: sharpCornerCellCount,
+            VeryHighAspectRatioCellCount: veryHighAspectRatioCellCount,
             Diagnostics: diagnostics);
+    }
+
+    private static double Mean(IReadOnlyList<double> values)
+    {
+        return values.Count == 0 ? 0.0 : values.Average();
+    }
+
+    private static double StandardDeviation(IReadOnlyList<double> values, double mean)
+    {
+        if (values.Count == 0)
+        {
+            return 0.0;
+        }
+
+        var variance = values.Sum(value => (value - mean) * (value - mean)) / values.Count;
+        return Math.Sqrt(Math.Max(variance, 0.0));
     }
 
     private static string CreateGapPairKey(MeshDiagnostic diagnostic)
@@ -199,15 +284,45 @@ public sealed class MeshQualityEvaluator
 
     private static bool IsAspectRatioRejected(CellAnalysis cell)
     {
-        return cell.AspectRatio >= ResolveAspectRatioRejectThreshold(cell.CellType);
+        return cell.AspectRatio >= ResolveAspectRatioRejectThreshold(cell);
     }
 
     private static bool IsAspectRatioWarning(CellAnalysis cell)
     {
-        var warningThreshold = ResolveAspectRatioWarningThreshold(cell.CellType);
-        var rejectThreshold = ResolveAspectRatioRejectThreshold(cell.CellType);
+        var warningThreshold = ResolveAspectRatioWarningThreshold(cell);
+        var rejectThreshold = ResolveAspectRatioRejectThreshold(cell);
         return cell.AspectRatio >= warningThreshold
             && cell.AspectRatio < rejectThreshold;
+    }
+
+    private static double ResolveAspectRatioWarningThreshold(CellAnalysis cell)
+    {
+        if (cell.CellType == SolverCellType.BoundaryLayer)
+        {
+            return BoundaryLayerAspectRatioWarningThreshold;
+        }
+
+        return IsStructuredFluidCell(cell)
+            ? StructuredFluidAspectRatioWarningThreshold
+            : AspectRatioWarningThreshold;
+    }
+
+    private static double ResolveAspectRatioRejectThreshold(CellAnalysis cell)
+    {
+        if (cell.CellType == SolverCellType.BoundaryLayer)
+        {
+            return BoundaryLayerAspectRatioRejectThreshold;
+        }
+
+        return IsStructuredFluidCell(cell)
+            ? StructuredFluidAspectRatioRejectThreshold
+            : AspectRatioRejectThreshold;
+    }
+
+    private static bool IsStructuredFluidCell(CellAnalysis cell)
+    {
+        return cell.CellType == SolverCellType.Fluid
+            && cell.MinimumCornerAngleDegrees >= 80.0;
     }
 
     private static double ResolveAspectRatioWarningThreshold(SolverCellType cellType)
@@ -246,9 +361,9 @@ public sealed class MeshQualityEvaluator
             maxY);
     }
 
-    private static double MeasureMinimumOrthogonality(SolverMesh mesh, IReadOnlyDictionary<int, CellAnalysis> cellAnalyses)
+    private static FaceOrthogonalityAnalysis MeasureMinimumOrthogonality(SolverMesh mesh, IReadOnlyDictionary<int, CellAnalysis> cellAnalyses)
     {
-        var values = mesh.Faces
+        return mesh.Faces
             .Where(face => face.RightCellId is not null)
             .Select(face =>
             {
@@ -261,11 +376,16 @@ public sealed class MeshQualityEvaluator
                 var normalX = -faceVectorY;
                 var normalY = faceVectorX;
                 var denominator = Math.Max(AreaTolerance, Magnitude(normalX, normalY) * Magnitude(centerVectorX, centerVectorY));
-                return Math.Abs((normalX * centerVectorX) + (normalY * centerVectorY)) / denominator;
+                return new FaceOrthogonalityAnalysis(
+                    face.Id,
+                    face.LeftCellId,
+                    face.RightCellId!.Value,
+                    Math.Abs((normalX * centerVectorX) + (normalY * centerVectorY)) / denominator,
+                    0.5 * (face.Start.X + face.End.X),
+                    0.5 * (face.Start.Y + face.End.Y));
             })
-            .DefaultIfEmpty(1.0);
-
-        return values.Min();
+            .DefaultIfEmpty(new FaceOrthogonalityAnalysis(-1, -1, -1, 1.0, 0.0, 0.0))
+            .MinBy(face => face.Orthogonality)!;
     }
 
     private static int CountWakeCells(IEnumerable<CellAnalysis> cellAnalyses, MeshRecipeMetadata recipe)
@@ -300,7 +420,9 @@ public sealed class MeshQualityEvaluator
         MeshDiagnosticSeverity severity,
         string message,
         double measuredValue,
-        double threshold)
+        double threshold,
+        string? elementId = null,
+        string? relatedElementId = null)
     {
         if (!condition)
         {
@@ -311,8 +433,36 @@ public sealed class MeshQualityEvaluator
             code,
             severity,
             message,
+            ElementId: elementId,
+            RelatedElementId: relatedElementId,
             MeasuredValue: measuredValue,
             Threshold: threshold));
+    }
+
+    private static void WriteQualityDebug(
+        SolverMesh mesh,
+        IReadOnlyDictionary<int, SolverFace> facesById,
+        CellAnalysis highestAspectCell,
+        CellAnalysis lowestAngleCell,
+        FaceOrthogonalityAnalysis lowestOrthogonalityFace)
+    {
+        if (!string.Equals(
+            Environment.GetEnvironmentVariable("CUSTOMFOILSOLVER_DEBUG_MESH_QUALITY"),
+            "1",
+            StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var lowestAngleMeshCell = mesh.Cells.Single(cell => cell.Id == lowestAngleCell.CellId);
+        var lowestAnglePolygon = SolverCellGeometry.BuildOrderedPolygon(lowestAngleMeshCell, facesById);
+        var lowestAnglePolygonText = string.Join(
+            " -> ",
+            lowestAnglePolygon.Select(point => string.Create(CultureInfo.InvariantCulture, $"({point.X:G6},{point.Y:G6})")));
+
+        Console.WriteLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"Mesh quality debug | aspect cell={highestAspectCell.CellId} type={highestAspectCell.CellType} aspect={highestAspectCell.AspectRatio:G6} bounds=({highestAspectCell.MinX:G6},{highestAspectCell.MinY:G6})-({highestAspectCell.MaxX:G6},{highestAspectCell.MaxY:G6}) | angle cell={lowestAngleCell.CellId} type={lowestAngleCell.CellType} angle={lowestAngleCell.MinimumCornerAngleDegrees:G6} bounds=({lowestAngleCell.MinX:G6},{lowestAngleCell.MinY:G6})-({lowestAngleCell.MaxX:G6},{lowestAngleCell.MaxY:G6}) polygon={lowestAnglePolygonText} | orth face={lowestOrthogonalityFace.FaceId} left={lowestOrthogonalityFace.LeftCellId} right={lowestOrthogonalityFace.RightCellId} orth={lowestOrthogonalityFace.Orthogonality:G6} center=({lowestOrthogonalityFace.CenterX:G6},{lowestOrthogonalityFace.CenterY:G6})"));
     }
 
     private static double Magnitude(double x, double y)
@@ -330,4 +480,12 @@ public sealed class MeshQualityEvaluator
         double MaxX,
         double MinY,
         double MaxY);
+
+    private sealed record FaceOrthogonalityAnalysis(
+        int FaceId,
+        int LeftCellId,
+        int RightCellId,
+        double Orthogonality,
+        double CenterX,
+        double CenterY);
 }

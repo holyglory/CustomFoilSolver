@@ -4,15 +4,15 @@ using CustomFoilSolver.Meshing.Domain;
 using CustomFoilSolver.Numerics.BoundaryConditions;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
-using CustomFoilSolver.Numerics.Operators;
 using CustomFoilSolver.Numerics.Physics;
-using CustomFoilSolver.Numerics.Surface;
+using CustomFoilSolver.Numerics.Turbulence;
 
 namespace CustomFoilSolver.Numerics.Solvers;
 
 public sealed record SteadyFlowSolverOptions(
     int IterationCount = 6,
-    double RelaxationFactor = 0.45)
+    double RelaxationFactor = 0.45,
+    RansNumericalControls? NumericalControls = null)
 {
     public int IterationCount { get; } = IterationCount > 0
         ? IterationCount
@@ -23,6 +23,8 @@ public sealed record SteadyFlowSolverOptions(
         && double.IsFinite(RelaxationFactor)
         ? RelaxationFactor
         : throw new ArgumentOutOfRangeException(nameof(RelaxationFactor), "Relaxation factor must be finite and in (0, 1].");
+
+    public RansNumericalControls NumericalControls { get; } = NumericalControls ?? RansNumericalControls.Default;
 }
 
 public sealed class SteadyFlowSolver
@@ -69,13 +71,17 @@ public sealed class SteadyFlowSolver
             freestreamBoundary.VelocityX,
             freestreamBoundary.VelocityY,
             freestreamBoundary.StaticPressure);
+        SeedWallDampedVelocityProfile(simulationCase, mesh, fields, freestreamBoundary);
 
-        SeedDeterministicPerturbation(
-            mesh,
-            fields,
-            freestreamBoundary.PrimitiveState,
-            simulationCase.Mesh.Recipe.ReferenceChord,
-            cancellationToken);
+        if (flowModel.InitializationPerturbationFraction > 1.0e-12)
+        {
+            SeedDeterministicPerturbation(
+                mesh,
+                fields,
+                freestreamBoundary.PrimitiveState,
+                simulationCase.Mesh.Recipe.ReferenceChord,
+                cancellationToken);
+        }
 
         return RunCore(
             simulationCase,
@@ -122,28 +128,44 @@ public sealed class SteadyFlowSolver
         CancellationToken cancellationToken)
     {
         var history = historySeed.ToList();
-        var boundaryZoneMassFluxes = new double[mesh.BoundaryZoneCount];
-        var freestreamState = freestreamBoundary.PrimitiveState;
+        var core = new SegregatedFlowSolverCore(mesh, flowModel);
 
         for (var iteration = 0; iteration < options.IterationCount; iteration++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
-            ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
-            FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
-            ApplyMassResidualRelaxation(mesh, fields, freestreamState, options.RelaxationFactor * 0.18);
-            FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
-            ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
-            FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
+            var metrics = core.Advance(
+                simulationCase,
+                fields,
+                freestreamBoundary,
+                ReadOnlySpan<double>.Empty,
+                options.NumericalControls,
+                options.RelaxationFactor,
+                useSecondOrder: options.NumericalControls.EnableSecondOrderAfterStartup
+                    && iteration >= options.NumericalControls.StartupFirstOrderIterations);
 
-            history.Add(CreateIterationSample(history.Count + 1, fields, boundaryZoneMassFluxes));
-            RelaxTowardFreestream(fields, freestreamState, options.RelaxationFactor);
+            history.Add(new IterationSample(
+                history.Count + 1,
+                metrics.MaximumMassResidual,
+                metrics.L2MassResidual,
+                metrics.BoundaryMassImbalance,
+                metrics.MinimumDensity,
+                metrics.MaximumDensity,
+                metrics.MaximumMomentumXResidual,
+                metrics.MaximumMomentumYResidual,
+                metrics.MaximumPressureCorrection,
+                metrics.MomentumXLinearSolve,
+                metrics.MomentumYLinearSolve,
+                metrics.PressureCorrectionLinearSolve,
+                metrics.PressureCorrectionSweepCount,
+                metrics.IterationSolveMilliseconds,
+                metrics.TransportScheme,
+                metrics.MinimumGaugePressure,
+                metrics.MaximumGaugePressure,
+                metrics.PressureFloorHitCount,
+                metrics.PressureFloorActiveCellCount,
+                metrics.MinimumAppliedPressureCorrection,
+                metrics.MaximumAppliedPressureCorrection));
         }
-
-        cancellationToken.ThrowIfCancellationRequested();
-        FiniteVolumeOperators.ComputeFaceMassFluxes(mesh, fields);
-        ApplyBoundaryMassFluxConstraints(mesh, fields, freestreamBoundary);
-        FiniteVolumeOperators.ComputeCellMassResiduals(mesh, fields, boundaryZoneMassFluxes);
 
         var snapshot = fields.Clone();
         var historySnapshot = history.ToArray();
@@ -166,6 +188,35 @@ public sealed class SteadyFlowSolver
             historySnapshot,
             restartHandle,
             warningSnapshot);
+    }
+
+    private static void SeedWallDampedVelocityProfile(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        FreestreamBoundaryCondition freestreamBoundary)
+    {
+        if (mesh.BoundaryZones.All(zone => zone.BoundaryType != SolverBoundaryType.Wall))
+        {
+            return;
+        }
+
+        var wallDistance = WallDistanceField.Build(mesh);
+        var firstLayerHeight = simulationCase.Mesh.Recipe.WallSpacing.FirstLayerHeight;
+        var dampingLength = Math.Max(
+            firstLayerHeight * 200.0,
+            simulationCase.Mesh.Recipe.ReferenceChord * 2.5e-3);
+        for (var cellIndex = 0; cellIndex < fields.CellCount; cellIndex++)
+        {
+            var normalizedDistance = Math.Clamp(wallDistance.DistanceToWall[cellIndex] / Math.Max(dampingLength, 1.0e-9), 0.0, 1.0);
+            var damping = normalizedDistance * normalizedDistance * (3.0 - (2.0 * normalizedDistance));
+            fields.SetPrimitiveState(
+                cellIndex,
+                freestreamBoundary.Density,
+                freestreamBoundary.VelocityX * damping,
+                freestreamBoundary.VelocityY * damping,
+                freestreamBoundary.StaticPressure);
+        }
     }
 
     private void SeedDeterministicPerturbation(
@@ -207,92 +258,6 @@ public sealed class SteadyFlowSolver
             fields.MomentumX[cellIndex] = Lerp(fields.MomentumX[cellIndex], freestreamState.MomentumX, relaxationFactor);
             fields.MomentumY[cellIndex] = Lerp(fields.MomentumY[cellIndex], freestreamState.MomentumY, relaxationFactor);
             fields.TotalEnergy[cellIndex] = Lerp(fields.TotalEnergy[cellIndex], targetEnergy, relaxationFactor);
-        }
-    }
-
-    private static IterationSample CreateIterationSample(
-        int iteration,
-        FlowFieldState fields,
-        IReadOnlyList<double> boundaryZoneMassFluxes)
-    {
-        var maximumMassResidual = fields.MassResidual.Max(residual => Math.Abs(residual));
-        var l2MassResidual = Math.Sqrt(fields.MassResidual.Average(residual => residual * residual));
-        var boundaryMassImbalance = Math.Abs(boundaryZoneMassFluxes.Sum());
-        var minimumDensity = fields.Density.Min();
-        var maximumDensity = fields.Density.Max();
-
-        return new IterationSample(
-            iteration,
-            maximumMassResidual,
-            l2MassResidual,
-            boundaryMassImbalance,
-            minimumDensity,
-            maximumDensity);
-    }
-
-    private static void ApplyBoundaryMassFluxConstraints(
-        ControlVolumeMesh mesh,
-        FlowFieldState fields,
-        FreestreamBoundaryCondition freestreamBoundary)
-    {
-        foreach (var zone in mesh.BoundaryZones)
-        {
-            foreach (var faceIndex in zone.FaceIndices)
-            {
-                fields.FaceMassFlux[faceIndex] = zone.BoundaryType switch
-                {
-                    SolverBoundaryType.Wall or SolverBoundaryType.Symmetry => 0.0,
-                    SolverBoundaryType.Farfield => freestreamBoundary.Density
-                        * ((freestreamBoundary.VelocityX * mesh.FaceNormalX[faceIndex])
-                            + (freestreamBoundary.VelocityY * mesh.FaceNormalY[faceIndex]))
-                        * mesh.FaceLength[faceIndex],
-                    _ => fields.FaceMassFlux[faceIndex],
-                };
-            }
-        }
-    }
-
-    private static void ApplyMassResidualRelaxation(
-        ControlVolumeMesh mesh,
-        FlowFieldState fields,
-        LowMachPrimitiveState freestreamState,
-        double relaxationFactor)
-    {
-        if (relaxationFactor <= 0.0)
-        {
-            return;
-        }
-
-        var freestreamSpeed = Math.Sqrt(
-            (freestreamState.VelocityX * freestreamState.VelocityX)
-            + (freestreamState.VelocityY * freestreamState.VelocityY));
-        var fallbackDirectionX = freestreamSpeed > 1.0e-12 ? freestreamState.VelocityX / freestreamSpeed : 1.0;
-        var fallbackDirectionY = freestreamSpeed > 1.0e-12 ? freestreamState.VelocityY / freestreamSpeed : 0.0;
-
-        for (var cellIndex = 0; cellIndex < fields.CellCount; cellIndex++)
-        {
-            var density = Math.Max(fields.Density[cellIndex], freestreamState.Density * 0.5);
-            var pressure = SurfaceFieldSampling.ComputeStaticPressure(
-                fields,
-                cellIndex,
-                LowMachFlowModel.Phase3HeatCapacityRatio);
-            var velocityX = fields.GetVelocityX(cellIndex);
-            var velocityY = fields.GetVelocityY(cellIndex);
-            var speed = Math.Sqrt((velocityX * velocityX) + (velocityY * velocityY));
-            var directionX = speed > 1.0e-12 ? velocityX / speed : fallbackDirectionX;
-            var directionY = speed > 1.0e-12 ? velocityY / speed : fallbackDirectionY;
-            var correctionMagnitude = fields.MassResidual[cellIndex] / Math.Max(density * mesh.CellArea[cellIndex], 1.0e-9);
-            var limitedCorrection = Math.Clamp(
-                relaxationFactor * correctionMagnitude,
-                -Math.Max(freestreamSpeed * 0.25, 1.0),
-                Math.Max(freestreamSpeed * 0.25, 1.0));
-
-            fields.SetPrimitiveState(
-                cellIndex,
-                density,
-                velocityX - (limitedCorrection * directionX),
-                velocityY - (limitedCorrection * directionY),
-                Math.Max(pressure, freestreamState.StaticPressure * 0.5));
         }
     }
 

@@ -31,8 +31,13 @@ public sealed class CartesianBackgroundGridBuilderTests
         Assert.Equal(first.Cells.Select(cell => cell.Id), first.Cells.Select(cell => cell.Id).Order());
 
         var firstCell = first.Cells[0];
-        Assert.True(firstCell.MinX < firstCell.MaxX);
-        Assert.True(firstCell.MinY < firstCell.MaxY);
+        var firstBounds = first.ResolveBounds(firstCell);
+        Assert.True(firstBounds.MinX < firstBounds.MaxX);
+        Assert.True(firstBounds.MinY < firstBounds.MaxY);
+        Assert.Equal(first.CellSize, firstBounds.MaxX - firstBounds.MinX, 9);
+        Assert.Equal(first.CellSize, firstBounds.MaxY - firstBounds.MinY, 9);
+        Assert.All(first.Cells, cell => Assert.NotNull(cell.SquareAddress));
+        Assert.Equal(first.Cells.Count, first.DenseStorage.Count);
 
         Assert.Contains(first.BoundarySegments, segment => segment.Label == CartesianBoundaryLabel.LeftFarfield);
         Assert.Contains(first.BoundarySegments, segment => segment.Label == CartesianBoundaryLabel.RightFarfield);
@@ -104,6 +109,6 @@ public sealed class CartesianBackgroundGridBuilderTests
 
     private static string FormatCell(CartesianBackgroundCell cell)
     {
-        return $"{cell.Id}:{cell.MinX:G17}:{cell.MaxX:G17}:{cell.MinY:G17}:{cell.MaxY:G17}:{string.Join(',', cell.BoundaryLabels)}";
+        return $"{cell.Id}:{cell.SquareAddress?.Level ?? -1}:{cell.SquareAddress?.XIndex ?? -1}:{cell.SquareAddress?.YIndex ?? -1}:{string.Join(',', cell.BoundaryLabels)}";
     }
 }

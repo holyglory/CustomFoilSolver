@@ -32,20 +32,42 @@ public sealed record CutCellClipResult(
 public sealed class CutCellClipper
 {
     private const double CoordinateTolerance = 1.0e-9;
-    private const double AgglomerationCornerAngleThresholdDegrees = 4.0;
+    private const double AgglomerationCornerAngleThresholdDegrees = 7.5;
+    private const double AgglomerationFillRatioThreshold = 0.35;
+    private const double AgglomerationAspectRatioThreshold = 18.0;
+    private const double WallAgglomerationCornerAngleThresholdDegrees = 5.5;
+    private const double WallAgglomerationFillRatioThreshold = 0.18;
+    private const double WallAgglomerationAspectRatioThreshold = 8.0;
+    private const int MaximumWallAgglomeratedBackgroundCellCount = 2;
+    private const double MaximumWallAgglomeratedAspectRatio = 5.5;
+    private const double MaximumWallAgglomeratedSpanGrowthFactor = 1.28;
     private const double PreClipRefinementCornerAngleThresholdDegrees = 8.0;
     private const double PreClipRefinementFillRatioThreshold = 0.14;
     private static readonly GeometryFactory GeometryFactory = new();
 
-    public CutCellClipResult Clip(CartesianBackgroundGrid backgroundGrid, SectionSurfaceDiscretization surfaces)
+    public CutCellClipResult Clip(
+        CartesianBackgroundGrid backgroundGrid,
+        SectionSurfaceDiscretization surfaces,
+        CancellationToken cancellationToken = default,
+        IProgress<CutCellClipProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(backgroundGrid);
         ArgumentNullException.ThrowIfNull(surfaces);
 
+        cancellationToken.ThrowIfCancellationRequested();
+        ReportProgress(progress, 0.05, "Building the foil clipping context.");
         var clippingContext = BuildClippingContext(surfaces);
+        cancellationToken.ThrowIfCancellationRequested();
+        ReportProgress(progress, 0.18, "Creating polygon cells from the Cartesian background grid.");
         var polygonCells = CreatePolygonCells(backgroundGrid, clippingContext);
-
-        var agglomeratedCells = AgglomeratePoorQualityCutCells(polygonCells);
+        ReportProgress(
+            progress,
+            0.26,
+            string.Create(CultureInfo.InvariantCulture, $"Created {polygonCells.Count} polygon cells before agglomeration."),
+            polygonCells.Count);
+        cancellationToken.ThrowIfCancellationRequested();
+        ReportProgress(progress, 0.34, "Agglomerating poor-quality cut cells before face extraction.", polygonCells.Count);
+        var agglomeratedCells = AgglomeratePoorQualityCutCells(polygonCells, cancellationToken, progress);
         var orderedCells = agglomeratedCells
             .OrderBy(cell => cell.PrimaryBackgroundCellId)
             .ThenBy(cell => cell.CellType)
@@ -53,57 +75,25 @@ public sealed class CutCellClipper
             .ThenBy(cell => cell.Polygon.Centroid.X)
             .ThenBy(cell => cell.Polygon.Centroid.Y)
             .ToArray();
+        ReportProgress(progress, 0.44, string.Create(
+            CultureInfo.InvariantCulture,
+            $"Extracting faces and cells from {orderedCells.Length} clipped polygons."), orderedCells.Length);
 
-        var faces = new List<SolverFace>();
-        var cells = new List<SolverCell>(orderedCells.Length);
-        var sharedFaces = new Dictionary<string, FaceAccumulator>(StringComparer.Ordinal);
-        var boundaryBuckets = new Dictionary<string, BoundaryBucket>(StringComparer.Ordinal);
+        var edgeCollection = CollectPolygonEdges(
+            orderedCells,
+            backgroundGrid.Domain,
+            clippingContext.Chains,
+            clippingContext.BodyPolygons,
+            cancellationToken,
+            progress);
+        var faceBuild = BuildFacesFromPolygonEdges(edgeCollection, orderedCells);
+        var faces = faceBuild.Faces;
+        var cells = faceBuild.Cells;
+        var boundaryBuckets = faceBuild.BoundaryBuckets;
 
-        for (var cellId = 0; cellId < orderedCells.Length; cellId++)
-        {
-            var polygonCell = orderedCells[cellId];
-            var coordinates = polygonCell.Polygon.ExteriorRing.Coordinates;
-            var faceIds = new List<int>(coordinates.Length - 1);
-            for (var index = 0; index < coordinates.Length - 1; index++)
-            {
-                var start = new SolverPoint(coordinates[index].X, coordinates[index].Y);
-                var end = new SolverPoint(coordinates[index + 1].X, coordinates[index + 1].Y);
-                var key = CreateUndirectedKey(start, end);
-                if (sharedFaces.TryGetValue(key, out var existing))
-                {
-                    var currentFace = faces[existing.FaceId];
-                    faces[existing.FaceId] = new SolverFace(
-                        currentFace.Id,
-                        currentFace.Start,
-                        currentFace.End,
-                        currentFace.LeftCellId,
-                        cellId,
-                        currentFace.BoundarySegmentId);
-                    faceIds.Add(existing.FaceId);
-                    continue;
-                }
-
-                var boundary = ResolveBoundary(start, end, backgroundGrid.Domain, clippingContext.Chains, clippingContext.BodyPolygons);
-                var faceId = faces.Count;
-                var boundarySegmentId = boundary?.SegmentId;
-                faces.Add(new SolverFace(faceId, start, end, cellId, null, boundarySegmentId));
-                sharedFaces.Add(key, new FaceAccumulator(faceId));
-                faceIds.Add(faceId);
-
-                if (boundary is not null)
-                {
-                    if (!boundaryBuckets.TryGetValue(boundary.SegmentId, out var bucket))
-                    {
-                        bucket = new BoundaryBucket(boundary.SegmentId, boundary.BoundaryType, boundary.BodyId);
-                        boundaryBuckets.Add(boundary.SegmentId, bucket);
-                    }
-
-                    bucket.FaceIds.Add(faceId);
-                }
-            }
-
-            cells.Add(new SolverCell(cellId, faceIds, polygonCell.CellType));
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        ReportProgress(progress, 0.90, "Repairing orphan wall faces on clipped cut cells.", orderedCells.Length);
+        RepairOrphanCutCellWallFaces(cells, faces, boundaryBuckets);
 
         var boundaries = boundaryBuckets.Values
             .OrderBy(bucket => bucket.BoundaryType)
@@ -115,6 +105,7 @@ public sealed class CutCellClipper
                 bucket.BodyId,
                 bucket.FaceIds.Order().ToArray()))
             .ToArray();
+        ReportProgress(progress, 0.97, "Finalizing clipped boundaries and deterministic mesh signature.", cells.Count);
 
         return new CutCellClipResult(
             cells,
@@ -122,6 +113,292 @@ public sealed class CutCellClipper
             boundaries,
             clippingContext.Bodies,
             CreateSignature(cells, faces, boundaries, clippingContext.Bodies));
+    }
+
+    private static void ReportProgress(
+        IProgress<CutCellClipProgress>? progress,
+        double fractionComplete,
+        string message,
+        int? currentCellCount = null)
+    {
+        progress?.Report(new CutCellClipProgress(fractionComplete, message, currentCellCount));
+    }
+
+    private static IReadOnlyList<PolygonEdgeRecord> CollectPolygonEdges(
+        IReadOnlyList<PolygonCell> orderedCells,
+        FarfieldDomain domain,
+        IReadOnlyList<SectionSurfaceChain> chains,
+        IReadOnlyDictionary<string, Polygon> bodyPolygons,
+        CancellationToken cancellationToken,
+        IProgress<CutCellClipProgress>? progress)
+    {
+        var edges = new List<PolygonEdgeRecord>(orderedCells.Count * 6);
+        for (var cellId = 0; cellId < orderedCells.Count; cellId++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (cellId == 0 || cellId == orderedCells.Count - 1 || cellId % 256 == 0)
+            {
+                var fraction = 0.44 + (0.34 * ((cellId + 1.0) / Math.Max(orderedCells.Count, 1)));
+                ReportProgress(
+                    progress,
+                    fraction,
+                    string.Create(CultureInfo.InvariantCulture, $"Tracing clipped polygon {cellId + 1} of {orderedCells.Count}."),
+                    orderedCells.Count);
+            }
+
+            var polygonCell = orderedCells[cellId];
+            var coordinates = polygonCell.Polygon.ExteriorRing.Coordinates;
+            for (var edgeIndex = 0; edgeIndex < coordinates.Length - 1; edgeIndex++)
+            {
+                var start = new SolverPoint(coordinates[edgeIndex].X, coordinates[edgeIndex].Y);
+                var end = new SolverPoint(coordinates[edgeIndex + 1].X, coordinates[edgeIndex + 1].Y);
+                edges.Add(new PolygonEdgeRecord(
+                    cellId,
+                    edgeIndex,
+                    start,
+                    end,
+                    ResolveBoundary(start, end, domain, chains, bodyPolygons)));
+            }
+        }
+
+        return edges;
+    }
+
+    private static FaceBuildResult BuildFacesFromPolygonEdges(
+        IReadOnlyList<PolygonEdgeRecord> edges,
+        IReadOnlyList<PolygonCell> orderedCells)
+    {
+        var faces = new List<SolverFace>(edges.Count);
+        var boundaryBuckets = new Dictionary<string, BoundaryBucket>(StringComparer.Ordinal);
+        var cellFaceIds = Enumerable.Range(0, orderedCells.Count)
+            .Select(_ => new SortedDictionary<int, List<int>>())
+            .ToArray();
+
+        foreach (var boundaryEdge in edges.Where(edge => edge.Boundary is not null && !IsAxisAligned(edge.Start, edge.End)))
+        {
+            var faceId = faces.Count;
+            var boundary = boundaryEdge.Boundary!;
+            faces.Add(new SolverFace(
+                faceId,
+                boundaryEdge.Start,
+                boundaryEdge.End,
+                boundaryEdge.CellId,
+                null,
+                boundary.SegmentId));
+            AddCellFaceIds(cellFaceIds[boundaryEdge.CellId], boundaryEdge.EdgeIndex, [faceId]);
+            if (!boundaryBuckets.TryGetValue(boundary.SegmentId, out var bucket))
+            {
+                bucket = new BoundaryBucket(boundary.SegmentId, boundary.BoundaryType, boundary.BodyId);
+                boundaryBuckets.Add(boundary.SegmentId, bucket);
+            }
+
+            bucket.FaceIds.Add(faceId);
+        }
+
+        var interiorBuckets = edges
+            .Where(edge => IsAxisAligned(edge.Start, edge.End))
+            .GroupBy(CreateInteriorBucketKey, StringComparer.Ordinal);
+
+        foreach (var bucket in interiorBuckets)
+        {
+            var records = bucket.ToArray();
+            var axisValues = records
+                .SelectMany(record => new[] { GetAxisStart(record), GetAxisEnd(record) })
+                .Distinct()
+                .Order()
+                .ToArray();
+            for (var index = 0; index < axisValues.Length - 1; index++)
+            {
+                var segmentStart = axisValues[index];
+                var segmentEnd = axisValues[index + 1];
+                if (segmentEnd - segmentStart <= CoordinateTolerance)
+                {
+                    continue;
+                }
+
+                var covering = records
+                    .Where(record => CoversAtomicSegment(record, segmentStart, segmentEnd))
+                    .ToArray();
+                if (covering.Length == 0)
+                {
+                    continue;
+                }
+
+                var (start, end) = CreateAtomicSegment(bucket.Key, segmentStart, segmentEnd);
+                var uniqueCellIds = covering
+                    .Select(record => record.CellId)
+                    .Distinct()
+                    .Order()
+                    .ToArray();
+                var boundary = covering
+                    .Select(record => record.Boundary)
+                    .FirstOrDefault(candidate => candidate is not null);
+                var leftCellId = uniqueCellIds[0];
+                var rightCellId = uniqueCellIds.Length > 1
+                    ? uniqueCellIds[^1]
+                    : (int?)null;
+                var faceId = faces.Count;
+                faces.Add(new SolverFace(faceId, start, end, leftCellId, rightCellId, uniqueCellIds.Length > 1 ? null : boundary?.SegmentId));
+
+                foreach (var coveringEdge in covering)
+                {
+                    AddCellFaceIds(cellFaceIds[coveringEdge.CellId], coveringEdge.EdgeIndex, [faceId]);
+                }
+
+                if (uniqueCellIds.Length == 1 && boundary is not null)
+                {
+                    if (!boundaryBuckets.TryGetValue(boundary.SegmentId, out var bucketBoundary))
+                    {
+                        bucketBoundary = new BoundaryBucket(boundary.SegmentId, boundary.BoundaryType, boundary.BodyId);
+                        boundaryBuckets.Add(boundary.SegmentId, bucketBoundary);
+                    }
+
+                    bucketBoundary.FaceIds.Add(faceId);
+                }
+            }
+        }
+
+        var cells = orderedCells
+            .Select((cell, cellIndex) => new SolverCell(
+                cellIndex,
+                cellFaceIds[cellIndex]
+                    .OrderBy(entry => entry.Key)
+                    .SelectMany(entry => entry.Value)
+                    .ToArray(),
+                cell.CellType))
+            .ToArray();
+
+        return new FaceBuildResult(faces, cells, boundaryBuckets);
+    }
+
+    private static void AddCellFaceIds(
+        IDictionary<int, List<int>> faceMap,
+        int edgeIndex,
+        IReadOnlyList<int> faceIds)
+    {
+        if (!faceMap.TryGetValue(edgeIndex, out var existing))
+        {
+            existing = [];
+            faceMap.Add(edgeIndex, existing);
+        }
+
+        foreach (var faceId in faceIds)
+        {
+            if (!existing.Contains(faceId))
+            {
+                existing.Add(faceId);
+            }
+        }
+    }
+
+    private static string CreateInteriorBucketKey(PolygonEdgeRecord edge)
+    {
+        if (IsVertical(edge.Start, edge.End))
+        {
+            return string.Create(CultureInfo.InvariantCulture, $"V:{Math.Round(edge.Start.X, 12):G17}");
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"H:{Math.Round(edge.Start.Y, 12):G17}");
+    }
+
+    private static double GetAxisStart(PolygonEdgeRecord edge)
+    {
+        return IsVertical(edge.Start, edge.End)
+            ? Math.Min(edge.Start.Y, edge.End.Y)
+            : Math.Min(edge.Start.X, edge.End.X);
+    }
+
+    private static double GetAxisEnd(PolygonEdgeRecord edge)
+    {
+        return IsVertical(edge.Start, edge.End)
+            ? Math.Max(edge.Start.Y, edge.End.Y)
+            : Math.Max(edge.Start.X, edge.End.X);
+    }
+
+    private static bool CoversAtomicSegment(
+        PolygonEdgeRecord edge,
+        double segmentStart,
+        double segmentEnd)
+    {
+        var edgeStart = GetAxisStart(edge);
+        var edgeEnd = GetAxisEnd(edge);
+        return edgeStart <= segmentStart + CoordinateTolerance
+            && edgeEnd >= segmentEnd - CoordinateTolerance;
+    }
+
+    private static (SolverPoint Start, SolverPoint End) CreateAtomicSegment(
+        string bucketKey,
+        double segmentStart,
+        double segmentEnd)
+    {
+        if (bucketKey.StartsWith("V:", StringComparison.Ordinal))
+        {
+            var x = double.Parse(bucketKey["V:".Length..], CultureInfo.InvariantCulture);
+            return (new SolverPoint(x, segmentStart), new SolverPoint(x, segmentEnd));
+        }
+
+        var y = double.Parse(bucketKey["H:".Length..], CultureInfo.InvariantCulture);
+        return (new SolverPoint(segmentStart, y), new SolverPoint(segmentEnd, y));
+    }
+
+    private static bool IsAxisAligned(SolverPoint start, SolverPoint end)
+    {
+        return IsVertical(start, end) || IsHorizontal(start, end);
+    }
+
+    private static void RepairOrphanCutCellWallFaces(
+        IReadOnlyList<SolverCell> cells,
+        IList<SolverFace> faces,
+        IDictionary<string, BoundaryBucket> boundaryBuckets)
+    {
+        foreach (var cell in cells.Where(cell => cell.CellType == SolverCellType.CutCell))
+        {
+            var cellFaces = cell.FaceIds
+                .Select(faceId => faces[faceId])
+                .ToArray();
+            var orphanFaces = cellFaces
+                .Where(face => face.RightCellId is null && string.IsNullOrWhiteSpace(face.BoundarySegmentId))
+                .ToArray();
+            if (orphanFaces.Length == 0)
+            {
+                continue;
+            }
+
+            var wallBodyIds = cellFaces
+                .Where(face => face.RightCellId is null
+                    && face.BoundarySegmentId is not null
+                    && face.BoundarySegmentId.StartsWith("body-", StringComparison.Ordinal))
+                .Select(face => face.BoundarySegmentId!["body-".Length..])
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            if (wallBodyIds.Length != 1)
+            {
+                continue;
+            }
+
+            var bodyId = wallBodyIds[0];
+            var segmentId = $"body-{bodyId}";
+            if (!boundaryBuckets.TryGetValue(segmentId, out var bucket))
+            {
+                bucket = new BoundaryBucket(segmentId, SolverBoundaryType.Wall, bodyId);
+                boundaryBuckets.Add(segmentId, bucket);
+            }
+
+            foreach (var orphanFace in orphanFaces)
+            {
+                faces[orphanFace.Id] = new SolverFace(
+                    orphanFace.Id,
+                    orphanFace.Start,
+                    orphanFace.End,
+                    orphanFace.LeftCellId,
+                    orphanFace.RightCellId,
+                    segmentId);
+                if (!bucket.FaceIds.Contains(orphanFace.Id))
+                {
+                    bucket.FaceIds.Add(orphanFace.Id);
+                }
+            }
+        }
     }
 
     public IReadOnlyList<int> CollectBackgroundRefinementCandidates(
@@ -148,6 +425,36 @@ public sealed class CutCellClipper
                 return analysis.MinimumCornerAngleDegrees <= PreClipRefinementCornerAngleThresholdDegrees
                     || fluidFillRatio <= PreClipRefinementFillRatioThreshold
                     || fluidFillRatio >= 1.0 - PreClipRefinementFillRatioThreshold;
+            })
+            .Select(cell => cell.PrimaryBackgroundCellId)
+            .Distinct()
+            .Order()
+            .ToArray();
+    }
+
+    public IReadOnlyList<int> CollectBodyIntersectingOversizeCandidateIds(
+        CartesianBackgroundGrid backgroundGrid,
+        SectionSurfaceDiscretization surfaces,
+        double targetMaximumWidth,
+        double targetMaximumHeight,
+        double maximumComparableSizeRatio)
+    {
+        ArgumentNullException.ThrowIfNull(backgroundGrid);
+        ArgumentNullException.ThrowIfNull(surfaces);
+
+        var clippingContext = BuildClippingContext(surfaces);
+        var backgroundCellsById = backgroundGrid.Cells.ToDictionary(cell => cell.Id);
+        var widthThreshold = Math.Max(CoordinateTolerance, targetMaximumWidth * maximumComparableSizeRatio);
+        var heightThreshold = Math.Max(CoordinateTolerance, targetMaximumHeight * maximumComparableSizeRatio);
+
+        return CreatePolygonCells(backgroundGrid, clippingContext)
+            .Where(cell => cell.CellType == SolverCellType.CutCell)
+            .Where(cell =>
+            {
+                var backgroundCell = backgroundCellsById[cell.PrimaryBackgroundCellId];
+                var width = backgroundCell.MaxX - backgroundCell.MinX;
+                var height = backgroundCell.MaxY - backgroundCell.MinY;
+                return width > widthThreshold || height > heightThreshold;
             })
             .Select(cell => cell.PrimaryBackgroundCellId)
             .Distinct()
@@ -191,10 +498,16 @@ public sealed class CutCellClipper
                     continue;
                 }
 
-                var cellType = cellPolygon.EqualsTopologically(polygon)
+                var normalizedPolygon = NormalizePolygon(polygon);
+                var cellType = cellPolygon.EqualsTopologically(normalizedPolygon)
                     ? SolverCellType.Fluid
                     : SolverCellType.CutCell;
-                polygonCells.Add(new PolygonCell([backgroundCell.Id], cellType, polygon));
+                polygonCells.Add(new PolygonCell(
+                    [backgroundCell.Id],
+                    cellType,
+                    normalizedPolygon,
+                    cellType == SolverCellType.CutCell
+                        && TouchesAnyBodyBoundary(normalizedPolygon, clippingContext.BodyPolygons)));
             }
         }
 
@@ -228,19 +541,41 @@ public sealed class CutCellClipper
         }
     }
 
-    private static IReadOnlyList<PolygonCell> AgglomeratePoorQualityCutCells(IReadOnlyList<PolygonCell> polygonCells)
+    private static IReadOnlyList<PolygonCell> AgglomeratePoorQualityCutCells(
+        IReadOnlyList<PolygonCell> polygonCells,
+        CancellationToken cancellationToken,
+        IProgress<CutCellClipProgress>? progress)
     {
         var workingCells = polygonCells
-            .Select(cell => new PolygonCell([cell.PrimaryBackgroundCellId], cell.CellType, cell.Polygon))
+            .Select(cell => new PolygonCell([cell.PrimaryBackgroundCellId], cell.CellType, cell.Polygon, cell.TouchesWall))
             .ToList();
         var madeProgress = true;
+        var passCount = 0;
 
         while (madeProgress)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            passCount += 1;
             madeProgress = false;
+            if (passCount == 1 || passCount % 16 == 0)
+            {
+                ReportProgress(
+                    progress,
+                    0.38,
+                    string.Create(
+                        CultureInfo.InvariantCulture,
+                        $"Agglomeration pass {passCount}: evaluating {workingCells.Count} clipped cells."),
+                    workingCells.Count);
+            }
+
             var sharedEdges = BuildSharedEdgeMap(workingCells);
             for (var cellIndex = 0; cellIndex < workingCells.Count; cellIndex++)
             {
+                if (cellIndex % 256 == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
                 var cell = workingCells[cellIndex];
                 if (!RequiresAgglomeration(cell))
                 {
@@ -253,9 +588,27 @@ public sealed class CutCellClipper
                 }
 
                 madeProgress = true;
+                if (passCount == 1 || passCount % 8 == 0)
+                {
+                    ReportProgress(
+                        progress,
+                        0.41,
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Agglomeration pass {passCount}: working set reduced to {workingCells.Count} clipped cells."),
+                        workingCells.Count);
+                }
                 break;
             }
         }
+
+        ReportProgress(
+            progress,
+            0.43,
+            string.Create(
+                CultureInfo.InvariantCulture,
+                $"Agglomeration finished with {workingCells.Count} clipped cells after {passCount} passes."),
+            workingCells.Count);
 
         return workingCells;
     }
@@ -290,8 +643,22 @@ public sealed class CutCellClipper
 
     private static bool RequiresAgglomeration(PolygonCell cell)
     {
-        return cell.CellType == SolverCellType.CutCell
-            && AnalyzePolygon(cell.Polygon).MinimumCornerAngleDegrees <= AgglomerationCornerAngleThresholdDegrees;
+        if (cell.CellType != SolverCellType.CutCell)
+        {
+            return false;
+        }
+
+        var analysis = AnalyzePolygon(cell.Polygon);
+        if (cell.TouchesWall)
+        {
+            return analysis.MinimumCornerAngleDegrees <= WallAgglomerationCornerAngleThresholdDegrees
+                || analysis.BoundingBoxFillRatio <= WallAgglomerationFillRatioThreshold
+                || analysis.BoundingBoxAspectRatio >= WallAgglomerationAspectRatioThreshold;
+        }
+
+        return analysis.MinimumCornerAngleDegrees <= AgglomerationCornerAngleThresholdDegrees
+            || analysis.BoundingBoxFillRatio <= AgglomerationFillRatioThreshold
+            || analysis.BoundingBoxAspectRatio >= AgglomerationAspectRatioThreshold;
     }
 
     private static bool TryAgglomerateCell(
@@ -310,7 +677,7 @@ public sealed class CutCellClipper
                 var neighborCell = workingCells[neighborReference.CellIndex];
                 var merged = targetCell.Polygon.Union(neighborCell.Polygon);
                 return merged is Polygon polygon
-                    ? new AgglomerationCandidate(
+                    ? CreateAgglomerationCandidate(
                         NeighborCellIndex: neighborReference.CellIndex,
                         SharedEdgeLength: targetReference.Length,
                         MergedPolygon: polygon,
@@ -320,20 +687,41 @@ public sealed class CutCellClipper
             })
             .Where(candidate => candidate is not null)
             .Cast<AgglomerationCandidate>()
-            .OrderByDescending(candidate => candidate.Analysis.MinimumCornerAngleDegrees)
+            .Where(candidate => CanAgglomerateCandidate(
+                targetCell,
+                workingCells[candidate.NeighborCellIndex],
+                candidate))
+            .OrderByDescending(candidate => ComputeAgglomerationScore(candidate.Analysis))
             .ThenByDescending(candidate => candidate.SharedEdgeLength)
             .ThenBy(candidate => candidate.NeighborCellType)
             .ThenBy(candidate => workingCells[candidate.NeighborCellIndex].DeterministicKey, StringComparer.Ordinal)
             .ToArray();
 
         var selected = candidateMerges
-            .FirstOrDefault(candidate => candidate.Analysis.MinimumCornerAngleDegrees > targetAnalysis.MinimumCornerAngleDegrees + 1.0e-9);
+            .FirstOrDefault(candidate => ImprovesAgglomerationQuality(targetAnalysis, candidate.Analysis));
         if (selected is null && targetAnalysis.BoundingBoxFillRatio < 0.45)
         {
             selected = candidateMerges
                 .FirstOrDefault(candidate =>
                     candidate.Analysis.BoundingBoxFillRatio > targetAnalysis.BoundingBoxFillRatio + 1.0e-9
-                    && candidate.Analysis.MinimumCornerAngleDegrees >= targetAnalysis.MinimumCornerAngleDegrees - 0.5);
+                    && candidate.Analysis.MinimumCornerAngleDegrees >= targetAnalysis.MinimumCornerAngleDegrees - 0.5
+                    && candidate.Analysis.BoundingBoxAspectRatio <= targetAnalysis.BoundingBoxAspectRatio * 1.2);
+        }
+
+        if (selected is null && targetAnalysis.BoundingBoxAspectRatio > AgglomerationAspectRatioThreshold)
+        {
+            selected = candidateMerges
+                .FirstOrDefault(candidate =>
+                    candidate.Analysis.BoundingBoxAspectRatio < targetAnalysis.BoundingBoxAspectRatio * 0.92
+                    && candidate.Analysis.MinimumCornerAngleDegrees >= targetAnalysis.MinimumCornerAngleDegrees - 0.75);
+        }
+
+        if (selected is null && targetAnalysis.MinimumCornerAngleDegrees <= AgglomerationCornerAngleThresholdDegrees)
+        {
+            selected = candidateMerges
+                .FirstOrDefault(candidate =>
+                    candidate.Analysis.MinimumCornerAngleDegrees >= targetAnalysis.MinimumCornerAngleDegrees - 0.25
+                    && candidate.Analysis.BoundingBoxFillRatio >= targetAnalysis.BoundingBoxFillRatio - 0.05);
         }
 
         if (selected is null)
@@ -352,7 +740,8 @@ public sealed class CutCellClipper
             targetCell.CellType == SolverCellType.CutCell || neighborCell.CellType == SolverCellType.CutCell
                 ? SolverCellType.CutCell
                 : SolverCellType.Fluid,
-            selected.MergedPolygon);
+            selected.MergedPolygon,
+            targetCell.TouchesWall || neighborCell.TouchesWall);
 
         var removedIndex = Math.Max(targetCellIndex, selected.NeighborCellIndex);
         var retainedIndex = Math.Min(targetCellIndex, selected.NeighborCellIndex);
@@ -386,6 +775,158 @@ public sealed class CutCellClipper
         return GeometryFactory.CreatePolygon(coordinates);
     }
 
+    private static AgglomerationCandidate CreateAgglomerationCandidate(
+        int NeighborCellIndex,
+        double SharedEdgeLength,
+        Polygon MergedPolygon,
+        PolygonAnalysis Analysis,
+        SolverCellType NeighborCellType)
+    {
+        var normalizedPolygon = NormalizePolygon(MergedPolygon);
+        return new AgglomerationCandidate(
+            NeighborCellIndex,
+            SharedEdgeLength,
+            normalizedPolygon,
+            AnalyzePolygon(normalizedPolygon),
+            NeighborCellType);
+    }
+
+    private static bool CanAgglomerateCandidate(
+        PolygonCell targetCell,
+        PolygonCell neighborCell,
+        AgglomerationCandidate candidate)
+    {
+        if (!targetCell.TouchesWall && !neighborCell.TouchesWall)
+        {
+            return true;
+        }
+
+        var mergedBackgroundCellCount = targetCell.BackgroundCellIds
+            .Concat(neighborCell.BackgroundCellIds)
+            .Distinct()
+            .Count();
+        if (mergedBackgroundCellCount > MaximumWallAgglomeratedBackgroundCellCount)
+        {
+            return false;
+        }
+
+        if (candidate.Analysis.BoundingBoxAspectRatio > MaximumWallAgglomeratedAspectRatio)
+        {
+            return false;
+        }
+
+        var targetAnalysis = AnalyzePolygon(targetCell.Polygon);
+        var neighborAnalysis = AnalyzePolygon(neighborCell.Polygon);
+        var mergedSpan = MeasureBoundingBoxSpan(candidate.MergedPolygon);
+        var targetSpan = MeasureBoundingBoxSpan(targetCell.Polygon);
+        var neighborSpan = MeasureBoundingBoxSpan(neighborCell.Polygon);
+        var allowedWidth = Math.Max(targetSpan.Width, neighborSpan.Width) * MaximumWallAgglomeratedSpanGrowthFactor;
+        var allowedHeight = Math.Max(targetSpan.Height, neighborSpan.Height) * MaximumWallAgglomeratedSpanGrowthFactor;
+        if (mergedSpan.Width > allowedWidth || mergedSpan.Height > allowedHeight)
+        {
+            return false;
+        }
+
+        var significantlyImprovesWallGeometry =
+            (targetAnalysis.MinimumCornerAngleDegrees <= WallAgglomerationCornerAngleThresholdDegrees
+                && candidate.Analysis.MinimumCornerAngleDegrees >= targetAnalysis.MinimumCornerAngleDegrees + 0.60
+                && candidate.Analysis.BoundingBoxAspectRatio <= Math.Max(targetAnalysis.BoundingBoxAspectRatio, neighborAnalysis.BoundingBoxAspectRatio) * 1.05)
+            || candidate.Analysis.MinimumCornerAngleDegrees >= Math.Max(targetAnalysis.MinimumCornerAngleDegrees, neighborAnalysis.MinimumCornerAngleDegrees) + 1.25
+            || candidate.Analysis.BoundingBoxFillRatio >= Math.Max(targetAnalysis.BoundingBoxFillRatio, neighborAnalysis.BoundingBoxFillRatio) + 0.08
+            || candidate.Analysis.BoundingBoxAspectRatio <= Math.Min(targetAnalysis.BoundingBoxAspectRatio, neighborAnalysis.BoundingBoxAspectRatio) * 0.82;
+
+        return significantlyImprovesWallGeometry;
+    }
+
+    private static Polygon NormalizePolygon(Polygon polygon)
+    {
+        var coordinates = polygon.ExteriorRing.Coordinates;
+        var uniqueCoordinates = coordinates.Length > 1 && coordinates[0].Equals2D(coordinates[^1])
+            ? coordinates.Take(coordinates.Length - 1).ToList()
+            : coordinates.ToList();
+        if (uniqueCoordinates.Count < 4)
+        {
+            return polygon;
+        }
+
+        var minX = uniqueCoordinates.Min(coordinate => coordinate.X);
+        var maxX = uniqueCoordinates.Max(coordinate => coordinate.X);
+        var minY = uniqueCoordinates.Min(coordinate => coordinate.Y);
+        var maxY = uniqueCoordinates.Max(coordinate => coordinate.Y);
+        var localScale = Math.Max(
+            CoordinateTolerance * 100.0,
+            Math.Min(maxX - minX, maxY - minY) * 0.35);
+        var removed = false;
+
+        for (var iteration = 0; iteration < uniqueCoordinates.Count; iteration++)
+        {
+            var removedThisPass = false;
+            for (var index = 0; index < uniqueCoordinates.Count; index++)
+            {
+                if (uniqueCoordinates.Count < 4)
+                {
+                    break;
+                }
+
+                var previous = uniqueCoordinates[(index + uniqueCoordinates.Count - 1) % uniqueCoordinates.Count];
+                var current = uniqueCoordinates[index];
+                var next = uniqueCoordinates[(index + 1) % uniqueCoordinates.Count];
+                var leftLength = Distance(previous, current);
+                var rightLength = Distance(current, next);
+                var angle = MeasureInteriorAngleDegrees(previous, current, next);
+                var tinyCusp = Math.Min(leftLength, rightLength) <= localScale
+                    && angle <= 8.0;
+                var tinyCollinearSegment = Math.Max(leftLength, rightLength) <= localScale * 0.35
+                    || angle >= 179.5;
+                if (!tinyCusp && !tinyCollinearSegment)
+                {
+                    continue;
+                }
+
+                uniqueCoordinates.RemoveAt(index);
+                removed = true;
+                removedThisPass = true;
+                break;
+            }
+
+            if (!removedThisPass)
+            {
+                break;
+            }
+        }
+
+        if (!removed || uniqueCoordinates.Count < 3)
+        {
+            return polygon;
+        }
+
+        var normalized = GeometryFactory.CreatePolygon(
+            uniqueCoordinates
+                .Append(uniqueCoordinates[0])
+                .ToArray());
+        if (!normalized.IsValid || normalized.Area <= CoordinateTolerance)
+        {
+            return polygon;
+        }
+
+        return normalized;
+    }
+
+    private static bool TouchesAnyBodyBoundary(
+        Polygon polygon,
+        IReadOnlyDictionary<string, Polygon> bodyPolygons)
+    {
+        foreach (var bodyPolygon in bodyPolygons.Values)
+        {
+            if (polygon.Boundary.Distance(bodyPolygon.Boundary) <= CoordinateTolerance * 20.0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static BoundaryDescriptor? ResolveBoundary(
         SolverPoint start,
         SolverPoint end,
@@ -414,10 +955,22 @@ public sealed class CutCellClipper
         }
 
         var midPoint = new Coordinate(0.5 * (start.X + end.X), 0.5 * (start.Y + end.Y));
+        var line = GeometryFactory.CreateLineString(
+            [
+                new Coordinate(start.X, start.Y),
+                new Coordinate(end.X, end.Y),
+            ]);
+        var segmentLength = Distance(start, end);
         foreach (var chain in chains)
         {
             var polygon = bodyPolygons[chain.BodyId];
-            if (polygon.Boundary.Distance(GeometryFactory.CreatePoint(midPoint)) <= CoordinateTolerance * 10.0)
+            var wallTolerance = Math.Max(CoordinateTolerance * 10.0, segmentLength * 0.25);
+            var endpointTolerance = Math.Max(CoordinateTolerance * 10.0, segmentLength * 2.0);
+            var startDistance = polygon.Boundary.Distance(GeometryFactory.CreatePoint(new Coordinate(start.X, start.Y)));
+            var endDistance = polygon.Boundary.Distance(GeometryFactory.CreatePoint(new Coordinate(end.X, end.Y)));
+            if (polygon.Boundary.Distance(GeometryFactory.CreatePoint(midPoint)) <= wallTolerance
+                || polygon.Boundary.Distance(line) <= wallTolerance
+                || (startDistance <= endpointTolerance && endDistance <= endpointTolerance))
             {
                 return new BoundaryDescriptor($"body-{chain.BodyId}", SolverBoundaryType.Wall, chain.BodyId);
             }
@@ -478,7 +1031,26 @@ public sealed class CutCellClipper
         return new PolygonAnalysis(
             minimumCornerAngleDegrees,
             Math.Abs(polygon.Area),
-            Math.Abs(polygon.Area) / boundingBoxArea);
+            Math.Abs(polygon.Area) / boundingBoxArea,
+            Math.Max(maxX - minX, maxY - minY) / Math.Max(CoordinateTolerance, Math.Min(maxX - minX, maxY - minY)));
+    }
+
+    private static bool ImprovesAgglomerationQuality(PolygonAnalysis baseline, PolygonAnalysis candidate)
+    {
+        var improvesAngle = candidate.MinimumCornerAngleDegrees > baseline.MinimumCornerAngleDegrees + 1.0e-9
+            && candidate.BoundingBoxAspectRatio <= baseline.BoundingBoxAspectRatio * 1.1;
+        var improvesFill = candidate.BoundingBoxFillRatio > baseline.BoundingBoxFillRatio + 0.03
+            && candidate.MinimumCornerAngleDegrees >= baseline.MinimumCornerAngleDegrees - 0.5;
+        var improvesAspect = candidate.BoundingBoxAspectRatio < baseline.BoundingBoxAspectRatio * 0.92
+            && candidate.MinimumCornerAngleDegrees >= baseline.MinimumCornerAngleDegrees - 0.75;
+        return improvesAngle || improvesFill || improvesAspect;
+    }
+
+    private static double ComputeAgglomerationScore(PolygonAnalysis analysis)
+    {
+        return (analysis.MinimumCornerAngleDegrees * 8.0)
+            + (analysis.BoundingBoxFillRatio * 40.0)
+            - Math.Min(analysis.BoundingBoxAspectRatio, 250.0);
     }
 
     private static double MeasureInteriorAngleDegrees(Coordinate previous, Coordinate current, Coordinate next)
@@ -497,9 +1069,22 @@ public sealed class CutCellClipper
         return Math.Sqrt((x * x) + (y * y));
     }
 
+    private static double Distance(Coordinate start, Coordinate end)
+    {
+        return Magnitude(end.X - start.X, end.Y - start.Y);
+    }
+
     private static double Distance(SolverPoint start, SolverPoint end)
     {
         return Magnitude(end.X - start.X, end.Y - start.Y);
+    }
+
+    private static BoundingBoxSpan MeasureBoundingBoxSpan(Polygon polygon)
+    {
+        var envelope = polygon.EnvelopeInternal;
+        return new BoundingBoxSpan(
+            envelope.MaxX - envelope.MinX,
+            envelope.MaxY - envelope.MinY);
     }
 
     private static string CreateSignature(
@@ -523,7 +1108,8 @@ public sealed class CutCellClipper
     private sealed record PolygonCell(
         IReadOnlyList<int> BackgroundCellIds,
         SolverCellType CellType,
-        Polygon Polygon)
+        Polygon Polygon,
+        bool TouchesWall)
     {
         public int PrimaryBackgroundCellId => BackgroundCellIds[0];
 
@@ -539,7 +1125,10 @@ public sealed class CutCellClipper
     private sealed record PolygonAnalysis(
         double MinimumCornerAngleDegrees,
         double Area,
-        double BoundingBoxFillRatio);
+        double BoundingBoxFillRatio,
+        double BoundingBoxAspectRatio);
+
+    private sealed record BoundingBoxSpan(double Width, double Height);
 
     private sealed record AgglomerationCandidate(
         int NeighborCellIndex,
@@ -548,9 +1137,19 @@ public sealed class CutCellClipper
         PolygonAnalysis Analysis,
         SolverCellType NeighborCellType);
 
-    private sealed record FaceAccumulator(int FaceId);
-
     private sealed record BoundaryDescriptor(string SegmentId, SolverBoundaryType BoundaryType, string? BodyId);
+
+    private sealed record PolygonEdgeRecord(
+        int CellId,
+        int EdgeIndex,
+        SolverPoint Start,
+        SolverPoint End,
+        BoundaryDescriptor? Boundary);
+
+    private sealed record FaceBuildResult(
+        List<SolverFace> Faces,
+        IReadOnlyList<SolverCell> Cells,
+        Dictionary<string, BoundaryBucket> BoundaryBuckets);
 
     private sealed record ClippingContext(
         IReadOnlyList<SectionSurfaceChain> Chains,

@@ -4,15 +4,17 @@ using CustomFoilSolver.Geometry.Sections;
 using CustomFoilSolver.Geometry.Selig;
 using CustomFoilSolver.Meshing.Contracts;
 using CustomFoilSolver.Meshing.Generation;
+using CustomFoilSolver.Meshing.Surface;
 
 namespace CustomFoilSolver.Meshing.Tests.Refinement;
 
 public sealed class GapAndWakeRefinementTests
 {
     [Fact]
-    public void Generate_records_explicit_wake_recipe_entries_for_each_trailing_edge()
+    public void Generate_records_explicit_wake_recipe_entries_for_each_body_from_the_leading_edge()
     {
         var geometry = ImportAcceptedCase("synthetic-two-element");
+        var surfaces = new SectionSurfaceDiscretizer().Discretize(geometry, MeshGenerationPreset.SolverDefault);
         var result = new SectionMesher().Generate(new MeshGenerationRequest(geometry, MeshGenerationPreset.SolverDefault));
 
         Assert.True(result.Accepted);
@@ -21,18 +23,23 @@ public sealed class GapAndWakeRefinementTests
             main =>
             {
                 Assert.Equal("main", main.BodyId);
+                var mainSurface = surfaces.Chains.Single(chain => chain.BodyId == "main");
+                Assert.Equal(mainSurface.LeadingEdge.X, main.OriginX, 9);
+                Assert.Equal(mainSurface.LeadingEdge.Y, main.OriginY, 9);
                 Assert.True(main.Length > 0.0);
                 Assert.True(main.HalfWidth > 0.0);
             },
             flap =>
             {
                 Assert.Equal("flap", flap.BodyId);
-                Assert.True(flap.OriginX > 1.0);
+                var flapSurface = surfaces.Chains.Single(chain => chain.BodyId == "flap");
+                Assert.Equal(flapSurface.LeadingEdge.X, flap.OriginX, 9);
+                Assert.Equal(flapSurface.LeadingEdge.Y, flap.OriginY, 9);
             });
     }
 
     [Fact]
-    public void Generate_creates_dedicated_downstream_resolution_behind_each_trailing_edge()
+    public void Generate_creates_dedicated_downstream_resolution_from_the_leading_edge()
     {
         var geometry = ImportAcceptedCase("synthetic-noisy-single");
         var result = new SectionMesher().Generate(new MeshGenerationRequest(geometry, MeshGenerationPreset.SolverDefault));

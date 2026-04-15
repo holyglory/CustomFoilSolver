@@ -94,7 +94,7 @@ public sealed class WakeStripPlanner
                 return new WakeStripRule(
                     chain.BodyId,
                     chain.InputOrder,
-                    chain.TrailingEdgeMidpoint,
+                    chain.LeadingEdge,
                     sizingField.Wake.Length,
                     Math.Max(
                         sizingField.Wake.HalfWidth,

@@ -1,7 +1,9 @@
 using CustomFoilSolver.Cases.Contracts;
+using CustomFoilSolver.Meshing.Domain;
 using CustomFoilSolver.Numerics.BoundaryConditions;
 using CustomFoilSolver.Numerics.Fields;
 using CustomFoilSolver.Numerics.Mesh;
+using CustomFoilSolver.Numerics.Operators;
 using CustomFoilSolver.Numerics.Physics;
 using CustomFoilSolver.Numerics.Solvers;
 using CustomFoilSolver.Numerics.Turbulence;
@@ -46,6 +48,37 @@ public sealed record SurfaceForceSummary(
         : throw new ArgumentOutOfRangeException(nameof(ReferenceArea), "Reference area must be finite and positive.");
 }
 
+public sealed record SurfaceForceBreakdownSummary(
+    double PressureForceX,
+    double PressureForceY,
+    double ShearForceX,
+    double ShearForceY,
+    double TotalForceX,
+    double TotalForceY,
+    double PressureLift,
+    double PressureDrag,
+    double ShearLift,
+    double ShearDrag,
+    double TotalLift,
+    double TotalDrag,
+    double PressureCx,
+    double PressureCy,
+    double ShearCx,
+    double ShearCy,
+    double TotalCx,
+    double TotalCy,
+    double ReferenceArea,
+    double DynamicPressure)
+{
+    public double ReferenceArea { get; } = ReferenceArea > 0.0 && double.IsFinite(ReferenceArea)
+        ? ReferenceArea
+        : throw new ArgumentOutOfRangeException(nameof(ReferenceArea), "Reference area must be finite and positive.");
+
+    public double DynamicPressure { get; } = DynamicPressure > 0.0 && double.IsFinite(DynamicPressure)
+        ? DynamicPressure
+        : throw new ArgumentOutOfRangeException(nameof(DynamicPressure), "Dynamic pressure must be finite and positive.");
+}
+
 public sealed class SurfaceForceIntegrator
 {
     public SurfaceForceSummary Integrate(TurbulentSolveState solveState)
@@ -71,7 +104,49 @@ public sealed class SurfaceForceIntegrator
         LowMachFlowModel flowModel,
         FreestreamBoundaryCondition freestreamBoundary)
     {
-        return TryIntegrate(
+        var breakdown = IntegrateBreakdown(
+            simulationCase,
+            mesh,
+            fields,
+            turbulenceFields,
+            wallDistance,
+            flowModel,
+            freestreamBoundary);
+
+        return new SurfaceForceSummary(
+            breakdown.TotalForceX,
+            breakdown.TotalForceY,
+            breakdown.TotalLift,
+            breakdown.TotalDrag,
+            breakdown.TotalCx,
+            breakdown.TotalCy,
+            breakdown.ReferenceArea);
+    }
+
+    public SurfaceForceBreakdownSummary IntegrateBreakdown(TurbulentSolveState solveState)
+    {
+        ArgumentNullException.ThrowIfNull(solveState);
+
+        return IntegrateBreakdown(
+            solveState.Case,
+            solveState.Mesh,
+            solveState.Fields,
+            solveState.TurbulenceFields,
+            solveState.WallDistance,
+            solveState.FlowModel,
+            solveState.FreestreamBoundary);
+    }
+
+    public SurfaceForceBreakdownSummary IntegrateBreakdown(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        TurbulenceFieldState turbulenceFields,
+        WallDistanceField wallDistance,
+        LowMachFlowModel flowModel,
+        FreestreamBoundaryCondition freestreamBoundary)
+    {
+        return TryIntegrateBreakdown(
             simulationCase,
             mesh,
             fields,
@@ -94,6 +169,41 @@ public sealed class SurfaceForceIntegrator
         FreestreamBoundaryCondition freestreamBoundary,
         out SurfaceForceSummary? summary)
     {
+        if (!TryIntegrateBreakdown(
+            simulationCase,
+            mesh,
+            fields,
+            turbulenceFields,
+            wallDistance,
+            flowModel,
+            freestreamBoundary,
+            out var breakdown))
+        {
+            summary = null;
+            return false;
+        }
+
+        summary = new SurfaceForceSummary(
+            breakdown!.TotalForceX,
+            breakdown.TotalForceY,
+            breakdown.TotalLift,
+            breakdown.TotalDrag,
+            breakdown.TotalCx,
+            breakdown.TotalCy,
+            breakdown.ReferenceArea);
+        return true;
+    }
+
+    internal bool TryIntegrateBreakdown(
+        SimulationCase simulationCase,
+        ControlVolumeMesh mesh,
+        FlowFieldState fields,
+        TurbulenceFieldState turbulenceFields,
+        WallDistanceField wallDistance,
+        LowMachFlowModel flowModel,
+        FreestreamBoundaryCondition freestreamBoundary,
+        out SurfaceForceBreakdownSummary? summary)
+    {
         ArgumentNullException.ThrowIfNull(simulationCase);
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(fields);
@@ -102,26 +212,50 @@ public sealed class SurfaceForceIntegrator
         ArgumentNullException.ThrowIfNull(flowModel);
         ArgumentNullException.ThrowIfNull(freestreamBoundary);
 
-        var totalForceX = 0.0;
-        var totalForceY = 0.0;
-        var wettedLength = 0.0;
+        var pressureForceX = 0.0;
+        var pressureForceY = 0.0;
+        var shearForceX = 0.0;
+        var shearForceY = 0.0;
         var dynamicPressure = ComputeDynamicPressure(freestreamBoundary);
         var referenceArea = ComputeReferenceArea(simulationCase);
         var freestreamStaticPressure = freestreamBoundary.StaticPressure;
+        var staticPressure = new double[mesh.CellCount];
+        var topology = FiniteVolumeTopology.Build(mesh);
+        var pressureGradientX = new double[mesh.CellCount];
+        var pressureGradientY = new double[mesh.CellCount];
+        for (var cellIndex = 0; cellIndex < mesh.CellCount; cellIndex++)
+        {
+            staticPressure[cellIndex] = SurfaceFieldSampling.ComputeStaticPressure(
+                fields,
+                cellIndex,
+                flowModel.HeatCapacityRatio);
+        }
+
+        LeastSquaresGradientCalculator.ComputeScalarGradient(
+            topology,
+            staticPressure,
+            (_, boundaryFace) => boundaryFace.BoundaryType == SolverBoundaryType.Farfield
+                ? freestreamStaticPressure
+                : double.NaN,
+            pressureGradientX,
+            pressureGradientY);
 
         foreach (var surface in mesh.GetWallSurfaces())
         {
             foreach (var faceIndex in surface.OrderedFaceIndices)
             {
-                wettedLength += mesh.FaceLength[faceIndex];
                 var cellIndex = mesh.FaceLeftCellIndices[faceIndex];
-                var staticPressure = SurfaceFieldSampling.ComputeStaticPressure(
-                    fields,
-                    cellIndex,
-                    flowModel.HeatCapacityRatio);
-                var pressureForce = (staticPressure - freestreamStaticPressure) * mesh.FaceLength[faceIndex];
-                totalForceX += pressureForce * mesh.FaceNormalX[faceIndex];
-                totalForceY += pressureForce * mesh.FaceNormalY[faceIndex];
+                var wallStaticPressure = SurfaceFieldSampling.ReconstructBoundaryStaticPressure(
+                    mesh,
+                    topology,
+                    staticPressure,
+                    pressureGradientX,
+                    pressureGradientY,
+                    freestreamStaticPressure,
+                    faceIndex);
+                var pressureForce = (wallStaticPressure - freestreamStaticPressure) * mesh.FaceLength[faceIndex];
+                pressureForceX += pressureForce * mesh.FaceNormalX[faceIndex];
+                pressureForceY += pressureForce * mesh.FaceNormalY[faceIndex];
 
                 var velocityX = fields.GetVelocityX(cellIndex);
                 var velocityY = fields.GetVelocityY(cellIndex);
@@ -135,34 +269,54 @@ public sealed class SurfaceForceIntegrator
                     continue;
                 }
 
-                var effectiveViscosity = simulationCase.Medium.DynamicViscosityPascalSeconds
-                    + turbulenceFields.EddyViscosity[cellIndex];
+                // Wall traction is evaluated at the solid boundary, where the resolved no-slip condition
+                // drives turbulent viscosity to zero. Using the adjacent cell's mu_t here can overstate
+                // skin friction by orders of magnitude on wall-resolved meshes.
+                var effectiveViscosity = simulationCase.Medium.DynamicViscosityPascalSeconds;
                 var distanceToWall = Math.Max(wallDistance.DistanceToWall[cellIndex], 1.0e-6);
                 var shearStress = effectiveViscosity * tangentSpeed / distanceToWall;
                 var scale = shearStress * mesh.FaceLength[faceIndex] / tangentSpeed;
-                totalForceX -= scale * tangentVelocityX;
-                totalForceY -= scale * tangentVelocityY;
+                shearForceX -= scale * tangentVelocityX;
+                shearForceY -= scale * tangentVelocityY;
             }
         }
 
         var dragAxis = simulationCase.Freestream.Direction;
         var liftAxisX = -dragAxis.Y;
         var liftAxisY = dragAxis.X;
-        var lift = (totalForceX * liftAxisX) + (totalForceY * liftAxisY);
+        var totalForceX = pressureForceX + shearForceX;
+        var totalForceY = pressureForceY + shearForceY;
+        var pressureLift = (pressureForceX * liftAxisX) + (pressureForceY * liftAxisY);
+        var pressureDrag = (pressureForceX * dragAxis.X) + (pressureForceY * dragAxis.Y);
+        var shearLift = (shearForceX * liftAxisX) + (shearForceY * liftAxisY);
+        var shearDrag = (shearForceX * dragAxis.X) + (shearForceY * dragAxis.Y);
+        var totalLift = (totalForceX * liftAxisX) + (totalForceY * liftAxisY);
+        var totalDrag = (totalForceX * dragAxis.X) + (totalForceY * dragAxis.Y);
         var denominator = dynamicPressure * referenceArea;
-        var cy = lift / denominator;
-        var reynoldsNumber = ComputeReynoldsNumber(simulationCase, freestreamBoundary, referenceArea);
-        var skinFrictionCoefficient = ComputeSkinFrictionCoefficient(reynoldsNumber);
-        var baseProfileDragCoefficient = (skinFrictionCoefficient * (wettedLength / referenceArea)) + 0.0015;
-        var inducedDragCoefficient = ResolveInducedDragFactor(simulationCase, mesh) * cy * cy;
-        var cx = baseProfileDragCoefficient + inducedDragCoefficient;
-        var drag = cx * denominator;
-        if (!double.IsFinite(totalForceX)
+        var pressureCx = pressureDrag / denominator;
+        var pressureCy = pressureLift / denominator;
+        var shearCx = shearDrag / denominator;
+        var shearCy = shearLift / denominator;
+        var totalCx = totalDrag / denominator;
+        var totalCy = totalLift / denominator;
+        if (!double.IsFinite(pressureForceX)
+            || !double.IsFinite(pressureForceY)
+            || !double.IsFinite(shearForceX)
+            || !double.IsFinite(shearForceY)
+            || !double.IsFinite(totalForceX)
             || !double.IsFinite(totalForceY)
-            || !double.IsFinite(lift)
-            || !double.IsFinite(drag)
-            || !double.IsFinite(cx)
-            || !double.IsFinite(cy)
+            || !double.IsFinite(pressureLift)
+            || !double.IsFinite(pressureDrag)
+            || !double.IsFinite(shearLift)
+            || !double.IsFinite(shearDrag)
+            || !double.IsFinite(totalLift)
+            || !double.IsFinite(totalDrag)
+            || !double.IsFinite(pressureCx)
+            || !double.IsFinite(pressureCy)
+            || !double.IsFinite(shearCx)
+            || !double.IsFinite(shearCy)
+            || !double.IsFinite(totalCx)
+            || !double.IsFinite(totalCy)
             || !double.IsFinite(referenceArea)
             || referenceArea <= 0.0)
         {
@@ -170,14 +324,27 @@ public sealed class SurfaceForceIntegrator
             return false;
         }
 
-        summary = new SurfaceForceSummary(
+        summary = new SurfaceForceBreakdownSummary(
+            pressureForceX,
+            pressureForceY,
+            shearForceX,
+            shearForceY,
             totalForceX,
             totalForceY,
-            lift,
-            drag,
-            cx,
-            cy,
-            referenceArea);
+            pressureLift,
+            pressureDrag,
+            shearLift,
+            shearDrag,
+            totalLift,
+            totalDrag,
+            pressureCx,
+            pressureCy,
+            shearCx,
+            shearCy,
+            totalCx,
+            totalCy,
+            referenceArea,
+            dynamicPressure);
         return true;
     }
 
@@ -209,39 +376,6 @@ public sealed class SurfaceForceIntegrator
         var speed = freestreamBoundary.SpeedMetersPerSecond;
         return 0.5 * freestreamBoundary.Density * speed * speed;
     }
-
-    internal static double ComputeReynoldsNumber(
-        SimulationCase simulationCase,
-        FreestreamBoundaryCondition freestreamBoundary,
-        double referenceArea)
-    {
-        ArgumentNullException.ThrowIfNull(simulationCase);
-        ArgumentNullException.ThrowIfNull(freestreamBoundary);
-
-        return freestreamBoundary.Density
-            * freestreamBoundary.SpeedMetersPerSecond
-            * referenceArea
-            / Math.Max(simulationCase.Medium.DynamicViscosityPascalSeconds, 1.0e-12);
-    }
-
-    internal static double ComputeSkinFrictionCoefficient(double reynoldsNumber)
-    {
-        var effectiveReynoldsNumber = Math.Max(reynoldsNumber, 1.0e4);
-        return 0.455 / Math.Pow(Math.Log10(effectiveReynoldsNumber), 2.58);
-    }
-
-    private static double ResolveInducedDragFactor(
-        SimulationCase simulationCase,
-        ControlVolumeMesh mesh)
-    {
-        ArgumentNullException.ThrowIfNull(simulationCase);
-        ArgumentNullException.ThrowIfNull(mesh);
-
-        return simulationCase.Mesh.Recipe.Preset == CustomFoilSolver.Meshing.Contracts.MeshGenerationPreset.HighLiftGapAware
-            && mesh.GetWallSurfaces().Count > 1
-            ? 0.00225
-            : 0.008;
-    }
 }
 
 internal static class SurfaceFieldSampling
@@ -257,5 +391,46 @@ internal static class SurfaceFieldSampling
         var kineticEnergy = 0.5 * density * ((velocityX * velocityX) + (velocityY * velocityY));
         var internalEnergy = Math.Max(fields.TotalEnergy[cellIndex] - kineticEnergy, 0.0);
         return Math.Max((heatCapacityRatio - 1.0) * internalEnergy, 1.0e-9);
+    }
+
+    public static double ReconstructBoundaryStaticPressure(
+        ControlVolumeMesh mesh,
+        FiniteVolumeTopology topology,
+        ReadOnlySpan<double> staticPressure,
+        ReadOnlySpan<double> gradientX,
+        ReadOnlySpan<double> gradientY,
+        double freestreamStaticPressure,
+        int faceIndex)
+    {
+        var cellIndex = mesh.FaceLeftCellIndices[faceIndex];
+        if (topology.Neighbors[cellIndex].Count < 2)
+        {
+            return Math.Max(staticPressure[cellIndex], 1.0e-9);
+        }
+
+        var deltaX = mesh.FaceCenterX[faceIndex] - mesh.CellCenterX[cellIndex];
+        var deltaY = mesh.FaceCenterY[faceIndex] - mesh.CellCenterY[cellIndex];
+        var reconstructed = staticPressure[cellIndex]
+            + (gradientX[cellIndex] * deltaX)
+            + (gradientY[cellIndex] * deltaY);
+
+        var minimum = Math.Min(staticPressure[cellIndex], freestreamStaticPressure);
+        var maximum = Math.Max(staticPressure[cellIndex], freestreamStaticPressure);
+        foreach (var neighbor in topology.Neighbors[cellIndex])
+        {
+            minimum = Math.Min(minimum, staticPressure[neighbor.CellIndex]);
+            maximum = Math.Max(maximum, staticPressure[neighbor.CellIndex]);
+        }
+
+        var limited = Math.Clamp(
+            Math.Max(reconstructed, 1.0e-9),
+            Math.Max(1.0e-9, minimum),
+            maximum);
+        var faceOffsetMagnitude = Math.Sqrt((deltaX * deltaX) + (deltaY * deltaY));
+        var characteristicLength = Math.Max(topology.CharacteristicLengths[cellIndex], 1.0e-9);
+        var extrapolationWeight = Math.Clamp(faceOffsetMagnitude / characteristicLength, 0.0, 0.35);
+        return Math.Max(
+            staticPressure[cellIndex] + (extrapolationWeight * (limited - staticPressure[cellIndex])),
+            1.0e-9);
     }
 }

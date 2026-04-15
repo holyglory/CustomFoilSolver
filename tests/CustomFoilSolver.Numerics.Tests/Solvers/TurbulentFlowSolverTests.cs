@@ -128,4 +128,72 @@ public sealed class TurbulentFlowSolverTests
         Assert.Equal(1, warmStarted.RestartHandle.CompletedIterations);
         Assert.Equal(changedAngleRequest.ModelKind, warmStarted.ModelKind);
     }
+
+    [Fact]
+    public void RunSingle_returns_explicit_unsupported_flow_regime_diagnostic()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var request = TurbulentRunRequest.Create(
+            simulationCase,
+            TurbulenceModelKind.SstKOmega,
+            initialization: null,
+            flowRegime: FlowRegimeKind.DualTimeUrans,
+            transitionModel: TransitionModelKind.None);
+        var solver = new TurbulentFlowSolver();
+
+        var outcome = solver.RunSingle(request, topology, new TurbulentFlowSolverOptions(IterationCount: 4));
+
+        Assert.Equal(SolveTerminalStatus.Diverged, outcome.Status);
+        Assert.Null(outcome.Outputs);
+        Assert.Equal(CaseDiagnosticCodes.UnsupportedFlowRegimeError, outcome.Evidence.Termination.ReasonCode);
+        Assert.Contains(outcome.Warnings, warning => warning.Code == CaseDiagnosticCodes.UnsupportedFlowRegimeError);
+    }
+
+    [Fact]
+    public void RunSingle_returns_explicit_unsupported_transition_diagnostic()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var request = TurbulentRunRequest.Create(
+            simulationCase,
+            TurbulenceModelKind.SstKOmega,
+            initialization: null,
+            flowRegime: FlowRegimeKind.SteadyRans,
+            transitionModel: TransitionModelKind.LangtryMenter2009);
+        var solver = new TurbulentFlowSolver();
+
+        var outcome = solver.RunSingle(request, topology, new TurbulentFlowSolverOptions(IterationCount: 4));
+
+        Assert.Equal(SolveTerminalStatus.Diverged, outcome.Status);
+        Assert.Null(outcome.Outputs);
+        Assert.Equal(CaseDiagnosticCodes.UnsupportedTransitionModelError, outcome.Evidence.Termination.ReasonCode);
+        Assert.Contains(outcome.Warnings, warning => warning.Code == CaseDiagnosticCodes.UnsupportedTransitionModelError);
+    }
+
+    [Fact]
+    public void RunSingle_surfaces_per_equation_linear_solve_evidence_in_residual_history()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var request = TurbulentRunRequest.Create(simulationCase, TurbulenceModelKind.SstKOmega);
+        var solver = new TurbulentFlowSolver();
+
+        var outcome = solver.RunSingle(
+            request,
+            topology,
+            new TurbulentFlowSolverOptions(
+                IterationCount: 1,
+                NumericalControls: new RansNumericalControls(
+                    StartupFirstOrderIterations: 0,
+                    EnableSecondOrderAfterStartup: true,
+                    MaximumPressureCorrectionIterations: 3)));
+
+        var sample = Assert.Single(outcome.Evidence.ResidualHistory);
+        Assert.NotNull(sample.MomentumXLinearSolve);
+        Assert.NotNull(sample.MomentumYLinearSolve);
+        Assert.NotNull(sample.PressureCorrectionLinearSolve);
+        Assert.NotNull(sample.KLinearSolve);
+        Assert.NotNull(sample.OmegaLinearSolve);
+        Assert.True(sample.PressureCorrectionSweepCount > 0);
+        Assert.True(sample.IterationSolveMilliseconds >= 0.0);
+        Assert.Equal(TransportDiscretizationKind.BoundedSecondOrderUpwind, sample.TransportScheme);
+    }
 }

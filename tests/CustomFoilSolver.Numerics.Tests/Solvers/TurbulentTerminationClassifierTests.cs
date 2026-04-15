@@ -42,9 +42,9 @@ public sealed class TurbulentTerminationClassifierTests
         };
         var forceHistory = new[]
         {
-            Force(1, 0.10, 0.50),
-            Force(2, 0.11, 0.52),
-            Force(3, 0.12, 0.54),
+            Force(1, 0.1000, 0.5000),
+            Force(2, 0.1004, 0.5003),
+            Force(3, 0.1005, 0.5004),
         };
 
         var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
@@ -52,6 +52,29 @@ public sealed class TurbulentTerminationClassifierTests
         Assert.True(result.ShouldStop);
         Assert.Equal(SolveTerminalStatus.Stalled, result.TerminalStatus);
         Assert.Equal("ResidualPlateauDetected", result.Evidence.ReasonCode);
+    }
+
+    [Fact]
+    public void Evaluate_does_not_stall_when_residuals_plateau_but_forces_are_still_moving()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0),
+            Residual(2, 0.96),
+            Residual(3, 0.95),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+            Force(2, 0.11, 0.52),
+            Force(3, 0.12, 0.54),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.False(result.ShouldStop);
+        Assert.Equal("Continue", result.Evidence.ReasonCode);
     }
 
     [Fact]
@@ -80,6 +103,52 @@ public sealed class TurbulentTerminationClassifierTests
         Assert.True(result.ShouldStop);
         Assert.Equal(SolveTerminalStatus.Converged, result.TerminalStatus);
         Assert.Equal("ResidualAndForceWindowSatisfied", result.Evidence.ReasonCode);
+    }
+
+    [Fact]
+    public void Evaluate_does_not_converge_when_pressure_correction_remains_large()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0, pressureCorrection: 80.0),
+            Residual(2, 0.4, pressureCorrection: 60.0),
+            Residual(3, 0.08, pressureCorrection: 40.0),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.1000, 0.5000),
+            Force(2, 0.1004, 0.5003),
+            Force(3, 0.1005, 0.5004),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.False(result.ShouldStop);
+        Assert.Equal("Continue", result.Evidence.ReasonCode);
+    }
+
+    [Fact]
+    public void Evaluate_does_not_stall_when_pressure_correction_remains_large()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0, pressureCorrection: 80.0),
+            Residual(2, 0.96, pressureCorrection: 65.0),
+            Residual(3, 0.95, pressureCorrection: 50.0),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.1000, 0.5000),
+            Force(2, 0.1004, 0.5003),
+            Force(3, 0.1005, 0.5004),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.False(result.ShouldStop);
+        Assert.Equal("Continue", result.Evidence.ReasonCode);
     }
 
     [Fact]
@@ -135,6 +204,54 @@ public sealed class TurbulentTerminationClassifierTests
     }
 
     [Fact]
+    public void Evaluate_does_not_flag_runaway_on_a_single_residual_spike_without_pressure_or_force_distress()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0e-10, pressureCorrection: 100.0),
+            Residual(2, 2.0e-10, pressureCorrection: 150.0),
+            Residual(3, 2.0e-2, pressureCorrection: 25_000.0, pressureFloorHits: 4, pressureFloorActiveCells: 1),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.01540, 0.3977),
+            Force(2, 0.01528, 0.4026),
+            Force(3, 0.01516, 0.4078),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.False(result.ShouldStop);
+        Assert.Equal("Continue", result.Evidence.ReasonCode);
+        Assert.NotNull(result.Evidence.RunawayGrowthRatio);
+    }
+
+    [Fact]
+    public void Evaluate_does_not_flag_runaway_when_residuals_remain_below_activation_floor()
+    {
+        var classifier = new TurbulentTerminationClassifier();
+        var history = new[]
+        {
+            Residual(1, 1.0e-10),
+            Residual(2, 5.0e-10),
+            Residual(3, 9.0e-10),
+        };
+        var forceHistory = new[]
+        {
+            Force(1, 0.10, 0.50),
+            Force(2, 0.11, 0.52),
+            Force(3, 0.12, 0.54),
+        };
+
+        var result = classifier.Evaluate(history, forceHistory, iterationLimit: 10);
+
+        Assert.False(result.ShouldStop);
+        Assert.Equal("Continue", result.Evidence.ReasonCode);
+        Assert.NotNull(result.Evidence.RunawayGrowthRatio);
+    }
+
+    [Fact]
     public void Evaluate_returns_diverged_for_invalid_state_signal_without_requiring_finite_samples()
     {
         var classifier = new TurbulentTerminationClassifier();
@@ -178,9 +295,27 @@ public sealed class TurbulentTerminationClassifierTests
         Assert.Equal("IterationCapReached", result.Evidence.ReasonCode);
     }
 
-    private static TurbulentIterationSample Residual(int iteration, double maxResidual, double? l2Residual = null)
+    private static TurbulentIterationSample Residual(
+        int iteration,
+        double maxResidual,
+        double? l2Residual = null,
+        double pressureCorrection = 0.0,
+        int pressureFloorHits = 0,
+        int pressureFloorActiveCells = 0)
     {
-        return new TurbulentIterationSample(iteration, maxResidual, l2Residual ?? (maxResidual * 0.5), 0.0, maxResidual * 0.2, maxResidual * 0.3, 1.0, 1.0, 1.1);
+        return new TurbulentIterationSample(
+            iteration,
+            maxResidual,
+            l2Residual ?? (maxResidual * 0.5),
+            0.0,
+            maxResidual * 0.2,
+            maxResidual * 0.3,
+            1.0,
+            1.0,
+            1.1,
+            MaximumPressureCorrection: pressureCorrection,
+            PressureFloorHitCount: pressureFloorHits,
+            PressureFloorActiveCellCount: pressureFloorActiveCells);
     }
 
     private static SingleRunForceSample Force(int iteration, double cx, double cy)

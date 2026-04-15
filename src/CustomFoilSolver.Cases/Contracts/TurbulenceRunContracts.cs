@@ -22,8 +22,8 @@ public sealed record TurbulenceInitializationPolicy(
     double TurbulenceIntensity,
     double LengthScaleMeters)
 {
-    public const double DocumentedDefaultIntensity = 0.01;
-    public const double DocumentedDefaultLengthScaleFractionOfChord = 0.07;
+    public const double DocumentedDefaultIntensity = 0.002;
+    public const double DocumentedDefaultLengthScaleFractionOfChord = 0.001;
 
     public double TurbulenceIntensity { get; } = TurbulenceIntensity > 0.0
         && TurbulenceIntensity < 1.0

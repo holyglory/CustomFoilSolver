@@ -1,0 +1,80 @@
+@page
+
+<main class="app-shell">
+    <section class="topbar">
+        <div>
+            <h1>CustomFoilSolver Workflow</h1>
+            <p class="subtitle">Define the profile, build the mesh, set the flow conditions, then solve and inspect the resulting fields.</p>
+        </div>
+        <p class="topbar-note">Every step shares the same canvas on the right, but each page only shows the tools that matter for that stage.</p>
+    </section>
+
+    <section id="viewerShell" class="viewer-shell panel">
+        <div class="viewer-toolbar">
+            <div class="toolbar-group">
+                <button class="toolbar-tab" type="button" data-step="profile">1. Profile</button>
+                <button class="toolbar-tab" type="button" data-step="mesh">2. Mesh</button>
+                <button class="toolbar-tab" type="button" data-step="flow">3. Flow</button>
+                <button class="toolbar-tab" type="button" data-step="results">4. Results</button>
+            </div>
+            <div id="toolbarActions" class="toolbar-group toolbar-actions"></div>
+        </div>
+
+        <p id="generateStatus" class="status-banner toolbar-status">Start with the profile definition. The section preview on the right updates automatically as you edit it.</p>
+
+        <div class="viewer-workspace">
+            <aside class="settings-drawer">
+                <div class="drawer-scroll">
+                    <section id="profileDrawer" class="drawer-panel"></section>
+                    <section id="meshDrawer" class="drawer-panel hidden"></section>
+                    <section id="flowDrawer" class="drawer-panel hidden"></section>
+                    <section id="resultsDrawer" class="drawer-panel hidden"></section>
+                </div>
+            </aside>
+
+            <div class="drawer-resizer" aria-hidden="true"></div>
+
+            <section class="viewer-stage">
+                <div class="canvas-panel">
+                    <canvas id="reviewCanvas"></canvas>
+                    <div id="canvasEmptyState" class="canvas-empty-state">Preparing the workflow...</div>
+                    <div id="colorbar" class="colorbar hidden"></div>
+                </div>
+            </section>
+        </div>
+    </section>
+
+    <section id="previewModePanel" class="panel preview-panel hidden">
+        <div class="panel-header">
+            <div>
+                <h2>Mesh Preview Mode</h2>
+                <p class="panel-subtitle">Preview bundles skip the solve and focus on domain, refinement, and cut-cell construction.</p>
+            </div>
+            <span class="status-chip">Preview</span>
+        </div>
+        <dl id="previewStatsList" class="preview-stats"></dl>
+    </section>
+
+    <div id="solverCharts" class="charts hidden">
+        <section class="panel chart-panel">
+            <h2>Residual History</h2>
+            <canvas id="residualChart" width="800" height="260"></canvas>
+        </section>
+        <section class="panel chart-panel">
+            <h2>Force History</h2>
+            <canvas id="forceChart" width="800" height="260"></canvas>
+        </section>
+        <section class="panel chart-panel">
+            <h2>Surface Trace</h2>
+            <canvas id="surfaceChart" width="800" height="260"></canvas>
+        </section>
+        <section class="panel chart-panel">
+            <h2>Drag Polar</h2>
+            <canvas id="polarChart" width="800" height="260"></canvas>
+        </section>
+    </div>
+
+    <input id="configFileInput" type="file" accept=".json,application/json" class="hidden" />
+</main>
+
+<script type="module" src="~/js/review-app.js" asp-append-version="true"></script>

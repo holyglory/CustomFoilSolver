@@ -124,6 +124,40 @@
       }
     },
     {
+      "name": "naca0012-tmr-single",
+      "kind": "single-dat",
+      "path": "Geometry/Corpus/naca0012.dat",
+      "sectionName": "NACA0012",
+      "physicalReferenceChord": 2.0,
+      "singleElementId": "main",
+      "singleElementSourceName": "naca0012.dat",
+      "expected": {
+        "accepted": true,
+        "elementIds": [
+          "main"
+        ],
+        "normalizationEventCodes": [],
+        "normalizationEventElementIds": [],
+        "referenceChord": 2.0,
+        "referenceArea": 2.0,
+        "chordSource": "ExplicitPhysicalChord",
+        "features": [
+          {
+            "elementId": "main",
+            "leadingEdge": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "trailingEdgeMidpoint": {
+              "x": 2.0,
+              "y": 0.0
+            },
+            "span": 2.0
+          }
+        ]
+      }
+    },
+    {
       "name": "synthetic-two-element-duplicate-cleanup",
       "kind": "section-json",
       "path": "Geometry/Valid/two-element-duplicate-point.json",

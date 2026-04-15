@@ -41,7 +41,8 @@ public sealed record BenchmarkSource(
 public sealed record BenchmarkSolverTuning(
     double? RelaxationFactor = null,
     int WarmStartIterations = 3,
-    TurbulentTerminationCriteria? TerminationCriteria = null)
+    TurbulentTerminationCriteria? TerminationCriteria = null,
+    RansNumericalControls? NumericalControls = null)
 {
     public static BenchmarkSolverTuning Default { get; } = new();
 
@@ -57,13 +58,16 @@ public sealed record BenchmarkSolverTuning(
 
     public TurbulentTerminationCriteria? TerminationCriteria { get; } = TerminationCriteria;
 
+    public RansNumericalControls NumericalControls { get; } = NumericalControls ?? RansNumericalControls.Default;
+
     public TurbulentFlowSolverOptions CreateOptions(int iterationCount)
     {
         return new TurbulentFlowSolverOptions(
             iterationCount,
             RelaxationFactor,
             WarmStartIterations,
-            TerminationCriteria);
+            TerminationCriteria,
+            NumericalControls);
     }
 }
 

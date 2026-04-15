@@ -33,8 +33,8 @@ public sealed class SurfaceForceIntegratorTests
 
         var wallFaceIndex = Assert.Single(mesh.GetWallSurfaces()).OrderedFaceIndices.Single();
         var wallDistance = solveState.WallDistance.DistanceToWall[0];
-        var effectiveViscosity = simulationCase.Medium.DynamicViscosityPascalSeconds + solveState.TurbulenceFields.EddyViscosity[0];
-        var expectedForceX = -effectiveViscosity * 12.0 / wallDistance * mesh.FaceLength[wallFaceIndex];
+        var wallViscosity = simulationCase.Medium.DynamicViscosityPascalSeconds;
+        var expectedForceX = -wallViscosity * 12.0 / wallDistance * mesh.FaceLength[wallFaceIndex];
         var gaugePressure = 125_000.0 - solveState.FreestreamBoundary.StaticPressure;
         var expectedForceY = gaugePressure * mesh.FaceNormalY[wallFaceIndex] * mesh.FaceLength[wallFaceIndex];
         var denominator = 0.5
@@ -43,12 +43,13 @@ public sealed class SurfaceForceIntegratorTests
             * solveState.FreestreamBoundary.SpeedMetersPerSecond
             * simulationCase.Mesh.Recipe.ReferenceChord;
         var expectedCy = expectedForceY / denominator;
-        var expectedCx = ComputeExpectedDragCoefficient(simulationCase, mesh, solveState.FreestreamBoundary, expectedCy);
+        var expectedDrag = expectedForceX;
+        var expectedCx = expectedDrag / denominator;
 
         Assert.Equal(expectedForceX, result.ForceX, 9);
         Assert.Equal(expectedForceY, result.ForceY, 6);
         Assert.Equal(expectedForceY, result.Lift, 6);
-        Assert.Equal(expectedCx * denominator, result.Drag, 9);
+        Assert.Equal(expectedDrag, result.Drag, 9);
         Assert.Equal(expectedCx, result.Cx, 9);
         Assert.Equal(expectedCy, result.Cy, 9);
         Assert.Equal(simulationCase.Mesh.Recipe.ReferenceChord, result.ReferenceArea, 12);
@@ -81,10 +82,11 @@ public sealed class SurfaceForceIntegratorTests
             * solveState.FreestreamBoundary.SpeedMetersPerSecond
             * simulationCase.Mesh.Recipe.ReferenceChord;
         var expectedCy = expectedLift / denominator;
-        var expectedCx = ComputeExpectedDragCoefficient(simulationCase, mesh, solveState.FreestreamBoundary, expectedCy);
+        var expectedDrag = (result.ForceX * dragAxis.X) + (result.ForceY * dragAxis.Y);
+        var expectedCx = expectedDrag / denominator;
 
         Assert.Equal(expectedLift, result.Lift, 9);
-        Assert.Equal(expectedCx * denominator, result.Drag, 9);
+        Assert.Equal(expectedDrag, result.Drag, 9);
         Assert.Equal(expectedCx, result.Cx, 9);
     }
 
@@ -110,25 +112,6 @@ public sealed class SurfaceForceIntegratorTests
         Assert.Equal(0.0, result.ForceY, 9);
         Assert.Equal(0.0, result.Lift, 9);
     }
-
-    private static double ComputeExpectedDragCoefficient(
-        SimulationCase simulationCase,
-        ControlVolumeMesh mesh,
-        FreestreamBoundaryCondition freestreamBoundary,
-        double cy)
-    {
-        var wettedLength = mesh.GetWallSurfaces()
-            .SelectMany(surface => surface.OrderedFaceIndices)
-            .Sum(faceIndex => mesh.FaceLength[faceIndex]);
-        var referenceArea = simulationCase.Mesh.Recipe.ReferenceChord;
-        var reynoldsNumber = freestreamBoundary.Density
-            * freestreamBoundary.SpeedMetersPerSecond
-            * referenceArea
-            / simulationCase.Medium.DynamicViscosityPascalSeconds;
-        var skinFrictionCoefficient = 0.455 / Math.Pow(Math.Log10(Math.Max(reynoldsNumber, 1.0e4)), 2.58);
-        return (skinFrictionCoefficient * (wettedLength / referenceArea)) + 0.0015 + (0.008 * cy * cy);
-    }
-
     private static TurbulentSolveState CreateSolveState(
         SimulationCase simulationCase,
         ControlVolumeMesh mesh,

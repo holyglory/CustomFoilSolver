@@ -216,6 +216,31 @@ public sealed class GeometryImporterTests
     }
 
     [Fact]
+    public void Import_accepts_real_naca0012_fixture_for_benchmark_use()
+    {
+        var importer = new GeometryImporter(new SeligParser());
+        var rawText = File.ReadAllText(Path.Combine(FixtureRoot(), "Geometry", "Corpus", "naca0012.dat"));
+        var request = new GeometryImportRequest(
+            2.0,
+            [new GeometryElementInput("main", rawText, "naca0012.dat")],
+            sectionName: "NACA0012");
+
+        var result = importer.Import(request);
+
+        Assert.True(result.Accepted, FormatDiagnostics(result));
+        Assert.NotNull(result.Geometry);
+        Assert.NotNull(result.ReferenceMetadata);
+        Assert.Equal(2.0, result.ReferenceMetadata!.ReferenceChord, 12);
+        Assert.Equal(2.0, result.ReferenceMetadata.ReferenceArea, 12);
+        Assert.Equal(81, result.Geometry!.Elements[0].CanonicalLoop.Count);
+        Assert.Equal(2.0, result.Geometry.Elements[0].CanonicalLoop.Max(point => point.X), 12);
+        Assert.Equal(0.0, result.Geometry.Elements[0].CanonicalLoop.Min(point => point.X), 12);
+        Assert.InRange(result.Geometry.Elements[0].CanonicalLoop.Max(point => point.Y), 0.10, 0.13);
+        Assert.InRange(result.Geometry.Elements[0].CanonicalLoop.Min(point => point.Y), -0.13, -0.10);
+        Assert.Empty(result.Diagnostics.Errors);
+    }
+
+    [Fact]
     public void SectionCanonicalizer_rejects_section_without_positive_chord()
     {
         var canonicalizer = new SectionCanonicalizer();

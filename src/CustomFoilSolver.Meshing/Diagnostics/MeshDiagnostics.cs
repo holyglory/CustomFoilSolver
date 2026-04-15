@@ -12,6 +12,12 @@ public sealed record MeshQualityReport(
     int WakeCellCount,
     int CompressedLayerCount,
     int NarrowGapPairCount,
+    double AverageBodyTouchingCellArea,
+    double BodyTouchingCellAreaStandardDeviation,
+    double AverageBodyCrossingLength,
+    double BodyCrossingLengthStandardDeviation,
+    int SharpCornerCellCount,
+    int VeryHighAspectRatioCellCount,
     MeshGenerationDiagnostics Diagnostics)
 {
     public MeshGenerationDiagnostics Diagnostics { get; } = Diagnostics ?? throw new ArgumentNullException(nameof(Diagnostics));

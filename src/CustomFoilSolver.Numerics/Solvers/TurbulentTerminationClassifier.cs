@@ -9,8 +9,15 @@ public sealed record TurbulentTerminationCriteria(
     int ForceWindow = 3,
     double ConvergedResidualRatioThreshold = 0.15,
     double StallResidualRatioThreshold = 0.90,
+    double StallForceDeltaThreshold = 5.0e-3,
     double DivergedResidualRatioThreshold = 8.0,
     double ConvergedForceDeltaThreshold = 1.0e-3,
+    double RunawayResidualActivationThreshold = 1.0e-6,
+    double TerminalPressureCorrectionThreshold = 25.0,
+    double RunawayPressureCorrectionThreshold = 100_000.0,
+    int RunawayPressureFloorHitThreshold = 32,
+    int RunawayPressureFloorActiveCellThreshold = 8,
+    double RunawayForceDeltaThreshold = 5.0e-2,
     double? ConvergedL2MassResidualThreshold = null)
 {
     public static TurbulentTerminationCriteria Default { get; } = new();
@@ -41,6 +48,11 @@ public sealed record TurbulentTerminationCriteria(
         ? StallResidualRatioThreshold
         : throw new ArgumentOutOfRangeException(nameof(StallResidualRatioThreshold), "Stall residual ratio threshold must be finite and zero or greater.");
 
+    public double StallForceDeltaThreshold { get; } = StallForceDeltaThreshold >= 0.0
+        && double.IsFinite(StallForceDeltaThreshold)
+        ? StallForceDeltaThreshold
+        : throw new ArgumentOutOfRangeException(nameof(StallForceDeltaThreshold), "Stall force delta threshold must be finite and zero or greater.");
+
     public double DivergedResidualRatioThreshold { get; } = DivergedResidualRatioThreshold > 0.0
         && double.IsFinite(DivergedResidualRatioThreshold)
         ? DivergedResidualRatioThreshold
@@ -50,6 +62,34 @@ public sealed record TurbulentTerminationCriteria(
         && double.IsFinite(ConvergedForceDeltaThreshold)
         ? ConvergedForceDeltaThreshold
         : throw new ArgumentOutOfRangeException(nameof(ConvergedForceDeltaThreshold), "Converged force delta threshold must be finite and zero or greater.");
+
+    public double RunawayResidualActivationThreshold { get; } = RunawayResidualActivationThreshold >= 0.0
+        && double.IsFinite(RunawayResidualActivationThreshold)
+        ? RunawayResidualActivationThreshold
+        : throw new ArgumentOutOfRangeException(nameof(RunawayResidualActivationThreshold), "Runaway residual activation threshold must be finite and zero or greater.");
+
+    public double TerminalPressureCorrectionThreshold { get; } = TerminalPressureCorrectionThreshold >= 0.0
+        && double.IsFinite(TerminalPressureCorrectionThreshold)
+        ? TerminalPressureCorrectionThreshold
+        : throw new ArgumentOutOfRangeException(nameof(TerminalPressureCorrectionThreshold), "Terminal pressure correction threshold must be finite and zero or greater.");
+
+    public double RunawayPressureCorrectionThreshold { get; } = RunawayPressureCorrectionThreshold >= 0.0
+        && double.IsFinite(RunawayPressureCorrectionThreshold)
+        ? RunawayPressureCorrectionThreshold
+        : throw new ArgumentOutOfRangeException(nameof(RunawayPressureCorrectionThreshold), "Runaway pressure-correction threshold must be finite and zero or greater.");
+
+    public int RunawayPressureFloorHitThreshold { get; } = RunawayPressureFloorHitThreshold >= 0
+        ? RunawayPressureFloorHitThreshold
+        : throw new ArgumentOutOfRangeException(nameof(RunawayPressureFloorHitThreshold), "Runaway pressure-floor hit threshold must be zero or greater.");
+
+    public int RunawayPressureFloorActiveCellThreshold { get; } = RunawayPressureFloorActiveCellThreshold >= 0
+        ? RunawayPressureFloorActiveCellThreshold
+        : throw new ArgumentOutOfRangeException(nameof(RunawayPressureFloorActiveCellThreshold), "Runaway pressure-floor active-cell threshold must be zero or greater.");
+
+    public double RunawayForceDeltaThreshold { get; } = RunawayForceDeltaThreshold >= 0.0
+        && double.IsFinite(RunawayForceDeltaThreshold)
+        ? RunawayForceDeltaThreshold
+        : throw new ArgumentOutOfRangeException(nameof(RunawayForceDeltaThreshold), "Runaway force-delta threshold must be finite and zero or greater.");
 
     public double? ConvergedL2MassResidualThreshold { get; } = ConvergedL2MassResidualThreshold is null
         || (ConvergedL2MassResidualThreshold.Value >= 0.0 && double.IsFinite(ConvergedL2MassResidualThreshold.Value))
@@ -129,8 +169,29 @@ public sealed class TurbulentTerminationClassifier
         var convergedForceThreshold = criteria.ConvergedForceDeltaThreshold;
         var convergedL2ResidualThreshold = criteria.ConvergedL2MassResidualThreshold;
         var stallResidualThreshold = criteria.StallResidualRatioThreshold;
+        var stallForceThreshold = criteria.StallForceDeltaThreshold;
+        var runawayActivationThreshold = criteria.RunawayResidualActivationThreshold;
+        var latestMaximumMassResidual = iterationHistory.Count > 0
+            ? iterationHistory[^1].MaximumMassResidual
+            : 0.0;
+        var latestMaximumPressureCorrection = iterationHistory.Count > 0
+            ? iterationHistory[^1].MaximumPressureCorrection
+            : 0.0;
+        var latestPressureFloorHitCount = iterationHistory.Count > 0
+            ? iterationHistory[^1].PressureFloorHitCount
+            : 0;
+        var latestPressureFloorActiveCellCount = iterationHistory.Count > 0
+            ? iterationHistory[^1].PressureFloorActiveCellCount
+            : 0;
+        var pressureCorrectionSettled = latestMaximumPressureCorrection <= criteria.TerminalPressureCorrectionThreshold;
+        var runawayDistressDetected = latestMaximumPressureCorrection >= criteria.RunawayPressureCorrectionThreshold
+            || latestPressureFloorHitCount >= criteria.RunawayPressureFloorHitThreshold
+            || latestPressureFloorActiveCellCount >= criteria.RunawayPressureFloorActiveCellThreshold
+            || (maximumRecentForceDelta is not null && maximumRecentForceDelta.Value >= criteria.RunawayForceDeltaThreshold);
 
         if (runawayGrowthRatio is not null
+            && latestMaximumMassResidual >= runawayActivationThreshold
+            && runawayDistressDetected
             && runawayGrowthRatio.Value >= divergenceThreshold)
         {
             return Stop(
@@ -146,6 +207,7 @@ public sealed class TurbulentTerminationClassifier
         }
 
         if (convergenceMinimumIterationsSatisfied
+            && pressureCorrectionSettled
             && maximumRecentForceDelta is not null
             && ((residualImprovementRatio is not null
                     && residualImprovementRatio.Value <= convergedResidualThreshold)
@@ -167,8 +229,11 @@ public sealed class TurbulentTerminationClassifier
         }
 
         if (stallMinimumIterationsSatisfied
+            && pressureCorrectionSettled
             && residualImprovementRatio is not null
             && residualImprovementRatio.Value >= stallResidualThreshold
+            && maximumRecentForceDelta is not null
+            && maximumRecentForceDelta.Value <= stallForceThreshold
             && runawayGrowthRatio is not null
             && runawayGrowthRatio.Value < divergenceThreshold)
         {

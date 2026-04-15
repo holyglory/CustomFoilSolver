@@ -150,7 +150,7 @@ public sealed class BenchmarkCatalog
                 nameof(angleOfAttackDegrees));
         }
 
-        var geometryRequest = CreateGeometryRequest(benchmarkCase);
+        var geometryRequest = CreateGeometryRequestCore(benchmarkCase);
         var resolvedRuntimeState = benchmarkCase.ConditionMapping.ResolveRuntimeState(
             WorkingMediumDefinition.FromPreset(benchmarkCase.MediumPreset));
         var medium = resolvedRuntimeState.Medium;
@@ -232,7 +232,13 @@ public sealed class BenchmarkCatalog
         return manifest.Cases.ToArray();
     }
 
-    private GeometryImportRequest CreateGeometryRequest(BenchmarkCaseDefinition benchmarkCase)
+    public GeometryImportRequest CreateGeometryRequest(BenchmarkCaseDefinition benchmarkCase)
+    {
+        ArgumentNullException.ThrowIfNull(benchmarkCase);
+        return CreateGeometryRequestCore(benchmarkCase);
+    }
+
+    private GeometryImportRequest CreateGeometryRequestCore(BenchmarkCaseDefinition benchmarkCase)
     {
         var fixture = geometryFixtures.Value.Single(candidate => string.Equals(candidate.Name, benchmarkCase.GeometryCase, StringComparison.Ordinal));
         var physicalReferenceChord = benchmarkCase.ConditionMapping.RuntimeReferenceChordMeters;
@@ -447,6 +453,7 @@ public sealed class BenchmarkCatalog
         return new MeshGenerationOverrides(
             TargetSurfacePointsPerBody: overrides.TargetSurfacePointsPerBody ?? baseline.TargetSurfacePointsPerBody,
             MaximumBackgroundIntervalsPerAxis: overrides.MaximumBackgroundIntervalsPerAxis ?? baseline.MaximumBackgroundIntervalsPerAxis,
+            TopologyKind: overrides.TopologyKind ?? baseline.TopologyKind,
             FirstLayerHeight: overrides.FirstLayerHeight ?? baseline.FirstLayerHeight,
             LayerGrowthFactor: overrides.LayerGrowthFactor ?? baseline.LayerGrowthFactor,
             WallLayerCount: overrides.WallLayerCount ?? baseline.WallLayerCount,

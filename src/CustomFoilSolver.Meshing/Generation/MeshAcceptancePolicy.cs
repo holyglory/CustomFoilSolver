@@ -89,6 +89,11 @@ public sealed class MeshAcceptancePolicy
         Add(entries, nameof(MeshGenerationOverrides.FarfieldRadiusInReferenceChords), overrides.FarfieldRadiusInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.NearBodyRefinementBandThicknessInReferenceChords), overrides.NearBodyRefinementBandThicknessInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.NearBodyTargetCellSizeInReferenceChords), overrides.NearBodyTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalXAxisBandThicknessInReferenceChords), overrides.NearBodyGlobalXAxisBandThicknessInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalYAxisBandThicknessInReferenceChords), overrides.NearBodyGlobalYAxisBandThicknessInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalXAxisTargetCellSizeInReferenceChords), overrides.NearBodyGlobalXAxisTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.NearBodyGlobalYAxisTargetCellSizeInReferenceChords), overrides.NearBodyGlobalYAxisTargetCellSizeInReferenceChords);
+        Add(entries, nameof(MeshGenerationOverrides.BodyIntersectingCellMaximumSizeRatio), overrides.BodyIntersectingCellMaximumSizeRatio);
         Add(entries, nameof(MeshGenerationOverrides.LeadingEdgeRefinementRadiusInReferenceChords), overrides.LeadingEdgeRefinementRadiusInReferenceChords);
         Add(entries, nameof(MeshGenerationOverrides.TrailingEdgeRefinementRadiusInReferenceChords), overrides.TrailingEdgeRefinementRadiusInReferenceChords);
 

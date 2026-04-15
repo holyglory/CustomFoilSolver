@@ -38,6 +38,32 @@ public sealed class StandardKOmegaModelTests
     }
 
     [Fact]
+    public void Initialize_limits_startup_eddy_viscosity_to_a_mild_multiple_of_molecular_viscosity()
+    {
+        var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);
+        var flowModel = LowMachFlowModel.Phase3Baseline;
+        var freestream = FreestreamBoundaryCondition.Create(topology, simulationCase, flowModel);
+        var fields = FlowFieldState.Allocate(topology);
+        fields.FillUniformPrimitiveState(
+            freestream.Density,
+            freestream.VelocityX,
+            freestream.VelocityY,
+            freestream.StaticPressure);
+
+        var wallDistance = WallDistanceField.Build(topology);
+        var turbulence = new StandardKOmegaModel().Initialize(
+            simulationCase,
+            topology,
+            fields,
+            wallDistance,
+            freestream,
+            TurbulenceInitializationPolicy.CreateDocumentedDefault(simulationCase.Mesh.Recipe.ReferenceChord));
+        var startupCap = simulationCase.Medium.DynamicViscosityPascalSeconds * StandardKOmegaModel.StartupEddyViscosityCapRatio;
+
+        Assert.All(turbulence.EddyViscosity, value => Assert.InRange(value, 0.0, startupCap));
+    }
+
+    [Fact]
     public void Advance_clamps_negative_inputs_to_positive_model_bounds()
     {
         var simulationCase = NumericsTestCaseFactory.CreateMinimalWallCase(out var topology);

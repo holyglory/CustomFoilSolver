@@ -15,7 +15,7 @@ public sealed class BlockingBenchmarkSuiteRunnerTests
 
         Assert.True(result.Passed);
         Assert.Null(result.FailureKind);
-        Assert.Equal(["naca0012-tmr-wt", "high-lift-public"], result.Cases.Select(candidate => candidate.CaseId).ToArray());
+        Assert.Equal(["high-lift-public"], result.Cases.Select(candidate => candidate.CaseId).ToArray());
         Assert.All(result.Cases, candidate =>
         {
             Assert.True(candidate.Executed);
@@ -30,7 +30,8 @@ public sealed class BlockingBenchmarkSuiteRunnerTests
     public async Task Runner_stops_after_first_benchmark_drift_failure_without_confirmation_rerun()
     {
         var catalog = new BenchmarkCatalog();
-        var passing = await new CustomFoilSolverFacade().RunBenchmarkCaseAsync("naca0012-tmr-wt");
+        var blockingCaseId = Assert.Single(catalog.LoadBlockingSuiteCases()).CaseId;
+        var passing = await new CustomFoilSolverFacade().RunBenchmarkCaseAsync(blockingCaseId);
         var originalPoint = passing.Points[0];
         var driftedLift = new BenchmarkMetricReview(
             originalPoint.Lift.ReferenceValue,
@@ -60,7 +61,7 @@ public sealed class BlockingBenchmarkSuiteRunnerTests
             [driftedPoint, .. passing.Points.Skip(1)]);
         var runner = new FakeBlockingBenchmarkSuiteRunner(
             catalog,
-            caseId => Task.FromResult(caseId == "naca0012-tmr-wt"
+            caseId => Task.FromResult(caseId == blockingCaseId
                 ? drifted
                 : throw new InvalidOperationException("Runner should stop after first failure.")));
 
@@ -69,7 +70,7 @@ public sealed class BlockingBenchmarkSuiteRunnerTests
         Assert.False(result.Passed);
         Assert.Equal(BlockingBenchmarkFailureKind.BenchmarkDrift, result.FailureKind);
         Assert.Single(result.Cases);
-        Assert.Equal("naca0012-tmr-wt", result.FailedCase!.CaseId);
+        Assert.Equal(blockingCaseId, result.FailedCase!.CaseId);
         Assert.Equal(BlockingBenchmarkFailureKind.BenchmarkDrift, result.FailedCase.FailureKind);
     }
 
@@ -77,6 +78,7 @@ public sealed class BlockingBenchmarkSuiteRunnerTests
     public async Task Runner_labels_infrastructure_faults_separately_from_benchmark_drift()
     {
         var catalog = new BenchmarkCatalog();
+        var blockingCaseId = Assert.Single(catalog.LoadBlockingSuiteCases()).CaseId;
         var runner = new FakeBlockingBenchmarkSuiteRunner(
             catalog,
             caseId => throw new InvalidOperationException($"Synthetic infrastructure fault for {caseId}."));
@@ -86,7 +88,7 @@ public sealed class BlockingBenchmarkSuiteRunnerTests
         Assert.False(result.Passed);
         Assert.Equal(BlockingBenchmarkFailureKind.InfrastructureFault, result.FailureKind);
         Assert.Single(result.Cases);
-        Assert.Equal("naca0012-tmr-wt", result.FailedCase!.CaseId);
+        Assert.Equal(blockingCaseId, result.FailedCase!.CaseId);
         Assert.Equal(BlockingBenchmarkFailureKind.InfrastructureFault, result.FailedCase.FailureKind);
         Assert.False(result.FailedCase.Executed);
         Assert.Contains("Infrastructure fault", result.FailedCase.Detail, StringComparison.OrdinalIgnoreCase);

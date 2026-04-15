@@ -569,7 +569,19 @@ internal sealed class BodyFittedHybridMesher
             var closureExpansion = ringIndex == 0
                 ? 0.0
                 : 0.22 * Math.Sqrt(normalizedOffset);
-            var closureX = Lerp(shoulderX, upperWakePoint.X, closureExpansion);
+            var targetClosureX = Lerp(shoulderX, upperWakePoint.X, closureExpansion);
+            var availableConnectorLength = Math.Max(upperWakePoint.X - shoulderX, 0.0);
+            var minimumClosureOffset = Math.Min(
+                availableConnectorLength * 0.55,
+                Math.Max(
+                    wake.StreamwiseCellSize * 0.35,
+                    minimumWakeGap * 0.75));
+            var closureX = availableConnectorLength <= CoordinateTolerance
+                ? shoulderX
+                : Math.Clamp(
+                    Math.Max(targetClosureX, shoulderX + minimumClosureOffset),
+                    shoulderX,
+                    upperWakePoint.X - Math.Min(minimumWakeGap * 0.20, availableConnectorLength * 0.20));
 
             connected[ringIndex] = ring with
             {
@@ -1229,7 +1241,7 @@ internal sealed class BodyFittedHybridMesher
             for (var rowIndex = 0; rowIndex < innerClosure.Count - 1; rowIndex++)
             {
                 cells.Add(new CellDefinition(
-                    SolverCellType.BoundaryLayer,
+                    SolverCellType.Fluid,
                     [
                         innerClosure[rowIndex],
                         outerClosure[rowIndex],
@@ -1240,7 +1252,7 @@ internal sealed class BodyFittedHybridMesher
                         null,
                         null,
                         null,
-                        layerIndex == 0 ? BoundaryDescriptor.Wall(bodyGrid.BodyId) : null,
+                        null,
                     ]));
             }
         }
@@ -1279,7 +1291,7 @@ internal sealed class BodyFittedHybridMesher
         }
 
         cells.Add(new CellDefinition(
-            SolverCellType.BoundaryLayer,
+            SolverCellType.Fluid,
             points,
             Enumerable.Repeat<BoundaryDescriptor?>(null, points.Length).ToArray()));
     }
@@ -3888,6 +3900,8 @@ internal sealed class BodyFittedHybridMesher
             cells.Add(new SolverCell(cellId, faceIds, definition.CellType));
         }
 
+        PromoteUnclassifiedExteriorFaces(faces, boundaryBuckets);
+
         var boundaries = boundaryBuckets.Values
             .Where(bucket => bucket.FaceIds.Count > 0)
             .OrderBy(bucket => bucket.BoundaryType)
@@ -3911,32 +3925,121 @@ internal sealed class BodyFittedHybridMesher
             recipe);
     }
 
+    private static void PromoteUnclassifiedExteriorFaces(
+        List<SolverFace> faces,
+        IReadOnlyDictionary<string, BoundaryBucket> boundaryBuckets)
+    {
+        if (faces.Count == 0)
+        {
+            return;
+        }
+
+        var minX = faces.Min(face => Math.Min(face.Start.X, face.End.X));
+        var maxX = faces.Max(face => Math.Max(face.Start.X, face.End.X));
+        var minY = faces.Min(face => Math.Min(face.Start.Y, face.End.Y));
+        var maxY = faces.Max(face => Math.Max(face.Start.Y, face.End.Y));
+        var dominantExtent = Math.Max(maxX - minX, maxY - minY);
+        var tolerance = Math.Max(1.0e-6, dominantExtent * 5.0e-6);
+
+        for (var faceIndex = 0; faceIndex < faces.Count; faceIndex++)
+        {
+            var face = faces[faceIndex];
+            if (face.RightCellId is not null || face.BoundarySegmentId is not null)
+            {
+                continue;
+            }
+
+            var boundarySegmentId = ResolveAssembledExteriorBoundarySegmentId(face, minX, maxX, minY, maxY, tolerance);
+            if (boundarySegmentId is null)
+            {
+                continue;
+            }
+
+            faces[faceIndex] = face with
+            {
+                BoundarySegmentId = boundarySegmentId,
+            };
+            boundaryBuckets[boundarySegmentId].FaceIds.Add(face.Id);
+        }
+    }
+
+    private static string? ResolveAssembledExteriorBoundarySegmentId(
+        SolverFace face,
+        double minX,
+        double maxX,
+        double minY,
+        double maxY,
+        double tolerance)
+    {
+        if (NearBoundaryCoordinate(face.Start.X, minX, tolerance)
+            && NearBoundaryCoordinate(face.End.X, minX, tolerance))
+        {
+            return FarfieldSegmentIds.Left;
+        }
+
+        if (NearBoundaryCoordinate(face.Start.X, maxX, tolerance)
+            && NearBoundaryCoordinate(face.End.X, maxX, tolerance))
+        {
+            return FarfieldSegmentIds.Right;
+        }
+
+        if (NearBoundaryCoordinate(face.Start.Y, minY, tolerance)
+            && NearBoundaryCoordinate(face.End.Y, minY, tolerance))
+        {
+            return FarfieldSegmentIds.Bottom;
+        }
+
+        if (NearBoundaryCoordinate(face.Start.Y, maxY, tolerance)
+            && NearBoundaryCoordinate(face.End.Y, maxY, tolerance))
+        {
+            return FarfieldSegmentIds.Top;
+        }
+
+        return null;
+    }
+
     private static BoundaryDescriptor? TryCreateFarfieldBoundaryDescriptor(
         SolverPoint start,
         SolverPoint end,
         FarfieldDomain domain)
     {
-        if (Near(start.X, domain.MinX) && Near(end.X, domain.MinX))
+        var boundaryTolerance = ResolveFarfieldBoundaryTolerance(domain);
+        if (NearBoundaryCoordinate(start.X, domain.MinX, boundaryTolerance)
+            && NearBoundaryCoordinate(end.X, domain.MinX, boundaryTolerance))
         {
             return BoundaryDescriptor.Farfield(FarfieldSegmentIds.Left);
         }
 
-        if (Near(start.X, domain.MaxX) && Near(end.X, domain.MaxX))
+        if (NearBoundaryCoordinate(start.X, domain.MaxX, boundaryTolerance)
+            && NearBoundaryCoordinate(end.X, domain.MaxX, boundaryTolerance))
         {
             return BoundaryDescriptor.Farfield(FarfieldSegmentIds.Right);
         }
 
-        if (Near(start.Y, domain.MinY) && Near(end.Y, domain.MinY))
+        if (NearBoundaryCoordinate(start.Y, domain.MinY, boundaryTolerance)
+            && NearBoundaryCoordinate(end.Y, domain.MinY, boundaryTolerance))
         {
             return BoundaryDescriptor.Farfield(FarfieldSegmentIds.Bottom);
         }
 
-        if (Near(start.Y, domain.MaxY) && Near(end.Y, domain.MaxY))
+        if (NearBoundaryCoordinate(start.Y, domain.MaxY, boundaryTolerance)
+            && NearBoundaryCoordinate(end.Y, domain.MaxY, boundaryTolerance))
         {
             return BoundaryDescriptor.Farfield(FarfieldSegmentIds.Top);
         }
 
         return null;
+    }
+
+    private static double ResolveFarfieldBoundaryTolerance(FarfieldDomain domain)
+    {
+        var dominantExtent = Math.Max(domain.MaxX - domain.MinX, domain.MaxY - domain.MinY);
+        return Math.Max(1.0e-6, dominantExtent * 5.0e-6);
+    }
+
+    private static bool NearBoundaryCoordinate(double value, double boundaryValue, double tolerance)
+    {
+        return Math.Abs(value - boundaryValue) <= tolerance;
     }
 
     private static Coordinate[] ToCoordinates(IReadOnlyList<SolverPoint> points, bool close)

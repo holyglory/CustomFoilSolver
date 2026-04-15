@@ -1,4 +1,6 @@
+using CustomFoilSolver.Meshing.Domain;
 using CustomFoilSolver.Numerics.Solvers;
+using CustomFoilSolver.Numerics.Operators;
 
 namespace CustomFoilSolver.Numerics.Surface;
 
@@ -48,6 +50,26 @@ public sealed class SurfacePressureExtractor
 
         var staticPressureInfinity = solveState.FreestreamBoundary.StaticPressure;
         var dynamicPressure = SurfaceForceIntegrator.ComputeDynamicPressure(solveState);
+        var topology = FiniteVolumeTopology.Build(solveState.Mesh);
+        var staticPressure = new double[solveState.Mesh.CellCount];
+        var pressureGradientX = new double[solveState.Mesh.CellCount];
+        var pressureGradientY = new double[solveState.Mesh.CellCount];
+        for (var cellIndex = 0; cellIndex < solveState.Mesh.CellCount; cellIndex++)
+        {
+            staticPressure[cellIndex] = SurfaceFieldSampling.ComputeStaticPressure(
+                solveState.Fields,
+                cellIndex,
+                solveState.FlowModel.HeatCapacityRatio);
+        }
+
+        LeastSquaresGradientCalculator.ComputeScalarGradient(
+            topology,
+            staticPressure,
+            (_, boundaryFace) => boundaryFace.BoundaryType == SolverBoundaryType.Farfield
+                ? staticPressureInfinity
+                : double.NaN,
+            pressureGradientX,
+            pressureGradientY);
 
         return solveState.Mesh.GetWallSurfaces()
             .Select(surface => new SurfacePressureSeries(
@@ -57,15 +79,18 @@ public sealed class SurfacePressureExtractor
                 surface.OrderedFaceIndices
                     .Select(faceIndex =>
                     {
-                        var cellIndex = solveState.Mesh.FaceLeftCellIndices[faceIndex];
-                        var staticPressure = SurfaceFieldSampling.ComputeStaticPressure(
-                            solveState.Fields,
-                            cellIndex,
-                            solveState.FlowModel.HeatCapacityRatio);
+                        var wallStaticPressure = SurfaceFieldSampling.ReconstructBoundaryStaticPressure(
+                            solveState.Mesh,
+                            topology,
+                            staticPressure,
+                            pressureGradientX,
+                            pressureGradientY,
+                            staticPressureInfinity,
+                            faceIndex);
                         return new SurfacePressurePoint(
                             solveState.Mesh.FaceCenterX[faceIndex],
                             solveState.Mesh.FaceCenterY[faceIndex],
-                            (staticPressure - staticPressureInfinity) / dynamicPressure);
+                            (wallStaticPressure - staticPressureInfinity) / dynamicPressure);
                     })
                     .ToArray()))
             .ToArray();
